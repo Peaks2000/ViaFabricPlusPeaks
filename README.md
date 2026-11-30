@@ -30,7 +30,8 @@ no 2 mod nonsense here, works the exact same as just 1 mod.
 credit 
 inventory concepts adapted from [Exterminate5573/ViaBedrock PR #3](https://github.com/Exterminate5573/ViaBedrock/pull/3)
 SC-MC-Mod-Dev for the logo!
-
+RapiMC for original ViaBedrock https://github.com/ViaVersionAddons/ViaBedrock
+Florian and the ViaVersion team for the original ViaFabricPlus https://github.com/viaversion/viafabricplus
 
 # How to Join a LAN world!
 install the mod from releases then launch Minecraft click on "ViaFabricPlus" then in the bottom left you should see "Server Lists" click it then Click "Bedrock friends & LAN" then the LAN worlds should show up
@@ -109,12 +110,6 @@ https://github.com/peaks2000/peaksmanager/releases
 - Bedrock Edition 26.60–26.63 (experimental; [some features are missing](https://github.com/RaphiMC/ViaBedrock#features))
 
 *[Support for new Mojang releases is usually added within a few days](https://github.com/ViaVersion/ViaVersion#snapshot-support)
-
-## Bedrock Edition
-
-Support for Minecraft: Bedrock Edition servers and Realms is available through the separate
-[ViaFabricPlus Bedrock](https://github.com/florianreuth/viafabricplus-bedrock) addon, which is based on
-[ViaBedrock](https://github.com/RaphiMC/ViaBedrock).
 
 ## For Developers & Contributors
 
