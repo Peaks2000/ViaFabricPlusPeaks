@@ -13,6 +13,7 @@ no 2 mod nonsense here, works the exact same as just 1 mod.
     -Fixed bedrock crafting
     -Fixed creative menu
     -Very functional bedrock realms support 
+    -fixed a bug where realms get stuck on joining 
     -Support for bedrock addons and some custom server elements.
     -Fixed many many inventory bugs
     -Working offhand in bedrock servers
