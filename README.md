@@ -84,6 +84,10 @@ entity interactions, graphics, and more. In short, it recreates the classic Mine
 - Found a Bedrock fork bug? Please report it on the [fork issue tracker](https://github.com/Peaks2000/ViaFabricPlusBedrock/issues)
 - Got questions? Join the [ViaVersion Discord](https://discord.gg/viaversion)
 
+## auto updates
+Use PeaksManager  
+https://github.com/peaks2000/peaksmanager/releases
+
 ### Supported Client versions
 
 | **Version**                    | **Feature Updates** | **Bug Fixes** |
