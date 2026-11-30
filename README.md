@@ -2,9 +2,12 @@
 ## ViaFabricPlusPeaks is ViaFabricPlus with the ability to join Xbox Friends and LAN worlds. 
 and some ClassiCube and BetaCraft fixes thanks to SC-MC-Mod-Dev (shunnoni_31072 on Discord)!
 
+## The Idea, the comfort of your Java editon client functional on nearly every version of Minecraft exact same functionality same look, different server.
+
 this project is becoming so much more stable!
 
-## ⚠️DO NOT ATTEMPT TO USE WITH THE BEDROCK PLUGIN FROM VIAFABRICPLUS VIAFABRICPLUSPEAKS HAS BUILT IN BEDROCK SUPPORT NO PLUGIN NEEDED⚠️"
+
+⚠️DO NOT ATTEMPT TO USE WITH THE BEDROCK PLUGIN FROM VIAFABRICPLUS VIAFABRICPLUSPEAKS HAS BUILT IN BEDROCK SUPPORT NO PLUGIN NEEDED⚠️"
 
 # What changed from ViaFabricPlus
     -In server lists added a menu for LAN worlds and XBOX friends
