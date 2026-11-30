@@ -30,7 +30,8 @@ final class ClientBrandPrivacyTest {
     }
 
     @Test
-    void suppressesBrandThroughConnectionAndCompletesListener() {
+    void sendsOriginalModernBrandWithPrivacyEnabled() {
+        PrivacySettings.INSTANCE.privacyMode.setActive(true);
         final Connection connection = new Connection(PacketFlow.CLIENTBOUND);
         final EmbeddedChannel channel = new EmbeddedChannel();
         connection.channel = channel;
@@ -39,11 +40,13 @@ final class ClientBrandPrivacyTest {
             connection.send(queued, null, false);
             assertNull(channel.readOutbound());
             final AtomicBoolean completed = new AtomicBoolean();
-            connection.send(new ServerboundCustomPayloadPacket(new BrandPayload("fabric")),
+            final var brand = new ServerboundCustomPayloadPacket(new BrandPayload("fabric"));
+            connection.send(brand,
                 future -> completed.set(future.isSuccess()), true);
             channel.runPendingTasks();
             assertTrue(completed.get());
             assertSame(queued, channel.readOutbound());
+            assertSame(brand, channel.readOutbound());
             assertNull(channel.readOutbound());
             final ServerboundKeepAlivePacket keepAlive = new ServerboundKeepAlivePacket(42L);
             connection.send(keepAlive);
@@ -99,7 +102,6 @@ final class ClientBrandPrivacyTest {
     void filtersFabricAnnouncementsAndAllowsThemWithPrivacyDisabled() {
         final Identifier identity = Identifier.parse("viafabricplus:example");
         final List<CustomPacketPayload> announcements = List.of(
-            new BrandPayload("ViaFabricPlus"),
             new RegistrationPayload(RegistrationPayload.REGISTER, List.of(identity)),
             new RegistrationPayload(RegistrationPayload.UNREGISTER, List.of(identity)),
             new CommonRegisterPayload(1, "play", Set.of(identity)),

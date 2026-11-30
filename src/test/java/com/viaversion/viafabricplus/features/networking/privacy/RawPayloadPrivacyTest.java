@@ -74,7 +74,7 @@ final class RawPayloadPrivacyTest {
                             : ServerboundConfigurationPackets1_21_9.CUSTOM_PAYLOAD.getId();
                         final var packet = new PacketWrapperImpl(id, input, user);
                         mappings.mappedPacket(state, id).handler().handle(packet);
-                        if (privacy && !name.equals("example:gameplay")) {
+                        if (privacy && !name.equals("minecraft:brand") && !name.equals("example:gameplay")) {
                             assertTrue(packet.isCancelled(), name);
                         } else {
                             assertFalse(packet.isCancelled(), name);
