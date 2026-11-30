@@ -114,7 +114,7 @@ https://github.com/peaks2000/peaksmanager/releases
 
 ## Credits
 
-inventory concepts adapted from [Exterminate5573/ViaBedrock PR #3](https://github.com/Exterminate5573/ViaBedrock/pull/3)
+Inventory concepts adapted from [Exterminate5573/ViaBedrock PR #3](https://github.com/Exterminate5573/ViaBedrock/pull/3)
 
 SC-MC-Mod-Dev for the logo!
 
