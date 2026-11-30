@@ -27,11 +27,7 @@ no 2 mod nonsense here, works the exact same as just 1 mod.
     -overall incredibly playable Bedrock support 
     
 
-credit 
-inventory concepts adapted from [Exterminate5573/ViaBedrock PR #3](https://github.com/Exterminate5573/ViaBedrock/pull/3)
-SC-MC-Mod-Dev for the logo!
-RapiMC for original ViaBedrock https://github.com/ViaVersionAddons/ViaBedrock
-Florian and the ViaVersion team for the original ViaFabricPlus https://github.com/viaversion/viafabricplus
+
 
 # How to Join a LAN world!
 install the mod from releases then launch Minecraft click on "ViaFabricPlus" then in the bottom left you should see "Server Lists" click it then Click "Bedrock friends & LAN" then the LAN worlds should show up
@@ -118,9 +114,13 @@ https://github.com/peaks2000/peaksmanager/releases
 
 ## Credits
 
-Huge thanks to the original [ViaFabricPlus contributors](https://github.com/ViaVersion/ViaFabricPlus/graphs/contributors)
-and the [ViaFabricPlusPeaks contributors](https://github.com/Peaks2000/ViaFabricPlusPeaks/graphs/contributors) who made
-this project possible.
+inventory concepts adapted from [Exterminate5573/ViaBedrock PR #3](https://github.com/Exterminate5573/ViaBedrock/pull/3)
+
+SC-MC-Mod-Dev for the logo!
+
+RapiMC for original ViaBedrock https://github.com/ViaVersionAddons/ViaBedrock
+
+Florian and the ViaVersion team for the original ViaFabricPlus https://github.com/viaversion/viafabricplus
 
 Fork-specific provenance and redistributed notices are documented in
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
