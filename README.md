@@ -72,7 +72,6 @@ entity interactions, graphics, and more. In short, it recreates the classic Mine
 
 - Works **only with the newest Minecraft client version**
 - Runs **only on [Fabric](https://fabricmc.net/)**. (There won't be a Forge or NeoForge version)
-- **Multiplayer only** – it does not affect singleplayer worlds
 - **Clientside only** – it does not run on Multiplayer servers
 - **No cross-version resource packs** – resource packs from older versions are not supported
 - If you want to play using **older Minecraft clients**, you should use the
