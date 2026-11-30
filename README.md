@@ -14,6 +14,7 @@ this project is becoming so much more stable!
     -Adds a join anyway button to bypass Mojang Blacklisted servers
     -Fixed bedrock crafting
     -Fixed creative menu
+    -Support for bedrock addons and some custom server elements.
     -Fixed many many inventory bugs
     -Working offhand 
     -revert to classic ViaFabricPlus (version4) UI
