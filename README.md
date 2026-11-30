@@ -1,5 +1,5 @@
 
-## ViaFabricPlusPeaks is a poweful ViaFabricPlus with the ability to join Xbox Friends and LAN worlds and Other Bedrock Servers with no hastle.
+## ViaFabricPlusPeaks is a poweful ViaFabricPlus with the ability to join Xbox Friends, LAN worlds,Bedrock Realms and  Bedrock Servers with no hastle.
 While it is built for good bedrock compatibility, it also has many other changes over ViaFabricPlus which you should check out beyond bedrock!
 
 ## The Idea, the comfort and familiarity of your Java editon client on nearly every version of Minecraft with exact same functionality, all your mod,shaders,resoucepacks and the same look and feel but on a different version of Minecraft.
@@ -14,6 +14,7 @@ this project is becoming so much more stable!
     -Adds a join anyway button to bypass Mojang Blacklisted servers
     -Fixed bedrock crafting
     -Fixed creative menu
+    -Very functional bedrock realms support 
     -Support for bedrock addons and some custom server elements.
     -Fixed many many inventory bugs
     -Working offhand in bedrock servers
