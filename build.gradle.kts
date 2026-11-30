@@ -30,6 +30,8 @@ dependencies {
     jarInJar(libs.reflect)
     jarInJar(libs.classic4j)
 
+    // ViaBedrockPeaks handles Bedrock packet translation and mappings.
+    // This branch must resolve to the VIABEDROCK_REF in fork-compatibility.yml.
     jarInJar("net.raphimc:ViaBedrock") {
         version {
             branch = "release/6.0.0-beta.4"

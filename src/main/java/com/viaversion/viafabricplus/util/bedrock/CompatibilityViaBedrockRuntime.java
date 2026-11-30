@@ -43,9 +43,9 @@ import net.minecraft.network.HandlerNames;
 import net.raphimc.viabedrock.api.BedrockProtocolVersion;
 
 /**
- * Loads the ordinary-server ViaBedrock implementation in a child-first class loader. It shares
- * the maintained 1.26.63 gameplay fixes but keeps packet tables, mappings, providers, static
- * state, and authentication independent from the LAN/friends runtime.
+ * Loads the ViaBedrockPeaks JAR for ordinary servers in a child-first class loader.
+ * The LAN/friends route uses the same translator build with separate packet tables,
+ * mappings, providers, static state, and authentication.
  */
 public final class CompatibilityViaBedrockRuntime {
 
