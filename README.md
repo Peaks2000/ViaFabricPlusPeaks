@@ -85,7 +85,7 @@ entity interactions, graphics, and more. In short, it recreates the classic Mine
 - Got questions? Join the [ViaVersion Discord](https://discord.gg/viaversion)
 
 ## Auto updates
-Very useful since Bedrock changes so fast and ViaFabricPlusPeaks needs to update to maintain a stable bedrock experience 
+Very useful since Bedrock and Java versions changes so fast and ViaFabricPlusPeaks needs to update to maintain a stable bedrock experience 
 Use PeaksManager  
 https://github.com/peaks2000/peaksmanager/releases
 
