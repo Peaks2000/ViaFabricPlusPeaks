@@ -2,7 +2,7 @@
 ## ViaFabricPlusPeaks is ViaFabricPlus with the ability to join Xbox Friends and LAN worlds and Other Bedrock Servers.
 and some ClassiCube and BetaCraft fixes thanks to SC-MC-Mod-Dev (shunnoni_31072 on Discord)!
 
-## The Idea, the comfort and familiarity of your Java editon client functional on nearly every version of Minecraft exact same functionality same look, different server.
+## The Idea, the comfort and familiarity of your Java editon client on nearly every version of Minecraft exact same functionality, all your mod,shaders,resroucepacks and the same look and feel but on a different server.
 
 this project is becoming so much more stable!
 
