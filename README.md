@@ -24,7 +24,7 @@ this project is becoming so much more stable!
     -Fixed a bug in ViaFabricPlus forcing a relogin for classicube every time you restart your game thanks to SC-MC-Mod-Dev (shunnoni_31072 on Discord)
     -Added Version detection to Betacraft thanks to SC-MC-Mod-Dev 
     -Added ClassiCube Search bar and ability to join hidden servers thanks to SC-MC-Mod-Dev (again)
-    -9verall incredibly playable Bedrock support 
+    -overall incredibly playable Bedrock support 
     
 
 credit 
