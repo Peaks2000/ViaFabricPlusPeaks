@@ -207,7 +207,7 @@ public final class BedrockSkinBridge {
         final boolean slim = isSlim(skin);
         final PlayerModelType model = slim ? PlayerModelType.SLIM : PlayerModelType.WIDE;
         final boolean customGeometry = BedrockPersonaGeometry.usesCustomGeometry(skin);
-        final boolean traceGeometry = trace && (skin.persona() || !skin.animations().isEmpty());
+        final boolean traceGeometry = trace && (customGeometry || skin.premium() || !skin.animations().isEmpty());
         final BedrockPersonaGeometry.Geometry geometry = customGeometry || skin.premium()
             ? BedrockPersonaGeometry.parse(skin, traceGeometry) : null;
         final List<BedrockSkinAnimation.Layer> animations = BedrockSkinAnimation.layers(skin, traceGeometry);
@@ -229,27 +229,53 @@ public final class BedrockSkinBridge {
             }
             if (geometry != null || !animations.isEmpty()) {
                 try {
-                    final Model<AvatarRenderState> base = geometry == null ? null : geometry.bake(slim);
+                    final Model<AvatarRenderState> base = bakeSkinLayer(geometry, slim, traceGeometry);
                     final var layers = new ArrayList<BakedAnimation>(animations.size());
                     for (var animation : animations) {
-                        layers.add(new BakedAnimation(animation.geometry().bake(slim), animation));
+                        final Model<AvatarRenderState> layer = bakeSkinLayer(animation.geometry(), slim, traceGeometry);
+                        if (layer != null) {
+                            layers.add(new BakedAnimation(layer, animation));
+                        }
                     }
                     final boolean animatedBody = layers.stream().anyMatch(layer -> layer.animation().body());
                     if (base != null || classic != null || animatedBody) {
                         final BufferedImage pixels = base != null ? skin.skinData() : classic;
                         registerBedrockSkin(minecraft, connection, playerUuid, pixels, cape, model, base, layers);
+                        if (traceGeometry) {
+                            ViaFabricPlusImpl.impl().logger().info(
+                                "Skin trace installed creator appearance base={} animatedLayers={}", base != null, layers.size());
+                        }
                         return;
                     }
                 } catch (final RuntimeException e) {
-                    ViaFabricPlusImpl.impl().logger().debug("Skin trace could not bake Bedrock geometry", e);
+                    ViaFabricPlusImpl.impl().logger().debug("Skin trace could not register Bedrock geometry", e);
                 }
             }
             if (classic != null) {
                 registerBedrockSkin(minecraft, connection, playerUuid, classic, cape, model);
             } else {
+                if (traceGeometry) {
+                    ViaFabricPlusImpl.impl().logger().info("Skin trace used bundled fallback for custom Bedrock appearance");
+                }
                 registerPersonaFallback(minecraft, connection, playerUuid, cape);
             }
         });
+    }
+
+    private static Model<AvatarRenderState> bakeSkinLayer(final BedrockPersonaGeometry.Geometry geometry,
+                                                          final boolean slim, final boolean trace) {
+        if (geometry == null) {
+            return null;
+        }
+        try {
+            return geometry.bake(slim);
+        } catch (final RuntimeException failure) {
+            if (trace) {
+                ViaFabricPlusImpl.impl().logger().info("Skin trace skipped a Bedrock model layer during baking: {}",
+                    failure.getClass().getSimpleName());
+            }
+            return null;
+        }
     }
 
     static boolean requiresPersonaFallback(final SkinData skin) {
