@@ -3,7 +3,7 @@
 ViaFabricPlusPeaks and its ViaBedrock fork are distributed under GPL-3.0-or-later. Their modified
 source and history are available in the corresponding Peaks2000 GitHub repositories.
 
-- [ViaBedrock](https://github.com/Peaks2000/ViaBedrock) is based on
+- [ViaBedrockPeaks](https://github.com/Peaks2000/ViaBedrockPeaks) is based on
   [RaphiMC/ViaBedrock](https://github.com/RaphiMC/ViaBedrock). Inventory concepts adapted from
   [Exterminate5573/ViaBedrock PR #3](https://github.com/Exterminate5573/ViaBedrock/pull/3) remain
   under ViaBedrock's GPL terms and are credited in the adapting commit history.
