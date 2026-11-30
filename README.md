@@ -12,9 +12,14 @@ and some ClassiCube and BetaCraft fixes thanks to SC-MC-Mod-Dev (shunnoni_31072 
     -Fixed creative menu
     -Fixed many many inventory bugs
     -Working offhand 
+    -revert to classic ViaFabricPlus (version4) UI
+    -tons of movment bugs fixed
     -Fixed a bug in ViaFabricPlus forcing a relogin for classicube every time you restart your game thanks to SC-MC-Mod-Dev (shunnoni_31072 on Discord)
     -Added Version detection to Betacraft thanks to SC-MC-Mod-Dev 
     -Added ClassiCube Search bar and ability to join hidden servers thanks to SC-MC-Mod-Dev (again)
+    -9verall incredibly playable Bedrock support 
+    
+
 credit 
 inventory concepts adapted from [Exterminate5573/ViaBedrock PR #3](https://github.com/Exterminate5573/ViaBedrock/pull/3)
 SC-MC-Mod-Dev for the logo!
