@@ -16,9 +16,11 @@ this project is becoming so much more stable!
     -Fixed creative menu
     -Support for bedrock addons and some custom server elements.
     -Fixed many many inventory bugs
-    -Working offhand 
+    -Working offhand in bedrock servers
+    -when playing with bedrock players they can see your skin
+    -you can also see bedrock players skins including animated ones.
     -revert to classic ViaFabricPlus (version4) UI
-    -tons of movment bugs fixed
+    -tons of movment bugs fixed in bedrock
     -Fixed a bug in ViaFabricPlus forcing a relogin for classicube every time you restart your game thanks to SC-MC-Mod-Dev (shunnoni_31072 on Discord)
     -Added Version detection to Betacraft thanks to SC-MC-Mod-Dev 
     -Added ClassiCube Search bar and ability to join hidden servers thanks to SC-MC-Mod-Dev (again)
