@@ -55,7 +55,7 @@ install the mod from releases then launch Minecraft click on "ViaFabricPlus" the
 
 This is the dedicated [ViaFabricPlusBedrock](https://github.com/Peaks2000/ViaFabricPlusBedrock) fork. It retains and updates  Bedrock support as upstream ViaFabricPlus removes it, including RakNet LAN worlds, iOS NetherNet/WebRTC LAN worlds, and Xbox-friend discovery and session joins.
 
-Bedrock networking changes quickly and support remains experimental. When reporting a connection problem, include the Bedrock host version, whether it is LAN or an Xbox friend, and the first relevant error from `latest.log`—but remove account tokens, XUIDs, public addresses, and session identifiers.
+Bedrock networking changes quickly. When reporting a connection problem, include the Bedrock host version, whether it is LAN or an Xbox friend, and the first relevant error from `latest.log`—but remove account tokens, XUIDs, public addresses, and session identifiers.
 
 **ViaFabricPlus** is a Minecraft mod for [Fabric](https://fabricmc.net/) that builds on
 the [ViaVersion plugin](https://github.com/ViaVersion/ViaVersion).
