@@ -33,6 +33,7 @@ import net.raphimc.viabedrock.api.model.container.MerchantContainer;
 import net.raphimc.viabedrock.api.model.container.player.HudContainer;
 import net.raphimc.viabedrock.api.model.container.player.OffhandContainer;
 import net.raphimc.viabedrock.api.model.entity.ClientPlayerEntity;
+import net.raphimc.viabedrock.api.model.entity.Entity;
 import net.raphimc.viabedrock.api.model.entity.LivingEntity;
 import net.raphimc.viabedrock.api.resourcepack.ResourcePack;
 import net.raphimc.viabedrock.api.resourcepack.content.InMemoryContent;
@@ -55,6 +56,7 @@ import net.raphimc.viabedrock.protocol.model.EntityAttribute;
 import net.raphimc.viabedrock.protocol.model.FullContainerName;
 import net.raphimc.viabedrock.protocol.model.GameRule;
 import net.raphimc.viabedrock.protocol.model.InventoryStackRequest;
+import net.raphimc.viabedrock.protocol.model.BoatPlacement;
 import net.raphimc.viabedrock.protocol.model.Position2f;
 import net.raphimc.viabedrock.protocol.model.Position3f;
 import net.raphimc.viabedrock.protocol.model.SkinData;
@@ -409,6 +411,32 @@ public final class Bedrock12640WireTypesTest {
         final Position2f rotation = ClientPlayerEntity.bedrockBoatRotation(100F, 12F);
         assertEquals(12F, rotation.x());
         assertEquals(-170F, rotation.y());
+        final Entity boat = new Entity(null, 12, 34, "minecraft:boat", 56, null, null);
+        assertEquals(100F, boat.javaYaw(rotation.y()));
+        assertEquals(0.375F, boat.eyeOffset());
+    }
+
+    @Test
+    public void boatControllerIsFirstEvenIfThePassengerArrivesFirst() {
+        final Entity boat = new Entity(null, 12, 34, "minecraft:chest_boat", 56, null, null);
+        boat.addPassenger(10, false);
+        assertFalse(boat.isControlledBy(10));
+        boat.addPassenger(20, true);
+        assertEquals(List.of(20L, 10L), boat.passengers());
+        assertTrue(boat.isControlledBy(20));
+        boat.removePassenger(20);
+        assertFalse(boat.isControlledBy(20));
+        assertFalse(boat.isControlledBy(10));
+    }
+
+    @Test
+    public void boatPlacementKeepsTheFluidSurfaceHitForItsUseSequence() {
+        final double[] hit = {17, -20_000_001, 63, 20_000_001, 1, 0.25, 0.875, 0.5};
+        final BoatPlacement placement = BoatPlacement.forSequence(hit, 17);
+        assertEquals(new BlockPosition(-20_000_001, 63, 20_000_001), placement.position());
+        assertEquals(1, placement.direction().verticalId());
+        assertEquals(new Position3f(0.25F, 0.875F, 0.5F), placement.click());
+        assertNull(BoatPlacement.forSequence(hit, 18));
     }
 
     @Test
@@ -920,6 +948,40 @@ public final class Bedrock12640WireTypesTest {
         assertEquals(new Position3f(0F, 64F, 1.5F), correction.position());
         assertTrue(correction.onGround());
         assertTrue(correction.preserveVertical());
+    }
+
+    @Test
+    public void anOlderGroundCollisionDoesNotPullBackAConfirmedJumpThatClearedIt() {
+        final MovementPredictionTracker tracker = new MovementPredictionTracker();
+        final Position3f beforeJump = new Position3f(0.2F, 64F, 0F);
+        final Position3f airborne = new Position3f(0.7F, 64.42F, 0.2F);
+        tracker.record(630, beforeJump, new Position3f(0.2F, 0F, 0F), true, true, false, 20);
+        tracker.recordTakeoff(631);
+        tracker.record(631, airborne, new Position3f(0.5F, 0.42F, 0.2F), false, false, false, 20);
+
+        final var correction = tracker.replay(630, new Position3f(0.1F, 64F, 0F), Position3f.ZERO, true,
+            631, airborne, false, false, false, false);
+        assertEquals(airborne, correction.position());
+        assertFalse(correction.changesClientMovement(airborne, false));
+    }
+
+    @Test
+    public void waterOrClimbKeepsNewJavaHeightAndHorizontalTravelDuringOlderCorrection() {
+        final MovementPredictionTracker tracker = new MovementPredictionTracker();
+        final Position3f original = new Position3f(0F, 64F, 0F);
+        final Position3f current = new Position3f(0.3F, 64.1F, 0.2F);
+        tracker.record(640, original, Position3f.ZERO, false, false, true, 20);
+        tracker.record(641, current, current.subtract(original), false, false, true, 20);
+
+        final var correction = tracker.replay(640, new Position3f(0F, 63.8F, 0F), Position3f.ZERO, false,
+            641, current, false, false, false, true);
+        assertEquals(current, correction.position());
+        assertTrue(correction.preserveVertical());
+
+        final var sameTick = tracker.replay(641, new Position3f(0.3F, 64.2F, 0.2F), Position3f.ZERO, false,
+            641, current, false, false, false, true);
+        assertEquals(64.2F, sameTick.position().y());
+        assertFalse(sameTick.preserveVertical());
     }
 
     @Test

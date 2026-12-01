@@ -24,6 +24,7 @@ package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.viaversion.viafabricplus.injection.access.core.IConnection;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.util.bedrock.BedrockRemotePlayerRespawn;
 import net.minecraft.client.player.LocalPlayer;
@@ -35,6 +36,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -56,6 +58,16 @@ public abstract class MixinLivingEntity {
         if (BedrockRemotePlayerRespawn.shouldResetDeathTime(
                 ProtocolTranslator.isBedrock(), entity instanceof RemotePlayer, entity.getHealth(), entity.deathTime)) {
             entity.deathTime = 0;
+        }
+    }
+
+    @Inject(method = "jumpFromGround", at = @At("RETURN"))
+    private void recordBedrockTakeoff(final CallbackInfo ci) {
+        if ((Object) this instanceof LocalPlayer player && player.onGround() && player.getDeltaMovement().y() > 0) {
+            final var connection = player.connection.getConnection();
+            if (ProtocolTranslator.isBedrock(((IConnection) connection).viaFabricPlus$getTargetVersion())) {
+                connection.channel.eventLoop().execute(() -> connection.channel.attr(PlayerFluidInput.GROUNDED_JUMP).set(true));
+            }
         }
     }
 

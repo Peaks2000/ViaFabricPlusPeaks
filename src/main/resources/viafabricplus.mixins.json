@@ -487,6 +487,7 @@
     "features.bedrock.movement.MixinHoneyBlock",
     "features.bedrock.movement.MixinLivingEntity",
     "features.bedrock.movement.MixinMinecraft",
+    "features.bedrock.movement.MixinMultiPlayerGameMode",
     "features.bedrock.movement.MixinLocalPlayer",
     "features.bedrock.movement.MixinPlayer",
     "features.bedrock.networking.MixinServerNameResolver",
