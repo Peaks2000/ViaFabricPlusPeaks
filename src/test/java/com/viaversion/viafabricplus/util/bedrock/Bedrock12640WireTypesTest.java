@@ -76,6 +76,7 @@ import net.raphimc.viabedrock.protocol.storage.ChunkTracker;
 import net.raphimc.viabedrock.protocol.storage.InventoryRequestTracker;
 import net.raphimc.viabedrock.protocol.storage.InventoryTracker;
 import net.raphimc.viabedrock.protocol.storage.MovementPredictionTracker;
+import net.raphimc.viabedrock.protocol.storage.EntityTracker;
 import net.raphimc.viabedrock.protocol.storage.PlayerChatDuplicateTracker;
 import net.raphimc.viabedrock.protocol.storage.ResourcePackStorage;
 import net.raphimc.viabedrock.protocol.types.BedrockTypes;
@@ -437,6 +438,28 @@ public final class Bedrock12640WireTypesTest {
         assertEquals(1, placement.direction().verticalId());
         assertEquals(new Position3f(0.25F, 0.875F, 0.5F), placement.click());
         assertNull(BoatPlacement.forSequence(hit, 18));
+    }
+
+    @Test
+    public void mountTransferIgnoresLateUnlinkAndDespawningClearsTheRider() {
+        final var entities = new EntityTracker(null);
+        final var rider = entities.addEntity(new Entity(null, 71, 82, "minecraft:pig", 9, null, null));
+        final var first = entities.addEntity(new Entity(null, 1, 101, "minecraft:boat", 11, null, null));
+        final var second = entities.addEntity(new Entity(null, 2, 102, "minecraft:chest_boat", 12, null, null));
+
+        assertNull(entities.linkPassenger(first, rider, false));
+        assertEquals(first.runtimeId(), rider.mountEntityRuntimeId());
+        assertFalse(first.isControlledBy(rider.uniqueId()));
+        entities.linkPassenger(first, rider, true);
+        assertTrue(first.isControlledBy(rider.uniqueId()));
+
+        assertSame(first, entities.linkPassenger(second, rider, true));
+        assertTrue(first.passengers().isEmpty());
+        entities.unlinkPassenger(first, rider.uniqueId());
+        assertEquals(second.runtimeId(), rider.mountEntityRuntimeId());
+        assertTrue(second.isControlledBy(rider.uniqueId()));
+        entities.removeEntity(second);
+        assertEquals(-1L, rider.mountEntityRuntimeId());
     }
 
     @Test
@@ -963,6 +986,22 @@ public final class Bedrock12640WireTypesTest {
             631, airborne, false, false, false, false);
         assertEquals(airborne, correction.position());
         assertFalse(correction.changesClientMovement(airborne, false));
+    }
+
+    @Test
+    public void reorderedCorrectionCannotOverwriteNewerAuthoritativeMovement() {
+        final MovementPredictionTracker tracker = new MovementPredictionTracker();
+        final Position3f original = new Position3f(0.5F, 64F, 0F);
+        final Position3f moved = new Position3f(1F, 64F, 0F);
+        tracker.record(650, original, Position3f.ZERO, true, false, false, 20);
+        tracker.record(651, moved, moved.subtract(original), true, false, false, 20);
+        final var newest = tracker.replay(651, new Position3f(0.9F, 64F, 0F), Position3f.ZERO, true,
+            651, moved, true, false, false, false);
+        assertFalse(tracker.acceptsCorrection(650, 651, 20));
+        final var delayed = tracker.replay(650, new Position3f(0.2F, 64F, 0F), Position3f.ZERO, true,
+            651, newest.position(), true, false, false, false);
+        assertFalse(delayed.changesClientMovement(newest.position(), true));
+        assertTrue(tracker.acceptsCorrection(651, 651, 20));
     }
 
     @Test

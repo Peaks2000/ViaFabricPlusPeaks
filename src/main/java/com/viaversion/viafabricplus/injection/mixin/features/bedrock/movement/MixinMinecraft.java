@@ -42,8 +42,13 @@ public abstract class MixinMinecraft {
             final float[] snapshot = {this.player.isSwimming() ? 1 : 0, this.player.isInWater() || this.player.isInLava() ? 1 : 0,
                 (float) velocity.x(), (float) velocity.y(), (float) velocity.z(),
                 this.player.onClimbable() ? 1 : 0, waterContact ? 1 : 0};
+            final double[] riderPosition = this.player.isPassenger()
+                ? new double[]{this.player.getX(), this.player.getY(), this.player.getZ()} : null;
             // Connection.send queues the packet on the same event loop immediately afterward.
-            connection.channel.eventLoop().execute(() -> connection.channel.attr(PlayerFluidInput.KEY).set(snapshot));
+            connection.channel.eventLoop().execute(() -> {
+                connection.channel.attr(PlayerFluidInput.KEY).set(snapshot);
+                connection.channel.attr(PlayerFluidInput.RIDER_POSITION).set(riderPosition);
+            });
         }
         original.call(listener, packet);
     }
