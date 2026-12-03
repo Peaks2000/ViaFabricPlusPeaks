@@ -9,7 +9,6 @@ no 2 mod nonsense here, works the exact same as just 1 mod.
 
 # What changed from ViaFabricPlus
     -In server lists added a menu for LAN worlds and XBOX friends
-    -Adds a join anyway button to bypass Mojang Blacklisted servers
     -Fixed bedrock crafting
     -Fixed creative menu
     -Very functional bedrock realms support 
