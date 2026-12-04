@@ -28,7 +28,8 @@ no 2 mod nonsense here, works the exact same as just 1 mod.
     -overall incredibly playable Bedrock support 
     
 
-
+# Why use ViaFabricPlusPeaks over another fork?
+ViaFabricPlusPeaks aims for stability and original feel to Java, other forks are often buggy try to change the Java feel often resulting in disaster. 
 
 # How to Join a LAN world!
 install the mod from releases then launch Minecraft click on "ViaFabricPlus" then in the bottom left you should see "Server Lists" click it then Click "Bedrock friends & LAN" then the LAN worlds should show up
