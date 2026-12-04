@@ -16,6 +16,7 @@ no 2 mod nonsense here, works the exact same as just 1 mod.
     -fixed a bug where realms get stuck on joining 
     -Support for bedrock addons and some custom server elements.
     -Fixed many many inventory bugs
+    -Fixed bedrock entities
     -Working offhand in bedrock servers
     -when playing with bedrock players they can see your skin
     -you can also see bedrock players skins including animated ones.
