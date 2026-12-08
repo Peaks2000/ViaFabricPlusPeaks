@@ -27,6 +27,7 @@ no 2 mod nonsense here, works the exact same as just 1 mod.
     -Added ClassiCube Search bar and ability to join hidden servers thanks to SC-MC-Mod-Dev (again)
     -overall incredibly playable Bedrock support 
     
+All these patches also apply to Servers aswell!
 
 # Why use ViaFabricPlusPeaks over another fork?
 ViaFabricPlusPeaks aims for stability and original feel to Java, other forks are often buggy try to change the Java feel often resulting in disaster and bugs or break Java Mods therefore ViaFabricPluspPeaks is a more careful and less experimental setup delivering better far better stability and less room for error overall a more polished and clean experience. 
