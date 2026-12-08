@@ -12,16 +12,16 @@ no 2 mod nonsense here, works the exact same as just 1 mod.
     -Adds a join anyway button to bypass Mojang Blacklisted servers
     -Fixed bedrock crafting
     -Fixed creative menu
-    -Very functional bedrock realms support 
-    -fixed a bug where realms get stuck on joining 
+    -Patches bugs from upstream in regards to Realms support
     -Support for bedrock addons and some custom server elements.
+    -Supports bedrock skins and even their oddities such as animations in a lightweight manner without messing with Java edition's rendering
     -Fixed many many inventory bugs
     -Fixed bedrock entities
     -Working offhand in bedrock servers
     -when playing with bedrock players they can see your skin
     -you can also see bedrock players skins including animated ones.
     -revert to classic ViaFabricPlus (version4) UI
-    -tons of movment bugs fixed in bedrock
+    -tons of movement bugs fixed in bedrock
     -Fixed a bug in ViaFabricPlus forcing a relogin for classicube every time you restart your game thanks to SC-MC-Mod-Dev (shunnoni_31072 on Discord)
     -Added Version detection to Betacraft thanks to SC-MC-Mod-Dev 
     -Added ClassiCube Search bar and ability to join hidden servers thanks to SC-MC-Mod-Dev (again)
