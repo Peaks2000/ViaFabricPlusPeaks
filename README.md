@@ -2,7 +2,7 @@
 ## ViaFabricPlusPeaks is a poweful, stable and easy to use fork of ViaFabricPlus with the ability to join Xbox Friends, LAN worlds, Bedrock Realms and  Bedrock Servers with no hastle and a host of other changes.
 While it is built for good bedrock compatibility, it also has many other changes over ViaFabricPlus which you should check out beyond bedrock!
 
-## The Idea, the comfort and familiarity of your Java editon client on nearly every version of Minecraft with exact same functionality, all your mod,shaders,resoucepacks and the same look and feel but on a different version of 
+## The Idea, the comfort and familiarity of your Java Edition client on nearly every version of Minecraft with exact same functionality, all your mod,shaders,resoucepacks and the same look and feel but on a different version of Minecraft behind the scenes
 no 2 mod nonsense here, works the exact same functionality as just 1 mod.
 
 ⚠️DO NOT ATTEMPT TO USE WITH THE BEDROCK PLUGIN FROM VIAFABRICPLUS, VIAFABRICPLUSPEAKS HAS BUILT IN BEDROCK SUPPORT NO PLUGIN NEEDED⚠️"
