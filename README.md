@@ -38,6 +38,9 @@ install the mod from releases then launch Minecraft click on "ViaFabricPlus" the
 # How to Join a Bedrock Friends' worlds!
 install the mod from releases then launch Minecraft click on "ViaFabricPlus" then in the top right you should see settings scroll down and click Add bedrock account sign in with your Mircrosoft account then back out into the main ViaFabricPlus menu  you should see "Server Lists" click it then Click "Bedrock friends & LAN" then the Bedrock Friends' worlds should show up
 
+# Playing SinglePlayer Bedrock worlds with Addons
+
+ViaFabricPlusPeaks supports SinglePlayer Bedrock worlds through an addon called BedrockWorlds, mainly designed to play with your Marketplace addons check it out here https://github.com/Peaks2000/BedrockWorlds !
 
 <!--suppress HtmlDeprecatedAttribute -->
 <div align="center">
