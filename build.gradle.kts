@@ -64,6 +64,10 @@ tasks.named<Jar>("jar") {
     from(rootProject.file("THIRD_PARTY_NOTICES.md")) {
         into("META-INF")
     }
+    from(rootProject.file("vendor/maven")) {
+        include("webrtc.lock.json", "webrtc.sigstore.json")
+        into("META-INF")
+    }
     from(rootProject.file("vendor/maven/licenses")) {
         into("META-INF/licenses")
     }

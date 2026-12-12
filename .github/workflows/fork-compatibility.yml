@@ -94,6 +94,7 @@ jobs:
           mapfile -t artifacts < <(find build/libs -maxdepth 1 -type f -name 'ViaFabricPlusPeaks-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -print)
           test "${#artifacts[@]}" -eq 1
           jar_path="${artifacts[0]}"
+          python3 .github/scripts/verify-webrtc.py --mod "$jar_path"
           unzip -t "$jar_path"
           zipinfo -1 "$jar_path" | grep -Eq '^META-INF/jars/ViaBedrock-.*\.jar$'
           zipinfo -1 "$jar_path" | grep -qx 'viafabricplus/compatibility/ViaBedrock-compatibility-1.26.70.jar'
