@@ -79,6 +79,8 @@
     "vfp:implVersion": "${implVersion}"
   },
   "provides": [
+    "viafabricpluspeaks",
+    "viafabricplus-bedrock",
     "viaversion",
     "viabackwards"
   ]

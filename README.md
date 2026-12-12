@@ -5,7 +5,7 @@ While it is built for good bedrock compatibility, it also has many other changes
 ## The Idea, the comfort and familiarity of your Java Edition client on nearly every version of Minecraft with exact same functionality, all your mod,shaders,resoucepacks and the same look and feel but on a different version of Minecraft behind the scenes
 no 2 mod nonsense here, works the exact same functionality as just 1 mod.
 
-⚠️DO NOT ATTEMPT TO USE WITH THE BEDROCK PLUGIN FROM VIAFABRICPLUS, VIAFABRICPLUSPEAKS HAS BUILT IN BEDROCK SUPPORT NO PLUGIN NEEDED⚠️"
+ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Bedrock addon is also installed, Fabric loads ViaFabricPlusPeaks in its place and leaves the other JARs on disk.
 
 # What changed from ViaFabricPlus
     -In server lists added a menu for LAN worlds and XBOX friends
@@ -21,9 +21,9 @@ no 2 mod nonsense here, works the exact same functionality as just 1 mod.
     -you can also see bedrock players skins including animated ones.
     -revert to classic ViaFabricPlus (version4) UI
     -tons of movement bugs fixed in bedrock
-    -Fixed a bug in ViaFabricPlus forcing a relogin for classicube every time you restart your game thanks to SC-MC-Mod-Dev (shunnoni_31072 on Discord)
+    -Fixed a bug in ViaFabricPlus forcing a relogin for classicube every time you restart your game thanks to shunnoni
     -Added Version detection to Betacraft thanks to SC-MC-Mod-Dev 
-    -Added ClassiCube Search bar and ability to join hidden servers thanks to SC-MC-Mod-Dev (again)
+    -Added ClassiCube Search bar and ability to join hidden servers thanks to shunnoni (again)
     -overall incredibly playable Bedrock support 
     
 All these patches also apply to Servers aswell!
@@ -117,7 +117,7 @@ https://github.com/peaks2000/peaksmanager/releases
 
 Inventory concepts adapted from [Exterminate5573/ViaBedrock PR #3](https://github.com/Exterminate5573/ViaBedrock/pull/3) 
 
-SC-MC-Mod-Dev for the logo!
+shunnoni for the logo!
 
 RapiMC for original ViaBedrock https://github.com/ViaVersionAddons/ViaBedrock
 
