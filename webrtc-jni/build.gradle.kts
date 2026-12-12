@@ -1,3 +1,4 @@
+// Peaks2000: use the source commit time in the manifest.
 import org.gradle.internal.os.OperatingSystem
 
 import java.time.ZonedDateTime
@@ -135,7 +136,7 @@ tasks.named<Jar>("jar") {
             
             "Created-By" to "Gradle ${gradle.gradleVersion}",
             "Build-Jdk-Spec" to "17",
-            "Build-Date" to ZonedDateTime.now().format(DateTimeFormatter.ISO_INSTANT),
+            "Source-Date" to "2026-08-03T21:35:26Z",
             "Build-Platform" to targetPlatform!!
         )
     }

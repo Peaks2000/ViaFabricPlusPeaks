@@ -1,3 +1,4 @@
+# Modified by Peaks2000 to surface build logs and fail on unsuccessful commands.
 cmake_minimum_required(VERSION 3.13)
 project(webrtc)
 
@@ -78,12 +79,10 @@ function(execute_command)
     execute_process(
         COMMAND ${SHELLCOMMAND} ${CMD_ARGS_COMMAND}
         WORKING_DIRECTORY "${CMD_ARGS_WORKING_DIRECTORY}"
-        OUTPUT_VARIABLE COMMAND_OUTPUT
-        ERROR_VARIABLE COMMAND_ERROR
+        COMMAND_ERROR_IS_FATAL ANY
     )
 
-    print("${COMMAND_OUTPUT}")
-    print("${COMMAND_ERROR}")
+
 endfunction()
 
 function(sysroot_install)
@@ -98,13 +97,11 @@ function(sysroot_install)
     execute_process(
         COMMAND ${Python3_EXECUTABLE} install-sysroot.py --arch=${TARGET_CPU}
         WORKING_DIRECTORY "${SCRIPT_PATH}"
-        OUTPUT_VARIABLE COMMAND_OUTPUT
-        ERROR_VARIABLE COMMAND_ERROR
+        COMMAND_ERROR_IS_FATAL ANY
     )
 
     print("Sysroot script path: ${SCRIPT_PATH}")
-    print("${COMMAND_OUTPUT}")
-    print("${COMMAND_ERROR}")
+
 endfunction()
 
 file(TO_CMAKE_PATH "${WEBRTC_SRC_DIR}" WEBRTC_SRC_DIR)
@@ -263,7 +260,7 @@ if (PATCHES)
         if (RESULT EQUAL 0)
             message(STATUS "Patch applied: ${PATCH}")
         else()
-            message(STATUS "Warning: Patch ${PATCH} not applied ....")
+            message(FATAL_ERROR "Could not apply ${PATCH}")
         endif()
     endforeach(PATCH)
 endif()
