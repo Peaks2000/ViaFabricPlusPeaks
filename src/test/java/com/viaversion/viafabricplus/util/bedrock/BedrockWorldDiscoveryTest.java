@@ -40,6 +40,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class BedrockWorldDiscoveryTest {
 
     @Test
+    public void matchesOnlyTheAdvertisedDedicatedServer() {
+        final String serverInfo = """
+            {"name":"Dedicated world","version":"1.26.70","protocol":2259}
+            """;
+        assertTrue(BedrockHttpSignaling.matchesAdvertisement(serverInfo, "Dedicated world", 2259));
+        assertFalse(BedrockHttpSignaling.matchesAdvertisement(serverInfo, "Client-hosted world", 2259));
+        assertFalse(BedrockHttpSignaling.matchesAdvertisement(serverInfo, "Dedicated world", 2225));
+        assertFalse(BedrockHttpSignaling.matchesAdvertisement(serverInfo.replace("2259", "2259.9"), "Dedicated world", 2259));
+        assertFalse(BedrockHttpSignaling.matchesAdvertisement("OK", "Dedicated world", 2259));
+    }
+
+    @Test
     public void selectsAuthenticationByWorldSource() {
         final BedrockWorld.Connection netherNet = BedrockWorld.Connection.discovery(new InetSocketAddress("192.168.1.30", 7551));
         final BedrockWorld.Connection rakNet = BedrockWorld.Connection.rakNet("192.168.1.30:19132");

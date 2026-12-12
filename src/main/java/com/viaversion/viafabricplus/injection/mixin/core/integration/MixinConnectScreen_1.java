@@ -128,6 +128,9 @@ public abstract class MixinConnectScreen_1 {
                 return new NetherNetInetSocketAddress(address, endpoint);
             }
         }
+        if (address instanceof NetherNetInetSocketAddress discoveryAddress && discoveryAddress.isDiscoveryAddress()) {
+            return BedrockHttpSignaling.resolveLanAddress(discoveryAddress, mixinServerInfo.viaFabricPlus$bedrockWireProtocol());
+        }
         return address;
     }
 

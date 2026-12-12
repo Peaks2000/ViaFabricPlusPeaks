@@ -17,7 +17,9 @@ import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.VillagerData;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
 import com.viaversion.viaversion.api.minecraft.item.StructuredItem;
+import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.libs.fastutil.ints.Int2ObjectOpenHashMap;
+import com.viaversion.viaversion.protocol.packet.PacketWrapperImpl;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -40,6 +42,7 @@ import net.raphimc.viabedrock.api.resourcepack.content.InMemoryContent;
 import net.raphimc.viabedrock.api.util.MathUtil;
 import net.raphimc.viabedrock.api.util.PacketFactory;
 import net.raphimc.viabedrock.protocol.BedrockProtocol;
+import net.raphimc.viabedrock.protocol.data.enums.Dimension;
 import net.raphimc.viabedrock.protocol.data.enums.DyeColor;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerType;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.ActorDataIds;
@@ -102,6 +105,30 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class Bedrock12640WireTypesTest {
+
+    @Test
+    public void writesJava264RespawnWithoutTheRemovedDebugFlag() throws Exception {
+        final var packet = new PacketWrapperImpl(ClientboundPackets26_4.RESPAWN, null, null);
+        PacketFactory.writeJavaSpawnInfo(packet, Dimension.values()[0], GameMode.values()[0], true);
+        packet.write(Types.BYTE, (byte) 3);
+        final var bytes = Unpooled.buffer();
+        try {
+            packet.writeToBuffer(bytes);
+            assertEquals(ClientboundPackets26_4.RESPAWN.getId(), Types.VAR_INT.readPrimitive(bytes));
+            assertEquals(0, Types.VAR_INT.readPrimitive(bytes));
+            assertEquals("minecraft:overworld", Types.STRING.read(bytes));
+            assertEquals(0, Types.VAR_INT.readPrimitive(bytes));
+            assertEquals(0, Types.VAR_INT.readPrimitive(bytes));
+            assertTrue(bytes.readBoolean());
+            assertFalse(bytes.readBoolean());
+            assertEquals(0, Types.VAR_INT.readPrimitive(bytes));
+            assertEquals(64, Types.VAR_INT.readPrimitive(bytes));
+            assertEquals(3, bytes.readUnsignedByte());
+            assertFalse(bytes.isReadable());
+        } finally {
+            bytes.release();
+        }
+    }
 
     @Test
     public void fallingBlockSpawnUsesItsBedrockVariantState() {

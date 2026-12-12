@@ -11,6 +11,7 @@
 
 package com.viaversion.viafabricplus.util.bedrock;
 
+import com.google.gson.JsonParser;
 import dev.kastle.netty.channel.nethernet.NetherNetClientChannel;
 import dev.kastle.netty.channel.nethernet.NetherNetConstants;
 import dev.kastle.netty.channel.nethernet.signaling.NetherNetClientSignaling;
@@ -32,6 +33,8 @@ import javax.net.ssl.SSLException;
 /** The dedicated-server HTTP handshake carries a complete, non-trickled WebRTC offer. */
 public final class BedrockHttpSignaling implements NetherNetClientSignaling {
 
+    private static final int DEFAULT_DEDICATED_PORT = 19132;
+    private static final int MAX_SERVER_INFO_BYTES = 16_384;
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private final URI endpoint;
     private final BedrockNetherNetIdentity identity;
@@ -48,11 +51,29 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
     }
 
     public static URI probe(final InetSocketAddress address) {
+        return probe(address, null, -1);
+    }
+
+    public static NetherNetInetSocketAddress resolveLanAddress(final NetherNetInetSocketAddress discoveryAddress,
+                                                               final int protocol) {
+        final String advertisedServerName = discoveryAddress.advertisedServerName();
+        if (advertisedServerName == null || advertisedServerName.isBlank()
+            || !BedrockProtocolCompatibility.isSupported(protocol)) {
+            return discoveryAddress;
+        }
+
+        // Revision 7 advertisements do not include the dedicated server's TCP port.
+        final InetSocketAddress address = new InetSocketAddress(discoveryAddress.getAddress(), DEFAULT_DEDICATED_PORT);
+        final URI endpoint = probe(address, advertisedServerName, protocol);
+        return endpoint != null ? new NetherNetInetSocketAddress(address, endpoint) : discoveryAddress;
+    }
+
+    private static URI probe(final InetSocketAddress address, final String advertisedServerName, final int protocol) {
         final String host = address.getHostString();
         final String authority = (host.contains(":") ? "[" + host + "]" : host) + ":" + address.getPort();
         final URI secure = URI.create("https://" + authority + "/v1/join");
         try {
-            return accepts(secure) ? secure : null;
+            return accepts(secure, advertisedServerName, protocol) ? secure : null;
         } catch (Exception failure) {
             Throwable cause = failure;
             while (cause.getCause() != null && !(cause instanceof SSLException)) {
@@ -61,7 +82,7 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
             if (cause instanceof SSLException) {
                 final URI plain = URI.create("http://" + authority + "/v1/join");
                 try {
-                    return accepts(plain) ? plain : null;
+                    return accepts(plain, advertisedServerName, protocol) ? plain : null;
                 } catch (Exception ignored) {
                     return null;
                 }
@@ -73,10 +94,27 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
         }
     }
 
-    private static boolean accepts(final URI uri) throws Exception {
+    private static boolean accepts(final URI uri, final String advertisedServerName, final int protocol) throws Exception {
         final HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(2))
             .header("Accept", "application/json").GET().build();
-        return HTTP.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
+        if (advertisedServerName == null) {
+            return HTTP.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
+        }
+        final HttpResponse<String> response = HTTP.send(request,
+            HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofString(), MAX_SERVER_INFO_BYTES));
+        return response.statusCode() == 200 && matchesAdvertisement(response.body(), advertisedServerName, protocol);
+    }
+
+    static boolean matchesAdvertisement(final String body, final String advertisedServerName, final int protocol) {
+        try {
+            final var metadata = JsonParser.parseString(body).getAsJsonObject();
+            final var name = metadata.getAsJsonPrimitive("name");
+            final var serverProtocol = metadata.getAsJsonPrimitive("protocol");
+            return name != null && name.isString() && advertisedServerName.equals(name.getAsString())
+                && serverProtocol != null && serverProtocol.isNumber() && serverProtocol.getAsBigDecimal().intValueExact() == protocol;
+        } catch (final RuntimeException invalidMetadata) {
+            return false;
+        }
     }
 
     public NetherNetClientChannel newChannel() {

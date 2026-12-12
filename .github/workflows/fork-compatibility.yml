@@ -9,6 +9,7 @@ on:
       - main
   push:
     branches:
+      - 'beta/**'
       - ver/26.2
       - experiment/4.6.14
       - experiment/4.6.15
@@ -20,7 +21,7 @@ permissions:
 
 env:
   VIABEDROCK_REPOSITORY: Peaks2000/ViaBedrockPeaks
-  VIABEDROCK_REF: 87ec5d8eeda231490a150c348de39d8df2799df6
+  VIABEDROCK_REF: 37b793030fb8c6ccf4ebf90138964f78800dd5b8
 
 jobs:
   preserve-fork:

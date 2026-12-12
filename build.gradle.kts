@@ -32,7 +32,7 @@ dependencies {
     // This branch must resolve to the VIABEDROCK_REF in fork-compatibility.yml.
     jarInJar("net.raphimc:ViaBedrock") {
         version {
-            branch = "experiment/26.4-26.70"
+            branch = "release/6.2.1-beta.2"
         }
         exclude(group = "com.mojang", module = "brigadier")
         exclude(group = "at.yawk.lz4", module = "lz4-java")

@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches:
+      - 'beta/**'
       - ver/26.2
       - experiment/4.6.14
       - experiment/4.6.15

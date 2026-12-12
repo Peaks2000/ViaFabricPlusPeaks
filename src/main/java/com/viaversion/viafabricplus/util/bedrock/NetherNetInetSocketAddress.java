@@ -29,23 +29,35 @@ public final class NetherNetInetSocketAddress extends InetSocketAddress {
 
     private final NetherNetAddress netherNetAddress;
     private final URI httpEndpoint;
+    private final String advertisedServerName;
 
     public NetherNetInetSocketAddress(final NetherNetAddress netherNetAddress) {
         super(netherNetAddress.getNetworkId() + ".nethernet.viafabricplus.localhost", 0);
         this.netherNetAddress = netherNetAddress;
         this.httpEndpoint = null;
+        this.advertisedServerName = null;
     }
 
     public NetherNetInetSocketAddress(final InetSocketAddress discoveryAddress) {
+        this(discoveryAddress, (String) null);
+    }
+
+    public NetherNetInetSocketAddress(final InetSocketAddress discoveryAddress, final String advertisedServerName) {
         super(discoveryAddress.getAddress(), discoveryAddress.getPort());
         this.netherNetAddress = null;
         this.httpEndpoint = null;
+        this.advertisedServerName = advertisedServerName;
     }
 
     public NetherNetInetSocketAddress(final InetSocketAddress address, final URI httpEndpoint) {
         super(address.getAddress(), address.getPort());
         this.netherNetAddress = null;
         this.httpEndpoint = httpEndpoint;
+        this.advertisedServerName = null;
+    }
+
+    public String advertisedServerName() {
+        return this.advertisedServerName;
     }
 
     public URI httpEndpoint() {

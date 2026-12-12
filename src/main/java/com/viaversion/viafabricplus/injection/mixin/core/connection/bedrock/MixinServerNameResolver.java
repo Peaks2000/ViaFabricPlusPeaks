@@ -61,6 +61,9 @@ public abstract class MixinServerNameResolver {
 
                 @Override
                 public @NonNull InetSocketAddress asInetSocketAddress() {
+                    if (discoveryAddress instanceof NetherNetInetSocketAddress advertisedAddress) {
+                        return advertisedAddress;
+                    }
                     return netherNetAddress != null ? new NetherNetInetSocketAddress(netherNetAddress) : new NetherNetInetSocketAddress(discoveryAddress);
                 }
             }));

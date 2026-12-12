@@ -29,6 +29,7 @@ import com.viaversion.viafabricplus.screen.VFPScreen;
 import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
 import com.viaversion.viafabricplus.util.bedrock.BedrockWorld;
 import com.viaversion.viafabricplus.util.bedrock.BedrockWorldDiscovery;
+import com.viaversion.viafabricplus.util.bedrock.NetherNetInetSocketAddress;
 import com.viaversion.viafabricplus.util.bedrock.NetherNetJsonRpcAddress;
 import com.viaversion.viafabricplus.util.network.ConnectionUtil;
 import dev.kastle.netty.channel.nethernet.config.NetherNetAddress;
@@ -207,7 +208,9 @@ public final class BedrockWorldsScreen extends VFPScreen {
             case RAKNET -> ConnectionUtil.connect(world.name(), connection.address(), BedrockProtocolVersion.BEDROCK_LATEST, protocolVersion, world.useBedrockAccount(), connection.clientHostedNonce());
             case NETHERNET -> ConnectionUtil.connectNetherNet(world.name(), new NetherNetAddress(connection.address()), protocolVersion, world.useBedrockAccount(), connection.clientHostedNonce());
             case NETHERNET_JSON_RPC -> ConnectionUtil.connectNetherNet(world.name(), new NetherNetJsonRpcAddress(connection.address(), connection.signalingId()), protocolVersion, world.useBedrockAccount(), connection.clientHostedNonce());
-            case NETHERNET_DISCOVERY -> ConnectionUtil.connectNetherNet(world.name(), connection.discoveryAddress(), protocolVersion, world.useBedrockAccount(), connection.clientHostedNonce());
+            case NETHERNET_DISCOVERY -> ConnectionUtil.connectNetherNet(world.name(),
+                new NetherNetInetSocketAddress(connection.discoveryAddress(), world.owner()),
+                protocolVersion, world.useBedrockAccount(), connection.clientHostedNonce());
         }
     }
 
