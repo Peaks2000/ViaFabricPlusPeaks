@@ -19,22 +19,28 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package com.viaversion.viafabricplus.injection.mixin.features.v1_6_1;
+package com.viaversion.viafabricplus.injection.mixin.features.v1_8;
 
 import com.viaversion.viafabricplus.ViaFabricPlus;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.raphimc.vialegacy.api.LegacyProtocolVersion;
+import com.viaversion.viafabricplus.injection.access.v1_8.IAbstractBoat;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.PositionPath;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-@Mixin(AbstractContainerScreen.class)
-public abstract class MixinAbstractContainerScreen {
+@Mixin(ClientPacketListener.class)
+public abstract class MixinClientPacketListener {
 
-    @Redirect(method = {"mouseClicked", "mouseReleased"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/input/MouseButtonEvent;hasShiftDown()Z"))
-    private boolean disableShiftClickItems(final MouseButtonEvent instance) {
-        return instance.hasShiftDown() && ViaFabricPlus.api().targetVersion().newerThanOrEqualTo(LegacyProtocolVersion.r1_6_1);
+    @Redirect(method = "handleEntityPositionSync", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;moveOrInterpolateTo(Lnet/minecraft/world/entity/PositionPath;FF)V"))
+    private void teleportBoat(Entity instance, PositionPath position, float yRot, float xRot) {
+        if (ViaFabricPlus.api().targetVersion().olderThanOrEqualTo(ProtocolVersion.v1_8) && instance instanceof IAbstractBoat boat) {
+            boat.viaFabricPlus$teleportTo(position.endPosition(), yRot, xRot);
+        } else {
+            instance.moveOrInterpolateTo(position, yRot, xRot);
+        }
     }
 
 }

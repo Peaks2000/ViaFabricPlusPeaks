@@ -57,8 +57,8 @@ public abstract class MixinPlayer extends MixinLivingEntity {
         }
     }
 
-    @WrapWithCondition(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V", ordinal = 0))
-    private boolean preventSwimmingMotionWhenJumping(Player instance, Vec3 vec3d) {
+    @WrapWithCondition(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;addDeltaMovement(DDD)V"))
+    private boolean preventSwimmingMotionWhenJumping(Player instance, double x, double y, double z) {
         return !ProtocolTranslator.isBedrock() || !instance.isJumping();
     }
 
@@ -95,7 +95,7 @@ public abstract class MixinPlayer extends MixinLivingEntity {
         return true;
     }
 
-    @Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V", ordinal = 1))
+    @Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
     private void removeFlySlipperiness(Player instance, Vec3 vec3d, @Local(argsOnly = true) Vec3 input) {
         if (ProtocolTranslator.isBedrock() && input.horizontalDistanceSqr() == 0) {
             instance.setDeltaMovement(new Vec3(0, vec3d.y, 0));

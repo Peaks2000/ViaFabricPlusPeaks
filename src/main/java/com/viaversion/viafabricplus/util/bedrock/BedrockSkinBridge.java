@@ -37,7 +37,13 @@ import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.viaversion.viafabricplus.injection.access.core.ISkinManager;
+import com.viaversion.viafabricplus.injection.mixin.features.skin_loading.MixinSkinTextureDownloader;
+import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.client.renderer.texture.TextureProvider2d;
+import net.minecraft.server.packs.resources.ResourceManager;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import net.minecraft.client.renderer.texture.UvMapping;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.core.ClientAsset;
@@ -414,11 +420,11 @@ public final class BedrockSkinBridge {
             return null;
         }
 
-        final BufferedImage skin = copyTexturePixels(minecraft, playerSkin.body());
+        final BufferedImage skin = copyTexturePixels(minecraft, playerSkin.body(), true);
         if (skin == null) {
             return null;
         }
-        final BufferedImage cape = copyTexturePixels(minecraft, playerSkin.cape());
+        final BufferedImage cape = copyTexturePixels(minecraft, playerSkin.cape(), false);
         return new ClientSkin(profile.id(), skin, cape, playerSkin.model() == PlayerModelType.SLIM,
                 true, downloadedFromMojang);
     }
@@ -474,14 +480,31 @@ public final class BedrockSkinBridge {
         }
     }
 
-    private static BufferedImage copyTexturePixels(final Minecraft minecraft, final ClientAsset.Texture texture) {
+    private static BufferedImage copyTexturePixels(final Minecraft minecraft, final ClientAsset.Texture texture, final boolean body) {
         if (texture == null) {
             return null;
         }
-        if (texture instanceof ClientAsset.DownloadedTexture
-                && minecraft.getTextureManager().getTexture(texture.texturePath()) instanceof DynamicTexture dynamicTexture
-                && dynamicTexture.getPixels() != null) {
-            return copyPixels(dynamicTexture.getPixels());
+        if (texture instanceof ClientAsset.DownloadedTexture downloaded && isOfficialTexture(downloaded.url())) {
+            final String path = downloaded.texturePath().getPath();
+            final String prefix = body ? "skins/" : "capes/";
+            if (!path.startsWith(prefix)) {
+                return null;
+            }
+            final String hash = path.substring(prefix.length());
+            if (!hash.matches("[0-9a-f]{40}")) {
+                return null;
+            }
+            final Path cachedSkin = ((ISkinManager) minecraft.getSkinManager()).viaFabricPlus$cacheDirectory()
+                .resolve(hash.substring(0, 2)).resolve(hash);
+            try (InputStream stream = Files.newInputStream(cachedSkin)) {
+                final NativeImage image = NativeImage.read(stream);
+                try (NativeImage pixels = body ? MixinSkinTextureDownloader.viaFabricPlus$processLegacySkin(image, downloaded.url()) : image) {
+                    return copyPixels(pixels);
+                }
+            } catch (IOException | IllegalStateException e) {
+                ViaFabricPlusImpl.impl().logger().debug("Could not read a cached Mojang skin", e);
+                return null;
+            }
         }
 
         if (texture instanceof ClientAsset.ResourceTexture) {
@@ -561,7 +584,7 @@ public final class BedrockSkinBridge {
         final List<AnimatedLayer> animatedLayers = new ArrayList<>(animations.size());
         try {
             if (skinImage != null) {
-                minecraft.getTextureManager().register(skinPath, dynamicTexture(playerUuid, "skin", skinImage));
+                registerTexture(minecraft, skinPath, skinImage);
             }
             for (final BakedAnimation baked : animations) {
                 // The first strip also identifies skins with no separate static layer.
@@ -570,11 +593,11 @@ public final class BedrockSkinBridge {
                 final var animation = baked.animation();
                 animatedLayers.add(new AnimatedLayer(baked.model(), path, animation.frames(),
                     animation.strip().getHeight(), animation.blinking()));
-                minecraft.getTextureManager().register(path, dynamicTexture(playerUuid, "skin animation", animation.strip()));
+                registerTexture(minecraft, path, animation.strip());
             }
             if (capeImage != null) {
                 capePath = texturePath(playerUuid, "cape", sequence);
-                minecraft.getTextureManager().register(capePath, dynamicTexture(playerUuid, "cape", capeImage));
+                registerTexture(minecraft, capePath, capeImage);
                 cape = new ClientAsset.ResourceTexture(capePath, capePath);
             }
         } catch (final RuntimeException e) {
@@ -606,20 +629,25 @@ public final class BedrockSkinBridge {
         }
 
         final Identifier capePath = texturePath(playerUuid, "cape", TEXTURE_SEQUENCE.incrementAndGet());
-        minecraft.getTextureManager().register(capePath, dynamicTexture(playerUuid, "cape", capeImage));
+        registerTexture(minecraft, capePath, capeImage);
         final ClientAsset.Texture cape = new ClientAsset.ResourceTexture(capePath, capePath);
         replaceRegisteredSkin(minecraft, playerUuid, new RegisteredSkin(connection,
             new PlayerSkin(fallback.body(), cape, null, fallback.model(), false), null, capePath));
     }
 
-    private static DynamicTexture dynamicTexture(final UUID playerUuid, final String kind, final BufferedImage image) {
-        final NativeImage nativeImage = new NativeImage(image.getWidth(), image.getHeight(), false);
-        for (int y = 0; y < image.getHeight(); y++) {
-            for (int x = 0; x < image.getWidth(); x++) {
-                nativeImage.setPixel(x, y, image.getRGB(x, y));
+    private static void registerTexture(final Minecraft minecraft, final Identifier id, final BufferedImage image) {
+        minecraft.getTextureManager().registerProvider(id, new TextureProvider2d() {
+            @Override
+            public TextureContents prepareState(final ResourceManager resourceManager, final Identifier texture) {
+                final NativeImage pixels = new NativeImage(image.getWidth(), image.getHeight(), false);
+                for (int y = 0; y < image.getHeight(); y++) {
+                    for (int x = 0; x < image.getWidth(); x++) {
+                        pixels.setPixel(x, y, image.getRGB(x, y));
+                    }
+                }
+                return new TextureContents(pixels, null);
             }
-        }
-        return new DynamicTexture(() -> "ViaFabricPlus " + kind + " for " + playerUuid, nativeImage);
+        });
     }
 
     private static Identifier texturePath(final UUID playerUuid, final String kind, final long sequence) {

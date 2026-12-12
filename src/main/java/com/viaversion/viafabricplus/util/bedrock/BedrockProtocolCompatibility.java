@@ -23,9 +23,9 @@ public final class BedrockProtocolCompatibility {
     private static final Logger LOGGER = LogManager.getLogger("ViaFabricPlus/Bedrock");
 
     public static final int UNKNOWN_PROTOCOL = -1;
-    public static final int VIA_BEDROCK_ROUTE_PROTOCOL = 2225;
-    public static final int CURRENT_PROTOCOL = 2225;
-    public static final String CURRENT_GAME_VERSION = "1.26.63";
+    public static final int VIA_BEDROCK_ROUTE_PROTOCOL = 2259;
+    public static final int CURRENT_PROTOCOL = 2259;
+    public static final String CURRENT_GAME_VERSION = "1.26.70";
 
     private static final AtomicInteger NEXT_CONNECTION_PROTOCOL = new AtomicInteger(UNKNOWN_PROTOCOL);
 
@@ -44,9 +44,8 @@ public final class BedrockProtocolCompatibility {
             return UNKNOWN_PROTOCOL;
         }
         final String normalized = version.startsWith("1.") ? version.substring(2) : version;
-        // Stable 26.60–26.63 releases share protocol 2225. Match complete
-        // version components so unknown releases do not select this codec.
-        return normalized.matches("26\\.(60|61|62|63)(\\.[0-9]+)*") ? CURRENT_PROTOCOL : UNKNOWN_PROTOCOL;
+        // Mojang ships 26.70 and dedicated server build 26.70.3 on protocol 2259.
+        return (normalized.equals("26.70") || normalized.equals("26.70.3")) ? CURRENT_PROTOCOL : UNKNOWN_PROTOCOL;
     }
 
     public static ProtocolVersion selectableVersion(final ProtocolVersion version) {

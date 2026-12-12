@@ -23,23 +23,21 @@ package com.viaversion.viafabricplus.util.bedrock;
 
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.ListTag;
-import com.viaversion.nbt.io.NBTIO;
-import com.viaversion.nbt.limiter.TagLimiter;
 import com.viaversion.nbt.stringified.SNBT;
 import com.viaversion.viaversion.libs.gson.JsonElement;
 import com.viaversion.viaversion.libs.gson.JsonObject;
 import com.viaversion.viaversion.util.GsonUtil;
 import com.viaversion.viaversion.util.Key;
+import io.netty.buffer.Unpooled;
+import net.raphimc.viabedrock.protocol.types.BedrockTypes;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.DataInputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -94,7 +92,7 @@ final class BedrockMappingDataFixerTest {
 
     @Test
     void allBundledEntitySoundSpecializationsReferenceKnownEntities() throws IOException {
-        final CompoundTag identifiers = readNbt("/assets/viabedrock/data/bedrock/entity_identifiers.nbt");
+        final CompoundTag identifiers = readNetworkNbt("/assets/viabedrock/data/bedrock/entity_identifiers.dat");
         final Set<String> knownEntities = new HashSet<>();
         for (CompoundTag identifier : identifiers.getListTag("idlist", CompoundTag.class)) {
             knownEntities.add(identifier.getString("id"));
@@ -125,10 +123,15 @@ final class BedrockMappingDataFixerTest {
         }
     }
 
-    private static CompoundTag readNbt(final String path) throws IOException {
+    private static CompoundTag readNetworkNbt(final String path) throws IOException {
         try (InputStream input = BedrockMappingDataFixerTest.class.getResourceAsStream(path)) {
             assertNotNull(input, () -> "Missing test resource " + path);
-            return NBTIO.readTag(new DataInputStream(new GZIPInputStream(input)), TagLimiter.noop(), true, CompoundTag.class);
+            final var buffer = Unpooled.wrappedBuffer(input.readAllBytes());
+            try {
+                return (CompoundTag) BedrockTypes.NETWORK_TAG.read(buffer);
+            } finally {
+                buffer.release();
+            }
         }
     }
 

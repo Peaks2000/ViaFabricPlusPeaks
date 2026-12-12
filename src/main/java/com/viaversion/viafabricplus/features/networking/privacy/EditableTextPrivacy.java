@@ -54,7 +54,7 @@ public final class EditableTextPrivacy {
                     text.append(object.contents().defaultFallback());
                 }
             }
-            default -> component.getContents().visit(value -> {
+            default -> component.getContents().visitUnbounded(value -> {
                 text.append(value);
                 return Optional.empty();
             });

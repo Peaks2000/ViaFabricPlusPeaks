@@ -49,14 +49,14 @@ import net.raphimc.viabedrock.api.BedrockProtocolVersion;
  */
 public final class CompatibilityViaBedrockRuntime {
 
-    private static final String EMBEDDED_JAR = "/viafabricplus/compatibility/ViaBedrock-compatibility-1.26.63.jar";
+    private static final String EMBEDDED_JAR = "/viafabricplus/compatibility/ViaBedrock-compatibility-1.26.70.jar";
     private static final String ISOLATED_PIPELINE_PROVIDER = "com.viaversion.viafabricplus.protocoltranslator.impl.provider.viabedrock.ViaFabricPlusNettyPipelineProvider";
     private static final String ISOLATED_SKIN_PROVIDER = "com.viaversion.viafabricplus.protocoltranslator.impl.provider.viabedrock.ViaFabricPlusSkinProvider";
     private static final String VIA_BEDROCK_PACKAGE = "net.raphimc.viabedrock.";
     private static final String VIA_BEDROCK_ASSETS = "assets/viabedrock";
     private static final int ROUTE_PROTOCOL_VERSION = 1001;
-    private static final String ROUTE_PROTOCOL_NAME = "Bedrock 1.26.63 (isolated servers)";
-    private static final int WIRE_PROTOCOL_VERSION = 2225;
+    private static final String ROUTE_PROTOCOL_NAME = "Bedrock 1.26.70 (isolated servers)";
+    private static final int WIRE_PROTOCOL_VERSION = 2259;
 
     private static ProtocolVersion compatibilityVersion;
     private static ChildFirstClassLoader classLoader;
@@ -71,7 +71,7 @@ public final class CompatibilityViaBedrockRuntime {
 
         try {
             final Path runtimeFolder = dataFolder.resolve("compatibility-viabedrock");
-            final Path runtimeJar = runtimeFolder.resolve("ViaBedrock-compatibility-1.26.63.jar");
+            final Path runtimeJar = runtimeFolder.resolve("ViaBedrock-compatibility-1.26.70.jar");
             Files.createDirectories(runtimeFolder);
             try (InputStream input = CompatibilityViaBedrockRuntime.class.getResourceAsStream(EMBEDDED_JAR)) {
                 if (input == null) {
@@ -134,7 +134,7 @@ public final class CompatibilityViaBedrockRuntime {
     }
 
     static ProtocolVersion isolatedRouteVersion() {
-        return new SpecialProtocolVersion(ROUTE_PROTOCOL_VERSION, ROUTE_PROTOCOL_NAME, ProtocolVersion.v26_3) {
+        return new SpecialProtocolVersion(ROUTE_PROTOCOL_VERSION, ROUTE_PROTOCOL_NAME, ProtocolVersion.v26_4) {
             @Override
             public ProtocolVersion getBaseProtocolVersion() {
                 return null;

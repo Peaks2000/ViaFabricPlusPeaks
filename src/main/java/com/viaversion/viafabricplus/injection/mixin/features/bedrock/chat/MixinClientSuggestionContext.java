@@ -19,27 +19,31 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package com.viaversion.viafabricplus.injection.mixin.features.v1_12_2.particle;
+package com.viaversion.viafabricplus.injection.mixin.features.bedrock.chat;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.viaversion.viafabricplus.features.v1_12_2.FootStepParticle1_12_2;
-import net.fabricmc.fabric.impl.registry.sync.RegistrySyncManager;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.Identifier;
+import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import java.util.Collection;
+import java.util.Set;
+import net.minecraft.client.multiplayer.ClientSuggestionContext;
+import net.raphimc.viabedrock.api.BedrockProtocolVersion;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(RegistrySyncManager.class)
-public abstract class MixinRegistrySyncManager {
+@Mixin(ClientSuggestionContext.class)
+public abstract class MixinClientSuggestionContext {
 
-    @WrapOperation(method = "createAndPopulateRegistryMap", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/Registry;getKey(Ljava/lang/Object;)Lnet/minecraft/resources/Identifier;"), require = 0)
-    private static Identifier skipFootStepParticle(Registry<?> instance, Object t, Operation<Identifier> original) {
-        final Identifier id = original.call(instance, t);
-        if (id == FootStepParticle1_12_2.ID) {
-            return null;
-        } else {
-            return id;
+    @Shadow
+    @Final
+    private Set<String> customCompletionSuggestions;
+
+    @Inject(method = {"onlinePlayerNames", "customTabSuggestions"}, at = @At("HEAD"), cancellable = true)
+    private void returnChatSuggestions(CallbackInfoReturnable<Collection<String>> cir) {
+        if (ProtocolTranslator.isBedrock()) {
+            cir.setReturnValue(this.customCompletionSuggestions);
         }
     }
 

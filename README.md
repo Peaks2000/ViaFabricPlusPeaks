@@ -92,19 +92,20 @@ https://github.com/peaks2000/peaksmanager/releases
 
 | **Version**                    | **Feature Updates** | **Bug Fixes** |
 |--------------------------------|---------------------|---------------|
-| Minecraft 26.3                 | Yes                 | Yes           |
+| Minecraft 26.4                 | Yes (beta)          | Yes           |
+| Minecraft 26.3                 | No                  | Yes           |
 | Minecraft 26.2                 | No                  | Yes           |
 | Minecraft 26.1.x *(and older)* | No                  | No            |
 
 ### Supported Server versions
 
-- Release (1.0.0–26.3*)
+- Release (1.0.0–26.4*)
 - Beta (b1.0 – b1.8.1)
 - Alpha (a1.0.15 – a1.2.6)
 - Classic (c0.0.15 – c0.30 including [CPE](https://wiki.vg/Classic_Protocol_Extension))
 - April Fools (3D Shareware, 20w14infinite, 25w14craftmine)
 - Combat Snapshots (Combat Test 8c)
-- Bedrock Edition 26.60–26.63 (experimental; [some features are missing](https://github.com/RaphiMC/ViaBedrock#features))
+- Bedrock Edition 26.70 (experimental; [some features are missing](https://github.com/RaphiMC/ViaBedrock#features))
 
 *[Support for new Mojang releases is usually added within a few days](https://github.com/ViaVersion/ViaVersion#snapshot-support)
 

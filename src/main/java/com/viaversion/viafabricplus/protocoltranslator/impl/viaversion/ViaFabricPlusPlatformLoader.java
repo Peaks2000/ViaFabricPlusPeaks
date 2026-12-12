@@ -34,6 +34,7 @@ import com.viaversion.viafabricplus.protocoltranslator.impl.provider.viaversion.
 import com.viaversion.viafabricplus.protocoltranslator.impl.provider.viaversion.ViaFabricPlusCommandArgumentsProvider;
 import com.viaversion.viafabricplus.protocoltranslator.impl.provider.viaversion.ViaFabricPlusCompressionProvider;
 import com.viaversion.viafabricplus.protocoltranslator.impl.provider.viaversion.ViaFabricPlusHandItemProvider;
+import com.viaversion.viafabricplus.protocoltranslator.impl.provider.viaversion.ViaFabricPlusLegacyKeyExchangeProvider;
 import com.viaversion.viafabricplus.protocoltranslator.impl.provider.viaversion.ViaFabricPlusPickItemProvider;
 import com.viaversion.viafabricplus.protocoltranslator.impl.provider.viaversion.ViaFabricPlusPlayerAbilitiesProvider;
 import com.viaversion.viafabricplus.protocoltranslator.impl.provider.viaversion.ViaFabricPlusPlayerLookTargetProvider;
@@ -48,6 +49,7 @@ import com.viaversion.viaversion.protocols.v1_18_2to1_19.provider.AckSequencePro
 import com.viaversion.viaversion.protocols.v1_21_2to1_21_4.provider.PickItemProvider;
 import com.viaversion.viaversion.protocols.v1_8to1_9.provider.CompressionProvider;
 import com.viaversion.viaversion.protocols.v1_8to1_9.provider.HandItemProvider;
+import com.viaversion.viaversion.protocols.v26_3to26_4.provider.LegacyKeyExchangeProvider;
 import net.raphimc.viabedrock.protocol.provider.NettyPipelineProvider;
 import net.raphimc.vialegacy.protocol.alpha.a1_2_3_5_1_2_6tob1_0_1_1_1.provider.AlphaInventoryProvider;
 import net.fabricmc.loader.api.FabricLoader;
@@ -71,6 +73,7 @@ public final class ViaFabricPlusPlatformLoader implements ViaPlatformLoader {
         providers.use(AckSequenceProvider.class, new ViaFabricPlusAckSequenceProvider());
         providers.use(PickItemProvider.class, new ViaFabricPlusPickItemProvider());
         providers.use(CompressionProvider.class, new ViaFabricPlusCompressionProvider());
+        providers.use(LegacyKeyExchangeProvider.class, new ViaFabricPlusLegacyKeyExchangeProvider());
 
         providers.use(OldAuthProvider.class, new ViaFabricPlusOldAuthProvider());
         providers.use(ClassicWorldHeightProvider.class, new ViaFabricPlusClassicWorldHeightProvider());

@@ -132,8 +132,7 @@ public final class LegacyProtocolSelectionScreen extends VFPScreen {
         }
 
         @Override
-        public void extractContent(final @NonNull GuiGraphicsExtractor graphics, final int mouseX, final int mouseY,
-                                   final boolean hovered, final float deltaTicks) {
+        public void extractContent(final @NonNull GuiGraphicsExtractor graphics, final boolean hovered) {
             final Font font = Minecraft.getInstance().font;
             graphics.centeredText(font, this.getNarration(), this.getContentXMiddle(),
                 this.getContentYMiddle() - font.lineHeight / 2, Color.ORANGE.getRGB());
@@ -162,8 +161,7 @@ public final class LegacyProtocolSelectionScreen extends VFPScreen {
         }
 
         @Override
-        public void extractContent(final @NonNull GuiGraphicsExtractor graphics, final int mouseX, final int mouseY,
-                                   final boolean hovered, final float deltaTicks) {
+        public void extractContent(final @NonNull GuiGraphicsExtractor graphics, final boolean hovered) {
             Color color = selectionPredicate.test(this.version) ? Color.GREEN : (perServer ? Color.WHITE : Color.RED);
             if (!selectable.getAsBoolean()) {
                 color = color.darker();

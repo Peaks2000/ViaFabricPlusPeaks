@@ -89,7 +89,7 @@ public abstract class MixinManageServerScreen extends Screen {
                         mixinServerInfo::viaFabricPlus$forceVersion, mixinServerInfo::viaFabricPlus$forcedVersion)
                     : new PerServerVersionScreen(this,
                         mixinServerInfo::viaFabricPlus$forceVersion, mixinServerInfo::viaFabricPlus$forcedVersion));
-            }).size(98, 20);
+            }).size(98, Button.DEFAULT_HEIGHT);
             final Button button = buttonBuilder.build();
             orientation.getPositioner().setPosition(button, this.width, this.height);
             if ((orientation == Orientation.LEFT_BOTTOM || orientation == Orientation.RIGHT_BOTTOM)

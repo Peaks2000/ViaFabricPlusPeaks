@@ -76,7 +76,7 @@ public abstract class MixinJoinMultiplayerScreen extends Screen {
         if (this.viaFabricPlus$button == null) {
             this.viaFabricPlus$button = Button
                 .builder(Component.nullToEmpty("ViaFabricPlus"), _ -> ViaFabricPlus.api().screens().openViaFabricPlusScreen(this))
-                .size(98, 20)
+                .size(98, Button.DEFAULT_HEIGHT)
                 .build();
         }
         if (!this.children().contains(this.viaFabricPlus$button)) {

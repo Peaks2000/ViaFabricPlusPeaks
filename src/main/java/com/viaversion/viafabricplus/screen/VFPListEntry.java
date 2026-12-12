@@ -40,14 +40,13 @@ public abstract class VFPListEntry extends com.viaversion.viafabricplus.screen.b
     public void mappedMouseClicked(final double x, final double y, final int button) { }
 
     @Override
-    public void extractContent(final GuiGraphicsExtractor context, final int mouseX, final int mouseY,
-                               final boolean hovered, final float tickDelta) {
+    public void extractContent(final GuiGraphicsExtractor context, final boolean hovered) {
         this.context = context;
-        this.mouseX = mouseX;
-        this.mouseY = mouseY;
+        this.mouseX = context.mouseX();
+        this.mouseY = context.mouseY();
         this.hovered = hovered;
-        this.tickDelta = tickDelta;
-        super.extractContent(context, mouseX, mouseY, hovered, tickDelta);
+        this.tickDelta = context.deltaTracker().getRealtimeDeltaTicks();
+        super.extractContent(context, hovered);
     }
 
     @Override

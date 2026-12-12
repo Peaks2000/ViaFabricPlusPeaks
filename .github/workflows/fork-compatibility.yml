@@ -20,7 +20,7 @@ permissions:
 
 env:
   VIABEDROCK_REPOSITORY: Peaks2000/ViaBedrockPeaks
-  VIABEDROCK_REF: 688b9062f8479b4899d2625b2c77d8eecb00dbec
+  VIABEDROCK_REF: 87ec5d8eeda231490a150c348de39d8df2799df6
 
 jobs:
   preserve-fork:
@@ -72,7 +72,7 @@ jobs:
 
       - name: Check source quality
         working-directory: ViaFabricPlus
-        run: git diff --check HEAD^ HEAD
+        run: git -c core.whitespace=cr-at-eol diff --check HEAD^ HEAD
 
       - name: Compile against pinned ViaBedrock
         working-directory: ViaFabricPlus
@@ -95,7 +95,7 @@ jobs:
           jar_path="${artifacts[0]}"
           unzip -t "$jar_path"
           zipinfo -1 "$jar_path" | grep -Eq '^META-INF/jars/ViaBedrock-.*\.jar$'
-          zipinfo -1 "$jar_path" | grep -qx 'viafabricplus/compatibility/ViaBedrock-compatibility-1.26.63.jar'
+          zipinfo -1 "$jar_path" | grep -qx 'viafabricplus/compatibility/ViaBedrock-compatibility-1.26.70.jar'
           zipinfo -1 "$jar_path" | grep -qx 'META-INF/jars/webrtc-java-m152test-1.0.4-m152.jar'
           zipinfo -1 "$jar_path" | grep -qx 'META-INF/jars/webrtc-java-m152test-1.0.4-m152-linux-x86_64.jar'
           zipinfo -1 "$jar_path" | grep -qx 'META-INF/jars/webrtc-java-m152test-1.0.4-m152-macos-aarch64.jar'

@@ -30,6 +30,7 @@ import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
@@ -203,6 +204,9 @@ final class EditableTextPrivacyTest {
                 return false;
             }
         };
+        final Field inputType = Minecraft.class.getDeclaredField("lastInputType");
+        inputType.setAccessible(true);
+        inputType.set(Minecraft.getInstance(), InputType.NONE);
         final var screen = new AnvilScreen(menu, inventory, Component.literal("Anvil"));
         final var field = new EditBox(null, 100, 20, Component.empty()) {
             @Override

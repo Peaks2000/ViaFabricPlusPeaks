@@ -41,7 +41,7 @@ public abstract class VFPScreen extends Screen {
 
     public static final int ACCENT_COLOR = 0xFF58A6FF;
 
-    protected static final Component SEARCH_TITLE = Component.translatable("base.viafabricplus.search");
+    protected static final Component SEARCH_TITLE = Component.translatable("gui.selectWorld.search");
 
     protected static final int SEARCH_TOP = 36; // Below the title
     protected static final int SEARCH_HEIGHT = 20;
@@ -89,7 +89,7 @@ public abstract class VFPScreen extends Screen {
     @Override
     protected void init() {
         if (this.backButton) {
-            this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, _ -> this.onClose()).pos(5, 5).size(BACK_BUTTON_WIDTH, 20).build());
+            this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, _ -> this.onClose()).pos(5, 5).size(BACK_BUTTON_WIDTH, Button.DEFAULT_HEIGHT).build());
         }
     }
 
@@ -117,8 +117,8 @@ public abstract class VFPScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(final @NonNull GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    public void extractRenderState(final @NonNull GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         this.renderTitle(graphics);
     }
 

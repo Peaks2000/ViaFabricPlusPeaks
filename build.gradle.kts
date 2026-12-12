@@ -1,6 +1,4 @@
 plugins {
-    id("base.java")
-    id("base.fabric")
     id("configuration.transitive_jar_in_jar")
     id("via.maven_publish")
     id("base.junit")
@@ -34,7 +32,7 @@ dependencies {
     // This branch must resolve to the VIABEDROCK_REF in fork-compatibility.yml.
     jarInJar("net.raphimc:ViaBedrock") {
         version {
-            branch = "experiment/6.2.0-headless"
+            branch = "experiment/26.4-26.70"
         }
         exclude(group = "com.mojang", module = "brigadier")
         exclude(group = "at.yawk.lz4", module = "lz4-java")
@@ -85,7 +83,7 @@ val maintainedRuntime = configurations.named("runtimeClasspath").get().incoming.
 val isolatedRuntime = tasks.register<Copy>("prepareIsolatedBedrockRuntime") {
     from(maintainedRuntime)
     into(layout.buildDirectory.dir("generated/isolated-bedrock/viafabricplus/compatibility"))
-    rename { "ViaBedrock-compatibility-1.26.63.jar" }
+    rename { "ViaBedrock-compatibility-1.26.70.jar" }
     doFirst { require(maintainedRuntime.files.size == 1) { "Expected exactly one maintained ViaBedrock artifact" } }
 }
 tasks.processResources {

@@ -27,7 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 
 import static net.raphimc.vialegacy.api.LegacyProtocolVersion.c0_30cpe;
@@ -60,14 +60,16 @@ public final class ClassicubeBlockSounds {
         if (level instanceof ClientLevel clientLevel) {
             clientLevel.levelEvent(null, 2001, pos, Block.getId(oldState));
         } else {
-            final SoundType soundType = oldState.getSoundType();
-            level.playLocalSound(pos, soundType.getBreakSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F, false);
+            final BlockSoundSet sounds = oldState.getSounds(level);
+            sounds.breakSound().ifPresent(sound -> level.playLocalSound(pos, sound, SoundSource.BLOCKS,
+                (sounds.volume() + 1.0F) / 2.0F, sounds.pitch() * 0.8F, false));
         }
     }
 
     private static void playBlockPlaceSound(final Level level, final BlockPos pos, final BlockState newState) {
-        final SoundType soundType = newState.getSoundType();
-        level.playLocalSound(pos, soundType.getPlaceSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F, false);
+        final BlockSoundSet sounds = newState.getSounds(level);
+        sounds.placeSound().ifPresent(sound -> level.playLocalSound(pos, sound, SoundSource.BLOCKS,
+                (sounds.volume() + 1.0F) / 2.0F, sounds.pitch() * 0.8F, false));
     }
 
 }

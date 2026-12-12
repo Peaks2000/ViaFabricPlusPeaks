@@ -23,14 +23,15 @@ package com.viaversion.viafabricplus.features.global;
 
 import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
+import com.viaversion.viafabricplus.screen.base.VFPScreen;
 import com.viaversion.viaversion.api.connection.ProtocolInfo;
 import com.viaversion.viaversion.api.connection.UserConnection;
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.ChatFormatting;
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.gui.components.debug.DebugGroup;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.client.gui.components.debug.DebugScreenEntry;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.raphimc.vialegacy.api.LegacyProtocolVersion;
@@ -42,36 +43,35 @@ import org.jspecify.annotations.NonNull;
 
 public final class VFPDebugHudEntry implements DebugScreenEntry {
 
-    public static final Identifier ID = Identifier.fromNamespaceAndPath("viafabricplus", "viafabricplus");
+    public static final ResourceKey<DebugScreenEntry> KEY = ResourceKey.create(ClientRegistries.DEBUG_SCREEN_ENTRY, Identifier.fromNamespaceAndPath("viafabricplus", "viafabricplus"));
+    private static final DebugGroup GROUP = DebugGroup.Builder.titled(ViaFabricPlusImpl.DISPLAY_NAME).withAccentColor(VFPScreen.ACCENT_COLOR).build();
 
     @Override
     public void display(final @NonNull DebugScreenDisplayer lines, @Nullable final Level world, @Nullable final LevelChunk clientChunk, @Nullable final LevelChunk chunk) {
-        final List<String> information = new ArrayList<>();
-        information.add(ChatFormatting.WHITE + "[" + ChatFormatting.BLUE + ViaFabricPlusImpl.DISPLAY_NAME
-            + ChatFormatting.WHITE + "]" + ChatFormatting.RESET + ' ' + ViaFabricPlus.api().version());
+        lines.addFactToGroup(GROUP, "Version", fact -> fact.value(ViaFabricPlus.api().version()));
 
         final UserConnection connection = ViaFabricPlus.api().userConnection();
         if (connection == null) {
-            lines.addLine(information.getFirst());
             return;
         }
 
         final ProtocolInfo info = connection.getProtocolInfo();
-        information.add("P: " + info.getPipeline().pipes().size() + " C: " + info.protocolVersion() + " S: " + info.serverProtocolVersion());
+        lines.addFactToGroup(GROUP, "Pipes", fact -> fact.value(info.getPipeline().pipes().size()));
+        lines.addFactToGroup(GROUP, "Client version", fact -> fact.value(info.protocolVersion().toString()));
+        lines.addFactToGroup(GROUP, "Server version", fact -> fact.value(info.serverProtocolVersion().toString()));
         final EntityTracker entityTracker1_7_10 = connection.get(EntityTracker.class);
         if (entityTracker1_7_10 != null) {
-            information.add("1.7 Entities: " + entityTracker1_7_10.getTrackedEntities().size() + ", Virtual holograms: " + entityTracker1_7_10.getVirtualHolograms().size());
+            lines.addFactToGroup(GROUP, "1.7 entities", fact -> fact.value(entityTracker1_7_10.getTrackedEntities().size()));
+            lines.addFactToGroup(GROUP, "Virtual holograms", fact -> fact.value(entityTracker1_7_10.getVirtualHolograms().size()));
         }
         final SeedStorage seedStorage = connection.get(SeedStorage.class);
-        if (seedStorage != null && connection.getProtocolInfo().serverProtocolVersion().newerThanOrEqualTo(LegacyProtocolVersion.a1_2_0toa1_2_1_1)) {
-            information.add("World Seed: " + seedStorage.getSeed());
+        if (seedStorage != null && info.serverProtocolVersion().newerThanOrEqualTo(LegacyProtocolVersion.a1_2_0toa1_2_1_1)) {
+            lines.addFactToGroup(GROUP, "World seed", fact -> fact.value(seedStorage.getSeed()));
         }
         final ExtensionProtocolMetadataStorage extensionProtocolMetadataStorage = connection.get(ExtensionProtocolMetadataStorage.class);
         if (extensionProtocolMetadataStorage != null) {
-            information.add("CPE extensions: " + extensionProtocolMetadataStorage.getExtensionCount());
+            lines.addFactToGroup(GROUP, "CPE extensions", fact -> fact.value(extensionProtocolMetadataStorage.getExtensionCount()));
         }
-
-        lines.addToGroup(ID, information);
     }
 
     @Override

@@ -18,7 +18,7 @@ import com.viaversion.viaversion.api.minecraft.VillagerData;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
 import com.viaversion.viaversion.api.minecraft.item.StructuredItem;
 import com.viaversion.viaversion.libs.fastutil.ints.Int2ObjectOpenHashMap;
-import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.raphimc.viabedrock.api.chunk.BedrockBlockEntity;
@@ -525,7 +525,7 @@ public final class Bedrock12640WireTypesTest {
 
     @Test
     public void creativeFailureUsesAnAtomicFullContentCursorRollback() {
-        assertEquals(ClientboundPackets26_3.CONTAINER_SET_CONTENT, PacketFactory.javaCreativeCursorRollbackPacketType());
+        assertEquals(ClientboundPackets26_4.CONTAINER_SET_CONTENT, PacketFactory.javaCreativeCursorRollbackPacketType());
     }
 
     @Test

@@ -69,7 +69,7 @@ public abstract class AbstractProtocolSelectionScreen extends VFPTabbedScreen<Pr
     protected List<VFPListEntry> entries(final ProtocolCategory tab) {
         final List<VFPListEntry> entries = new ArrayList<>();
         if (tab == ProtocolCategory.MODERN) {
-            // Auto Detect is no Minecraft version, it is pinned to the first tab as it is not limited to a single category
+            // Auto Detect is no Minecraft version, it is pinned to the modern tab as it is not limited to a single category
             entries.add(new ProtocolSlot(ProtocolTranslation.AUTO_DETECT_VERSION, this));
         }
 
@@ -114,7 +114,7 @@ public abstract class AbstractProtocolSelectionScreen extends VFPTabbedScreen<Pr
         }
 
         final ProtocolVersionMetadata metadata = ProtocolVersionMetadata.of(version);
-        return metadata != null && metadata.title() != null && metadata.title().toLowerCase(Locale.ROOT).contains(query);
+        return metadata != null && metadata.title() != null && metadata.title().getString().toLowerCase(Locale.ROOT).contains(query);
     }
 
 }

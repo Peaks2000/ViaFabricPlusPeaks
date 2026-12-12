@@ -56,18 +56,18 @@ public final class BedrockWorldDiscoveryTest {
     public void selectsWireProtocolFromAdvertisement() {
         assertEquals(-1, BedrockProtocolCompatibility.protocolForNetherNetAdvertisement(4));
         assertEquals(-1, BedrockProtocolCompatibility.protocolForNetherNetAdvertisement(5));
-        assertEquals(2225, BedrockProtocolCompatibility.protocolForGameVersion("1.26.63"));
-        assertEquals(2225, BedrockProtocolCompatibility.protocolForGameVersion("26.62"));
-        assertEquals(2225, BedrockProtocolCompatibility.protocolForGameVersion("26.61.2"));
-        assertEquals(2225, BedrockProtocolCompatibility.protocolForGameVersion("26.60"));
+        assertEquals(2259, BedrockProtocolCompatibility.protocolForGameVersion("1.26.70"));
+        assertEquals(2259, BedrockProtocolCompatibility.protocolForGameVersion("26.70"));
+        assertEquals(2259, BedrockProtocolCompatibility.protocolForGameVersion("1.26.70.3"));
+        assertEquals(-1, BedrockProtocolCompatibility.protocolForGameVersion("1.26.63"));
         assertEquals(-1, BedrockProtocolCompatibility.protocolForGameVersion(null));
         assertEquals(-1, BedrockProtocolCompatibility.protocolForGameVersion("26.52"));
         assertEquals(-1, BedrockProtocolCompatibility.protocolForGameVersion("26.620"));
         assertEquals(-1, BedrockProtocolCompatibility.protocolForGameVersion("26.70.23"));
         assertEquals(-1, BedrockProtocolCompatibility.protocolForGameVersion("26.62-preview"));
-        assertEquals(2225, BedrockProtocolCompatibility.initialProtocol(-1));
-        assertEquals(-1, BedrockProtocolCompatibility.adjacentProtocol(2225, true));
-        assertEquals(-1, BedrockProtocolCompatibility.adjacentProtocol(2225, false));
+        assertEquals(2259, BedrockProtocolCompatibility.initialProtocol(-1));
+        assertEquals(-1, BedrockProtocolCompatibility.adjacentProtocol(2259, true));
+        assertEquals(-1, BedrockProtocolCompatibility.adjacentProtocol(2259, false));
         assertFalse(BedrockProtocolCompatibility.isSupported(2168));
         assertFalse(BedrockProtocolCompatibility.isSupported(2169));
         assertFalse(BedrockProtocolCompatibility.isSupported(2193));
@@ -77,15 +77,15 @@ public final class BedrockWorldDiscoveryTest {
     public void maintainedRouteCanBeSelectedForEveryReconnect() {
         assertEquals(
             BedrockProtocolVersion.BEDROCK_LATEST,
-            BedrockProtocolCompatibility.routeForConnection(BedrockProtocolVersion.BEDROCK_LATEST, 2225)
+            BedrockProtocolCompatibility.routeForConnection(BedrockProtocolVersion.BEDROCK_LATEST, 2259)
         );
-        assertEquals(2225, BedrockProtocolCompatibility.consumeConnectionProtocol(2167));
+        assertEquals(2259, BedrockProtocolCompatibility.consumeConnectionProtocol(2167));
 
         assertEquals(
             BedrockProtocolVersion.BEDROCK_LATEST,
-            BedrockProtocolCompatibility.routeForConnection(BedrockProtocolVersion.BEDROCK_LATEST, 2225)
+            BedrockProtocolCompatibility.routeForConnection(BedrockProtocolVersion.BEDROCK_LATEST, 2259)
         );
-        assertEquals(2225, BedrockProtocolCompatibility.consumeConnectionProtocol(2167));
+        assertEquals(2259, BedrockProtocolCompatibility.consumeConnectionProtocol(2167));
     }
 
     @Test

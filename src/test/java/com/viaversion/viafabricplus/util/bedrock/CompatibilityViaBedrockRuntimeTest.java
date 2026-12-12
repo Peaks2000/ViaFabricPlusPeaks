@@ -30,15 +30,15 @@ public final class CompatibilityViaBedrockRuntimeTest {
     public void ordinaryServersUseCurrentWireSemanticsThroughAnIsolatedRoute() {
         assertFalse(CompatibilityViaBedrockRuntime.isolatedRouteVersion().olderThanOrEqualTo(ProtocolVersion.v26_2));
         assertEquals(1001, CompatibilityViaBedrockRuntime.routeProtocolVersion());
-        assertEquals(2225, CompatibilityViaBedrockRuntime.wireProtocolVersion());
+        assertEquals(2259, CompatibilityViaBedrockRuntime.wireProtocolVersion());
         assertNotEquals(CompatibilityViaBedrockRuntime.routeProtocolVersion(), CompatibilityViaBedrockRuntime.wireProtocolVersion());
-        assertEquals("Bedrock 1.26.63 (isolated servers)", CompatibilityViaBedrockRuntime.isolatedRouteVersion().getName());
+        assertEquals("Bedrock 1.26.70 (isolated servers)", CompatibilityViaBedrockRuntime.isolatedRouteVersion().getName());
     }
 
     @Test
     public void isolatedSkinProviderSharesOnlyRendererPayload(@TempDir final Path temporary) throws Exception {
         final Path jar = temporary.resolve("runtime.jar");
-        try (var input = getClass().getResourceAsStream("/viafabricplus/compatibility/ViaBedrock-compatibility-1.26.63.jar")) {
+        try (var input = getClass().getResourceAsStream("/viafabricplus/compatibility/ViaBedrock-compatibility-1.26.70.jar")) {
             assertNotNull(input);
             Files.copy(input, jar);
         }

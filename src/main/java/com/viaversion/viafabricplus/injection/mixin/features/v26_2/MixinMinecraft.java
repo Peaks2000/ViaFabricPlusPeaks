@@ -31,27 +31,22 @@ import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
 import com.viaversion.viafabricplus.injection.mixin.features.bedrock.entity.MixinMultiPlayerGameMode;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import com.viaversion.viafabricplus.injection.access.v26_2.ILivingEntity;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.Packet;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraft {
-
-    @Shadow
-    @Nullable
-    public ClientLevel level;
 
     @WrapWithCondition(method = "startAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
     private boolean dontSendPunch(ClientPacketListener instance, Packet<?> packet) {
@@ -72,24 +67,25 @@ public abstract class MixinMinecraft {
                                     @Share("miningCooldown") final LocalBooleanRef cooldown) {
         final var version = ((IConnection) listener.getConnection()).viaFabricPlus$getTargetVersion();
         if (!ProtocolTranslator.isBedrock(version)) {
-            return dontSendPunch(listener, packet);
+            return true;
         }
         // A cooldown tick does not mine a block, in either Survival or Creative.
         // Keep punches from active mining for worlds that still use CrackBlock.
         return !cooldown.get();
     }
 
-    @Inject(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
-    private void addBreakingParticles(boolean down, CallbackInfo ci, @Local(name = "pos") BlockPos pos, @Local(name = "direction") Direction direction) {
-        // 26.3 moved the mining particles to a server-sent level event, which older servers never send
-        if (ViaFabricPlus.api().targetVersion().olderThanOrEqualTo(ProtocolVersion.v26_2)) {
-            this.level.addBreakingBlockEffects(pos, direction, false);
+    @WrapOperation(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
+    private boolean dontSendSwing(LocalPlayer instance, InteractionHand hand, SwingAnimation animation, boolean sendToSwingingEntity, Operation<Boolean> original) {
+        // The punch packet sent right after becomes the swing packet in VV, which also uses it to emulate the block breaking effects
+        if (ProtocolTranslator.isBedrock(ViaFabricPlus.api().targetVersion())) {
+            return original.call(instance, hand, animation, sendToSwingingEntity);
         }
-    }
-
-    @WrapWithCondition(method = "pauseGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;stopDestroyBlock()V"))
-    private boolean dontStopDestroyingOnPause(MultiPlayerGameMode instance) {
-        return ViaFabricPlus.api().targetVersion().newerThanOrEqualTo(ProtocolVersion.v26_3);
+        ((ILivingEntity) instance).viaFabricPlus$setSkipSwingPacket(true);
+        try {
+            return original.call(instance, hand, animation, sendToSwingingEntity);
+        } finally {
+            ((ILivingEntity) instance).viaFabricPlus$setSkipSwingPacket(false);
+        }
     }
 
 }

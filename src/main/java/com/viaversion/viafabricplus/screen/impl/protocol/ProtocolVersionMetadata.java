@@ -29,26 +29,27 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.resources.model.sprite.SpriteId;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
-public record ProtocolVersionMetadata(@Nullable String title, LocalDate releaseDate, Identifier icon) {
+public record ProtocolVersionMetadata(@Nullable Component title, LocalDate releaseDate, SpriteId icon) {
 
-    private static final Identifier UNKNOWN_ICON = Identifier.withDefaultNamespace("textures/item/barrier.png");
+    private static final SpriteId UNKNOWN_ICON = sprite("item/barrier");
 
     private static final Map<String, ProtocolVersionMetadata> BY_VERSION_NAME = load();
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.US);
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM);
 
     public static @Nullable ProtocolVersionMetadata of(final ProtocolVersion version) {
         return BY_VERSION_NAME.get(version.getName());
     }
 
-    public static Identifier icon(final @Nullable ProtocolVersion version) {
+    public static SpriteId icon(final @Nullable ProtocolVersion version) {
         if (version != null && ProtocolTranslator.isBedrock(version)) {
-            return Identifier.withDefaultNamespace("textures/block/bedrock.png");
+            return sprite("block/bedrock");
         }
         final ProtocolVersionMetadata metadata = version == null ? null : of(version);
         return metadata != null ? metadata.icon() : UNKNOWN_ICON;
@@ -58,15 +59,19 @@ public record ProtocolVersionMetadata(@Nullable String title, LocalDate releaseD
         return Component.nullToEmpty(this.releaseDate.format(DATE_FORMAT));
     }
 
+    public static SpriteId sprite(final String texture) {
+        return new SpriteId((texture.startsWith("block/") ? Sheets.BLOCKS_MAPPER : Sheets.ITEMS_MAPPER).sheet(), Identifier.withDefaultNamespace(texture));
+    }
+
     private static Map<String, ProtocolVersionMetadata> load() {
         final JsonObject data = ViaFabricPlusMappingDataLoader.INSTANCE.loadData("version-metadata.json");
         final Map<String, ProtocolVersionMetadata> metadata = new HashMap<>(data.size());
         for (final String versionName : data.keySet()) {
             final JsonObject entry = data.getAsJsonObject(versionName);
-            final String title = entry.has("title") ? entry.get("title").getAsString() : null;
+            final Component title = entry.has("key") ? Component.translatable("version_title.viafabricplus." + entry.get("key").getAsString()) : null;
 
-            // Vanilla textures are blitted directly as item stacks can't be created before a server bound their components
-            final Identifier icon = Identifier.withDefaultNamespace("textures/" + entry.get("icon").getAsString() + ".png");
+            // Atlas sprites are blitted directly as item stacks can't be created before a server bound their components
+            final SpriteId icon = sprite(entry.get("icon").getAsString());
             metadata.put(versionName, new ProtocolVersionMetadata(title, LocalDate.parse(entry.get("release_date").getAsString()), icon));
         }
         return metadata;

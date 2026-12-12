@@ -14,7 +14,7 @@ import com.viaversion.nbt.io.NBTIO;
 import com.viaversion.nbt.limiter.TagLimiter;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.viaversion.api.connection.UserConnection;
-import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_3;
+import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_4;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import java.io.DataInputStream;
@@ -50,8 +50,8 @@ final class MobAnimationMetadataTest {
         mappingField = BedrockProtocol.MAPPINGS.getClass().getDeclaredField("javaEntityDataFields");
         mappingField.setAccessible(true);
         previousMapping = mappingField.get(BedrockProtocol.MAPPINGS);
-        final Map<EntityTypes26_3, List<String>> fields = new EnumMap<>(EntityTypes26_3.class);
-        for (EntityTypes26_3 type : EntityTypes26_3.values()) {
+        final Map<EntityTypes26_4, List<String>> fields = new EnumMap<>(EntityTypes26_4.class);
+        for (EntityTypes26_4 type : EntityTypes26_4.values()) {
             fields.put(type, FIELDS);
         }
         mappingField.set(BedrockProtocol.MAPPINGS, fields);
@@ -62,7 +62,7 @@ final class MobAnimationMetadataTest {
     }
 
     @Test void creeperSwellingCanStartCancelAndRestart() {
-        final Entity creeper = entity(EntityTypes26_3.CREEPER);
+        final Entity creeper = entity(EntityTypes26_4.CREEPER);
         for (boolean swelling : new boolean[]{true, false, true, false}) {
             final List<EntityData> output = flags(creeper, swelling ? Set.of(ActorFlags.IGNITED, ActorFlags.CHARGED) : Set.of(ActorFlags.CHARGED));
             assertEquals(swelling ? 1 : -1, value(output, EntityDataFields.SWELL_DIR));
@@ -72,7 +72,7 @@ final class MobAnimationMetadataTest {
     }
 
     @Test void skeletonAimingPreservesNoAiAndClearsWhenTargetIsLost() {
-        for (EntityTypes26_3 type : List.of(EntityTypes26_3.SKELETON, EntityTypes26_3.STRAY, EntityTypes26_3.BOGGED, EntityTypes26_3.WITHER_SKELETON)) {
+        for (EntityTypes26_4 type : List.of(EntityTypes26_4.SKELETON, EntityTypes26_4.STRAY, EntityTypes26_4.BOGGED, EntityTypes26_4.WITHER_SKELETON)) {
             final Entity skeleton = entity(type);
             assertEquals((byte) 5, value(flags(skeleton, Set.of(ActorFlags.NOAI, ActorFlags.FACING_TARGET_TO_RANGE_ATTACK)), EntityDataFields.MOB_FLAGS));
             assertEquals((byte) 1, value(flags(skeleton, Set.of(ActorFlags.NOAI)), EntityDataFields.MOB_FLAGS));
@@ -91,7 +91,7 @@ final class MobAnimationMetadataTest {
         registryField.set(BedrockProtocol.MAPPINGS, registries);
         try {
             final List<String> variants = new ArrayList<>(registries.getCompoundTag(RegistryKeys.CAT_VARIANT).keySet());
-            final Entity cat = entity(EntityTypes26_3.CAT);
+            final Entity cat = entity(EntityTypes26_4.CAT);
             final List<String> expected = List.of("white", "black", "red", "siamese", "british_shorthair", "calico",
                 "persian", "ragdoll", "tabby", "all_black", "jellie");
             for (int i = 0; i < expected.size(); i++) {
@@ -100,7 +100,7 @@ final class MobAnimationMetadataTest {
                     new EntityData(ActorDataIds.VARIANT.getValue(), EntityDataTypesBedrock.INT, i), output);
                 assertEquals(1, output.size());
                 final EntityData variant = output.getFirst();
-                assertSame(VersionedTypes.V26_3.entityDataTypes().catVariantType, variant.dataType());
+                assertSame(VersionedTypes.V26_4.entityDataTypes().catVariantType, variant.dataType());
                 assertEquals("minecraft:" + expected.get(i), variants.get(variant.<Integer>value()));
             }
             final List<EntityData> output = new ArrayList<>();
@@ -113,17 +113,17 @@ final class MobAnimationMetadataTest {
     }
 
     @Test void skeletonBowUseStartsAndStopsForBothItemUseAndChargingFlags() {
-        final Entity skeleton = entity(EntityTypes26_3.SKELETON);
+        final Entity skeleton = entity(EntityTypes26_4.SKELETON);
         for (ActorFlags charging : List.of(ActorFlags.USINGITEM, ActorFlags.CHARGING)) {
             assertEquals((byte) 1, value(flags(skeleton, Set.of(charging)), EntityDataFields.LIVING_ENTITY_FLAGS));
             assertEquals((byte) 0, value(flags(skeleton, Set.of()), EntityDataFields.LIVING_ENTITY_FLAGS));
         }
-        assertTrue(flags(entity(EntityTypes26_3.CREEPER), Set.of(ActorFlags.USINGITEM)).stream()
+        assertTrue(flags(entity(EntityTypes26_4.CREEPER), Set.of(ActorFlags.USINGITEM)).stream()
             .noneMatch(data -> data.id() == FIELDS.indexOf(EntityDataFields.LIVING_ENTITY_FLAGS)));
     }
 
     @Test void customEntityUsesServerHitboxAndName() {
-        final Entity npc = entity(EntityTypes26_3.INTERACTION);
+        final Entity npc = entity(EntityTypes26_4.INTERACTION);
         final List<EntityData> output = new ArrayList<>();
         EntityMetadataRewriter.rewrite(user, npc, ActorDataIds.RESERVED_053,
             new EntityData(53, EntityDataTypesBedrock.FLOAT, 0.75F), output);
@@ -144,7 +144,7 @@ final class MobAnimationMetadataTest {
     }
 
     @Test void zeroScaleArmorStandHidesOnlyTheModel() {
-        final Entity stand = entity(EntityTypes26_3.ARMOR_STAND);
+        final Entity stand = entity(EntityTypes26_4.ARMOR_STAND);
         assertEquals((byte) 0, value(flags(stand, Set.of()), EntityDataFields.SHARED_FLAGS));
         final EntityData zero = new EntityData(38, EntityDataTypesBedrock.FLOAT, 0F);
         stand.entityData().put(ActorDataIds.RESERVED_038, zero);
@@ -163,12 +163,12 @@ final class MobAnimationMetadataTest {
         stand.entityData().remove(ActorDataIds.NAME);
         assertEquals(false, value(flags(stand, Set.of(ActorFlags.ALWAYS_SHOW_NAME)), EntityDataFields.CUSTOM_NAME_VISIBLE));
 
-        final Entity other = entity(EntityTypes26_3.CREEPER);
+        final Entity other = entity(EntityTypes26_4.CREEPER);
         other.entityData().put(ActorDataIds.RESERVED_038, zero);
         assertEquals((byte) 0, value(flags(other, Set.of()), EntityDataFields.SHARED_FLAGS));
     }
 
-    private Entity entity(final EntityTypes26_3 type) {
+    private Entity entity(final EntityTypes26_4 type) {
         return new Entity(user, 1, 2, "minecraft:test", 3, UUID.randomUUID(), type);
     }
 

@@ -47,7 +47,7 @@ public final class ClassiCubeLoginScreen extends VFPScreen {
         super.init();
         this.addRenderableWidget(nameField = new EditBox(font, width / 2 - 150, 70 + 10, 300, 20, Component.empty()));
         this.addRenderableWidget(passwordField = new EditBox(font, width / 2 - 150, nameField.getY() + 20 + 5, 300, 20, Component.empty()));
-        passwordField.addFormatter((s, integer) -> Component.nullToEmpty("*".repeat(s.length())).getVisualOrderText());
+        passwordField.addFormatter((s, _) -> Component.nullToEmpty("*".repeat(s.length())).getVisualOrderText());
 
         nameField.setHint(Component.translatable("base.viafabricplus.name"));
         passwordField.setHint(Component.translatable("base.viafabricplus.password"));
@@ -81,11 +81,12 @@ public final class ClassiCubeLoginScreen extends VFPScreen {
 
                 @Override
                 public void handleException(Throwable throwable) {
+                    ClassiCubeAccount.set(null);
                     ViaFabricPlusImpl.impl().logger().error("Error while logging in to ClassiCube!", throwable);
                     showToast(Component.nullToEmpty(throwable.getMessage()));
                 }
             });
-        }).pos(width / 2 - 75, passwordField.getY() + (20 * 4) + 5).size(150, 20).build());
+        }).pos(width / 2 - Button.DEFAULT_WIDTH / 2, passwordField.getY() + (20 * 4) + 5).size(Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT).build());
     }
 
     @Override
@@ -96,8 +97,8 @@ public final class ClassiCubeLoginScreen extends VFPScreen {
     }
 
     @Override
-    public void extractRenderState(final @NonNull GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    public void extractRenderState(final @NonNull GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         this.renderScreenTitle(graphics);
     }
 

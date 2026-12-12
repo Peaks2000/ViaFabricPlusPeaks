@@ -14,6 +14,7 @@ package com.viaversion.viafabricplus.features.networking.blocked_server;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.network.QueryProperties;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.Test;
@@ -83,7 +84,7 @@ public final class BlockedServerOverrideTest {
 
     @Test
     public void connectionResolutionScopeExcludesOtherThreads() throws InterruptedException {
-        final ServerAddress address = new ServerAddress("blocked.example", 25565);
+        final ServerAddress address = new ServerAddress("blocked.example", 25565, QueryProperties.EMPTY);
         final AtomicBoolean visibleToServerPinger = new AtomicBoolean(true);
 
         BlockedServerOverride.beginConnectionResolution(address);

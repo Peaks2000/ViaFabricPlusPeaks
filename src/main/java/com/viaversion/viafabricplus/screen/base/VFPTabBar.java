@@ -21,22 +21,58 @@
 
 package com.viaversion.viafabricplus.screen.base;
 
-import com.google.common.collect.ImmutableList;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.TabButton;
 import net.minecraft.client.gui.components.tabs.MenuTabBar;
 import net.minecraft.client.gui.components.tabs.Tab;
 import net.minecraft.client.gui.components.tabs.TabManager;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.NonNull;
 
 public final class VFPTabBar extends MenuTabBar {
 
-    public VFPTabBar(final int y, final int width, final int height, final TabManager tabManager, final ImmutableList<TabButton> tabButtons, final ImmutableList<Tab> tabs) {
-        super(0, y, width, height, tabManager, tabButtons, tabs);
+    private static final int LABEL_MARGIN = 4;
+
+    private VFPTabBar(final int y, final int width, final int height, final TabManager tabManager, final Map<Align, TabGroup> tabGroups, final Component name) {
+        super(0, y, width, height, tabManager, tabGroups, name);
     }
 
     @Override
     public void arrangeElements(final int width) {
         super.arrangeElements(width);
-        this.layout.setY(this.getY());
+
+        // Vanilla spreads a fixed width over all tabs, which leaves too little room for longer labels with many tabs
+        final Font font = Minecraft.getInstance().font;
+        final int labelWidth = this.tabButtons.stream().mapToInt(button -> font.width(button.getMessage())).max().orElse(0);
+        final int tabWidth = Math.min(labelWidth + LABEL_MARGIN * 2, (width - 2 * MARGIN) / this.tabButtons.size()) & ~1; // Even like vanilla
+        if (tabWidth > this.tabButtons.getFirst().getWidth()) {
+            this.tabButtons.forEach(button -> button.setWidth(tabWidth));
+        }
+
+        this.layout.setPosition(this.getX(), this.getY());
+        this.layout.arrangeElements();
+    }
+
+    public static final class Builder extends TabNavigationBar.Builder {
+
+        public Builder(final TabManager tabManager, final int y, final int width) {
+            super(tabManager, 0, y, width, MenuTabBar.HEIGHT, LinearLayout.Orientation.HORIZONTAL);
+        }
+
+        @Override
+        public TabNavigationBar.@NonNull Builder addTab(final TabButton button, final Tab tab) {
+            return this.addTabToGroup(Align.CENTER, button, tab);
+        }
+
+        @Override
+        public @NonNull VFPTabBar build() {
+            return new VFPTabBar(this.y, this.width, this.height, this.tabManager, this.groups, this.name);
+        }
+
     }
 
 }
