@@ -11,6 +11,7 @@ import zipfile
 
 
 REPO = "Peaks2000/webrtc-java"
+BRANCH = "webrtc/m152"
 WORKFLOW = f"{REPO}/.github/workflows/webrtc-m152.yml"
 BASE = Path(__file__).resolve().parents[2] / "vendor/maven"
 LOCK = BASE / "webrtc.lock.json"
@@ -40,7 +41,7 @@ def verify_attestation(path, record):
     result = subprocess.check_output([
         "gh", "attestation", "verify", str(path), "--repo", REPO,
         "--bundle", str(BUNDLE), "--signer-workflow", WORKFLOW,
-        "--source-ref", "refs/heads/webrtc/m152", "--source-digest", record["commit"],
+        "--source-ref", f"refs/heads/{BRANCH}", "--source-digest", record["commit"],
         "--deny-self-hosted-runners", "--format", "json",
     ])
     runs = {item["verificationResult"]["statement"]["predicate"]["runDetails"]["metadata"]
@@ -76,6 +77,8 @@ def check_jar(path, platform, mod):
 
 def verify(mod=None, attest=False):
     record = json.loads(LOCK.read_text())
+    require(record["repository"] == REPO and record["branch"] == BRANCH,
+            "WebRTC inputs must come from the Peaks2000/webrtc-java M152 branch")
     require(re.fullmatch("[0-9a-f]{40}", record["commit"]), "Invalid source commit")
     files = {f"{MODULE}-{VERSION}.jar": ""}
     files.update({f"{MODULE}-{VERSION}-{p}.jar": p for p in NATIVES})
