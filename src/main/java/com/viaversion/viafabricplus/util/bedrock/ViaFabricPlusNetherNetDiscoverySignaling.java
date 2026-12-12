@@ -16,6 +16,7 @@ package com.viaversion.viafabricplus.util.bedrock;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import dev.kastle.netty.channel.nethernet.signaling.NetherNetDiscoverySignaling;
 import dev.kastle.netty.channel.nethernet.signaling.NetherNetSignaling;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Makes LAN signaling tolerant of incomplete ICE candidates emitted by some
@@ -29,7 +30,11 @@ public final class ViaFabricPlusNetherNetDiscoverySignaling extends NetherNetDis
 
     @Override
     public void setSignalHandler(final long connectionId, final NetherNetSignaling.SignalHandler handler) {
+        final AtomicBoolean answerReceived = new AtomicBoolean();
         super.setSignalHandler(connectionId, signal -> {
+            if (signal != null && signal.startsWith(CONNECT_RESPONSE) && !answerReceived.compareAndSet(false, true)) {
+                return;
+            }
             final String sanitized = sanitizeSignal(signal);
             if (sanitized != null) {
                 handler.onSignal(sanitized);
