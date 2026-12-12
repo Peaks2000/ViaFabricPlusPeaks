@@ -209,7 +209,8 @@ public final class BedrockWorldsScreen extends VFPScreen {
             case NETHERNET -> ConnectionUtil.connectNetherNet(world.name(), new NetherNetAddress(connection.address()), protocolVersion, world.useBedrockAccount(), connection.clientHostedNonce());
             case NETHERNET_JSON_RPC -> ConnectionUtil.connectNetherNet(world.name(), new NetherNetJsonRpcAddress(connection.address(), connection.signalingId()), protocolVersion, world.useBedrockAccount(), connection.clientHostedNonce());
             case NETHERNET_DISCOVERY -> ConnectionUtil.connectNetherNet(world.name(),
-                new NetherNetInetSocketAddress(connection.discoveryAddress(), world.owner()),
+                new NetherNetInetSocketAddress(connection.discoveryAddress(),
+                    BedrockProtocolCompatibility.isSupported(world.protocolVersion()) ? world.owner() : null),
                 protocolVersion, world.useBedrockAccount(), connection.clientHostedNonce());
         }
     }

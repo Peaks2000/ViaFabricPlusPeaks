@@ -17,6 +17,7 @@ import dev.kastle.netty.channel.nethernet.NetherNetConstants;
 import dev.kastle.netty.channel.nethernet.signaling.NetherNetClientSignaling;
 import dev.kastle.webrtc.PeerConnectionFactory;
 import dev.kastle.webrtc.RTCIceGatheringState;
+import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.net.URI;
@@ -74,24 +75,29 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
         final URI secure = URI.create("https://" + authority + "/v1/join");
         try {
             return accepts(secure, advertisedServerName, protocol) ? secure : null;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         } catch (Exception failure) {
-            Throwable cause = failure;
-            while (cause.getCause() != null && !(cause instanceof SSLException)) {
-                cause = cause.getCause();
-            }
-            if (cause instanceof SSLException) {
+            if (allowsPlainProbe(failure, advertisedServerName != null)) {
                 final URI plain = URI.create("http://" + authority + "/v1/join");
                 try {
                     return accepts(plain, advertisedServerName, protocol) ? plain : null;
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
                 } catch (Exception ignored) {
-                    return null;
                 }
             }
-            if (failure instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
-            return null;
         }
+        return null;
+    }
+
+    private static boolean allowsPlainProbe(final Throwable failure, final boolean advertisedLan) {
+        Throwable cause = failure;
+        while (cause.getCause() != null && !(cause instanceof SSLException) && !(cause instanceof ConnectException)) {
+            cause = cause.getCause();
+        }
+        // Plain dedicated servers can reset a TLS attempt before an SSL session is created.
+        return cause instanceof SSLException || (advertisedLan && cause instanceof ConnectException);
     }
 
     private static boolean accepts(final URI uri, final String advertisedServerName, final int protocol) throws Exception {
