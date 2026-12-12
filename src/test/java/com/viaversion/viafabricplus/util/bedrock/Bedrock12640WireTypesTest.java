@@ -388,6 +388,36 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void earlyClicksOpenOnceAndDrainInOrderOnlyForThePlayerMenu() {
+        final var tracker = new InventoryTracker(null);
+        final var clicks = new java.util.ArrayList<Integer>();
+        assertEquals(InventoryTracker.OpeningClick.OPEN, tracker.queueOpeningClick(menu -> clicks.add(1)));
+        assertEquals(InventoryTracker.OpeningClick.QUEUED, tracker.queueOpeningClick(menu -> clicks.add(2)));
+        assertTrue(clicks.isEmpty());
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        assertEquals(List.of(1, 2), clicks);
+
+        tracker.queueOpeningClick(menu -> clicks.add(3));
+        tracker.cancelOpeningClicks();
+        tracker.queueOpeningClick(menu -> clicks.add(4));
+        tracker.setCurrentContainer(new SlotChangeCountingContainer());
+        tracker.setCurrentContainerClosed(false);
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        assertEquals(List.of(1, 2), clicks);
+    }
+
+    @Test
+    public void overflowingEarlyClicksResyncWithoutExecutingAPartialMove() {
+        final var tracker = new InventoryTracker(null);
+        for (int i = 0; i < 32; i++) {
+            tracker.queueOpeningClick(menu -> { throw new AssertionError("Replayed an overflowing burst"); });
+        }
+        assertEquals(InventoryTracker.OpeningClick.RESYNC, tracker.queueOpeningClick(menu -> {}));
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+    }
+
+    @Test
     public void onlyAcceptedPredictedPlayerPickupsCanSkipAnIntermediateCursorEcho() {
         final var inventory = new InventoryStackRequest.Slot(new FullContainerName(ContainerEnumName.InventoryContainer, null), 12, 91);
         final var cursor = new InventoryStackRequest.Slot(new FullContainerName(ContainerEnumName.CursorContainer, null), 0, 0);
