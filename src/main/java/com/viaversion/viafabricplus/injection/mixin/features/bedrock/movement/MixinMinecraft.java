@@ -12,6 +12,8 @@ import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
@@ -32,10 +34,21 @@ public abstract class MixinMinecraft {
         if (packet instanceof ServerboundClientTickEndPacket && this.player != null
             && ProtocolTranslator.isBedrock(((IConnection) connection).viaFabricPlus$getTargetVersion())) {
             final var velocity = this.player.getDeltaMovement();
+            final var level = this.player.level();
+            final var belowFeet = BlockPos.containing(this.player.getX(), this.player.getY() - 0.05D, this.player.getZ());
+            final var fluid = level.getFluidState(belowFeet);
+            final boolean waterContact = this.player.isInWater() || !this.player.onGround() && fluid.is(FluidTags.WATER)
+                && this.player.getY() - 0.05D <= belowFeet.getY() + fluid.getHeight(level, belowFeet);
             final float[] snapshot = {this.player.isSwimming() ? 1 : 0, this.player.isInWater() || this.player.isInLava() ? 1 : 0,
-                (float) velocity.x(), (float) velocity.y(), (float) velocity.z()};
+                (float) velocity.x(), (float) velocity.y(), (float) velocity.z(),
+                this.player.onClimbable() ? 1 : 0, waterContact ? 1 : 0};
+            final double[] riderPosition = this.player.isPassenger()
+                ? new double[]{this.player.getX(), this.player.getY(), this.player.getZ()} : null;
             // Connection.send queues the packet on the same event loop immediately afterward.
-            connection.channel.eventLoop().execute(() -> connection.channel.attr(PlayerFluidInput.KEY).set(snapshot));
+            connection.channel.eventLoop().execute(() -> {
+                connection.channel.attr(PlayerFluidInput.KEY).set(snapshot);
+                connection.channel.attr(PlayerFluidInput.RIDER_POSITION).set(riderPosition);
+            });
         }
         original.call(listener, packet);
     }
