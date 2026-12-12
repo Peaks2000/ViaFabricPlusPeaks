@@ -27,14 +27,19 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
+import com.viaversion.viafabricplus.injection.access.v26_2.IBlockStatePredictionHandler;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
+import net.minecraft.client.multiplayer.prediction.PredictiveAction;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.raphimc.viabedrock.protocol.storage.BlockPlacementPredictionTracker;
@@ -51,7 +56,26 @@ public abstract class MixinMultiPlayerGameMode {
     @Final
     private Minecraft minecraft;
 
-    @WrapOperation(method = "lambda$startDestroyBlock$1", at = @At(value = "INVOKE",
+    @WrapOperation(method = "startPrediction", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/multiplayer/prediction/PredictiveAction;predict(I)Lnet/minecraft/network/protocol/Packet;"))
+    private Packet<?> recordBedrockUse(final PredictiveAction action, final int sequence, final Operation<Packet<?>> original,
+                                       @Local final BlockStatePredictionHandler predictions) {
+        final Packet<?> packet = original.call(action, sequence);
+        if (packet instanceof ServerboundUseItemOnPacket use && use.hand() == InteractionHand.MAIN_HAND
+            && use.sequence() == sequence && predictions.isPredicting()
+            && !((IBlockStatePredictionHandler) predictions).viaFabricPlus$changedBlocks(sequence)) {
+            final var listener = this.minecraft.getConnection();
+            if (listener != null && ProtocolTranslator.isBedrock(((IConnection) listener.getConnection()).viaFabricPlus$getTargetVersion())) {
+                // A chest interaction has no placement to wait for. Queue the hint before its
+                // packet on the same channel, without acknowledging any earlier predictions.
+                final var channel = listener.getConnection().channel;
+                channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.UNCHANGED_USE_SEQUENCE).set(sequence));
+            }
+        }
+        return packet;
+    }
+
+    @WrapOperation(method = {"lambda$startDestroyBlock$0", "lambda$startDestroyBlock$1"}, at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;destroyBlock(Lnet/minecraft/core/BlockPos;)Z"))
     private boolean recordInstantBedrockBreak(final MultiPlayerGameMode gameMode, final BlockPos pos,
                                               final Operation<Boolean> original, @Local(argsOnly = true) final int sequence) {
