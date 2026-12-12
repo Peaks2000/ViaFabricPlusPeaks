@@ -26,21 +26,33 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.util.bedrock.NetherNetDiscoveryPacketFixer;
 import dev.kastle.netty.channel.nethernet.signaling.NetherNetDiscovery;
+import dev.kastle.netty.channel.nethernet.signaling.NetherNetSignaling;
 import io.netty.bootstrap.AbstractBootstrap;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.FixedRecvByteBufAllocator;
+import io.netty.channel.socket.DatagramPacket;
+import net.raphimc.viabedrock.netty.nethernet.LanConnectResponse;
+import java.net.InetSocketAddress;
+import java.util.Map;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import com.llamalad7.mixinextras.sugar.Local;
 
 @Mixin(value = NetherNetDiscovery.class, remap = false)
 public abstract class MixinNetherNetDiscovery {
 
     private static final int MAX_UDP_PACKET_SIZE = 65_535;
+
+    @Shadow @Final private long networkId;
+    @Shadow @Final private Map<Long, InetSocketAddress> peerAddresses;
+    @Shadow @Final private Map<Long, NetherNetSignaling.SignalHandler> signalHandlers;
 
     @WrapOperation(
         method = {"bind(I)V", "bind(Ljava/net/InetSocketAddress;)V"},
@@ -49,6 +61,23 @@ public abstract class MixinNetherNetDiscovery {
     private AbstractBootstrap<?, ?> increaseSignalReceiveBuffer(Bootstrap instance, ChannelHandler handler, Operation<AbstractBootstrap<?, ?>> original) {
         instance.option(ChannelOption.RCVBUF_ALLOCATOR, new FixedRecvByteBufAllocator(MAX_UDP_PACKET_SIZE));
         return original.call(instance, handler);
+    }
+
+    @WrapOperation(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lio/netty/channel/socket/DatagramPacket;)V",
+        at = @At(value = "INVOKE", target = "Ldev/kastle/netty/channel/nethernet/NetherNetConstants;decryptDiscoveryPacket(Lio/netty/buffer/ByteBuf;)Lio/netty/buffer/ByteBuf;"))
+    private ByteBuf normalizeExtendedLanAnswer(ByteBuf encrypted, Operation<ByteBuf> original, @Local(argsOnly = true) DatagramPacket packet) {
+        final ByteBuf decoded = original.call(encrypted);
+        if (decoded == null || this.signalHandlers.isEmpty()) {
+            return decoded;
+        }
+        final LanConnectResponse response = LanConnectResponse.read(decoded, this.networkId);
+        if (response == null || !this.signalHandlers.containsKey(response.connectionId())
+                || !packet.sender().equals(this.peerAddresses.get(response.senderId()))) {
+            return decoded;
+        }
+        final ByteBuf message = response.toDiscoveryMessage(decoded, this.networkId);
+        decoded.release();
+        return message;
     }
 
     @Inject(method = "handleMessage", at = @At("HEAD"))
