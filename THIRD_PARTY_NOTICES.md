@@ -7,10 +7,11 @@ source and history are available in the corresponding Peaks2000 GitHub repositor
   [RaphiMC/ViaBedrock](https://github.com/RaphiMC/ViaBedrock). Inventory concepts adapted from
   [Exterminate5573/ViaBedrock PR #3](https://github.com/Exterminate5573/ViaBedrock/pull/3) remain
   under ViaBedrock's GPL terms and are credited in the adapting commit history.
-- The vendored M152 [webrtc-java](https://github.com/Kas-tle/webrtc-java) artifacts are from commit
-  `04a3d55ca22254a3d508173ac7fa250f44ff2151` and are Apache-2.0. They bundle WebRTC under
-  BSD-3-Clause and include a BSD-3-Clause JNI helper. Verbatim licence and notice texts are under
-  [`vendor/maven/licenses/webrtc-java-m152`](vendor/maven/licenses/webrtc-java-m152/).
+- The vendored [WebRTC M152 Java and JNI builds](https://github.com/Peaks2000/webrtc-java/tree/99bb6413546f2c83848fe39365171e1748c74fc2)
+  are based on [Kas-tle/webrtc-java PR 4](https://github.com/Kas-tle/webrtc-java/pull/4)
+  by SendableMetatype. The wrapper is Apache-2.0. WebRTC and the JNI helper are BSD-3-Clause.
+  See [build provenance](vendor/maven/README.md) and
+  [licenses and notices](vendor/maven/licenses/webrtc-java-m152/).
 - [Geyser](https://github.com/GeyserMC/Geyser) (MIT) and
   [Cloudburst Protocol](https://github.com/CloudburstMC/Protocol) (Apache-2.0) are protocol and
   behavioral references for the current fork patches; those changes do not copy their source files.

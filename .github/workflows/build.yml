@@ -22,8 +22,16 @@ jobs:
           distribution: 'temurin'
           java-version: 25
           check-latest: true
+      - name: Verify signed WebRTC inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/verify-webrtc.py --attest
       - name: Build with Gradle
         run: ./gradlew build --stacktrace
+      - name: Compare embedded WebRTC files with signed inputs
+        run: |
+          version=$(sed -n 's/^project_version=//p' gradle.properties)
+          python3 .github/scripts/verify-webrtc.py --mod "build/libs/ViaFabricPlusPeaks-$version.jar"
       - name: Upload Artifacts to GitHub
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
