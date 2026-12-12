@@ -24,6 +24,7 @@ package com.viaversion.viafabricplus.injection.mixin.core.gui;
 import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.api.settings.impl.Orientation;
+import com.viaversion.viafabricplus.screen.impl.bedrock.BedrockWorldsScreen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.screens.Screen;
@@ -40,9 +41,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(JoinMultiplayerScreen.class)
 public abstract class MixinJoinMultiplayerScreen extends Screen {
 
+    @Unique
+    private static final int VIAFABRICPLUS_CORNER_BUTTON_WIDTH = 98;
+
+    @Unique
+    private static final int VIAFABRICPLUS_CORNER_BUTTON_STEP = Button.DEFAULT_HEIGHT + 4;
+
     @Shadow
     @Final
     private HeaderAndFooterLayout layout;
+
+    @Unique
+    private int viaFabricPlus$extraHeaderHeight;
 
     @Unique
     private int viaFabricPlus$extraFooterHeight;
@@ -50,39 +60,62 @@ public abstract class MixinJoinMultiplayerScreen extends Screen {
     @Unique
     private Button viaFabricPlus$button;
 
+    @Unique
+    private Button viaFabricPlus$bedrockFriendsButton;
+
     public MixinJoinMultiplayerScreen(Component title) {
         super(title);
     }
 
     @Inject(method = "repositionElements", at = @At("HEAD"))
-    private void reserveSpaceForCornerButton(CallbackInfo ci) {
+    private void reserveSpaceForCornerButtons(CallbackInfo ci) {
         final Orientation orientation = ViaFabricPlusImpl.impl().options().multiplayerScreenButtonOrientation().value();
         final boolean bottomCorner = orientation == Orientation.LEFT_BOTTOM || orientation == Orientation.RIGHT_BOTTOM;
-        // The centered vanilla footer is 308 pixels wide. Leave space for a 98-pixel button and margins at either side.
-        final int extraHeight = bottomCorner && this.width < 308 + 2 * (98 + 5 + 4) ? 44 : 0;
-        this.layout.setFooterHeight(this.layout.getFooterHeight() - this.viaFabricPlus$extraFooterHeight + extraHeight);
-        this.viaFabricPlus$extraFooterHeight = extraHeight;
+        final boolean topCorner = orientation == Orientation.LEFT_TOP || orientation == Orientation.RIGHT_TOP;
+        final int cornerWidth = VIAFABRICPLUS_CORNER_BUTTON_WIDTH + 5 + 4;
+        // Vanilla centers the 308-pixel footer. Raise both rows when the corner buttons would overlap them.
+        final int extraFooterHeight = bottomCorner && this.width < 308 + 2 * cornerWidth
+            ? 44 + 2 * VIAFABRICPLUS_CORNER_BUTTON_STEP : 0;
+        this.layout.setFooterHeight(this.layout.getFooterHeight() - this.viaFabricPlus$extraFooterHeight + extraFooterHeight);
+        this.viaFabricPlus$extraFooterHeight = extraFooterHeight;
+
+        final int baseHeaderHeight = this.layout.getHeaderHeight() - this.viaFabricPlus$extraHeaderHeight;
+        final int cornerHeight = 5 + VIAFABRICPLUS_CORNER_BUTTON_STEP + Button.DEFAULT_HEIGHT + 4;
+        final boolean titleOverlapsCorner = topCorner && this.width < this.font.width(this.title) + 2 * cornerWidth;
+        final int headerHeight = titleOverlapsCorner ? 2 * cornerHeight + this.font.lineHeight : cornerHeight;
+        final int extraHeaderHeight = topCorner ? Math.max(0, headerHeight - baseHeaderHeight) : 0;
+        this.layout.setHeaderHeight(baseHeaderHeight + extraHeaderHeight);
+        this.viaFabricPlus$extraHeaderHeight = extraHeaderHeight;
     }
 
     @Inject(method = "repositionElements", at = @At("RETURN"))
-    private void addProtocolSelectionButton(CallbackInfo ci) {
+    private void addCornerButtons(CallbackInfo ci) {
         final Orientation orientation = ViaFabricPlusImpl.impl().options().multiplayerScreenButtonOrientation().value();
         if (orientation == Orientation.NONE) {
             if (this.viaFabricPlus$button != null) {
                 this.removeWidget(this.viaFabricPlus$button);
+                this.removeWidget(this.viaFabricPlus$bedrockFriendsButton);
             }
             return;
         }
         if (this.viaFabricPlus$button == null) {
             this.viaFabricPlus$button = Button
                 .builder(Component.nullToEmpty("ViaFabricPlus"), _ -> ViaFabricPlus.api().screens().openViaFabricPlusScreen(this))
-                .size(98, Button.DEFAULT_HEIGHT)
+                .size(VIAFABRICPLUS_CORNER_BUTTON_WIDTH, Button.DEFAULT_HEIGHT)
+                .build();
+            this.viaFabricPlus$bedrockFriendsButton = Button
+                .builder(Component.translatable("bedrock_worlds.viafabricplus.friends_shortcut"), _ -> BedrockWorldsScreen.INSTANCE.open(this))
+                .size(VIAFABRICPLUS_CORNER_BUTTON_WIDTH, Button.DEFAULT_HEIGHT)
                 .build();
         }
         if (!this.children().contains(this.viaFabricPlus$button)) {
             this.addRenderableWidget(this.viaFabricPlus$button);
+            this.addRenderableWidget(this.viaFabricPlus$bedrockFriendsButton);
         }
         orientation.getPositioner().setPosition(this.viaFabricPlus$button, this.width, this.height);
+        final boolean bottomCorner = orientation == Orientation.LEFT_BOTTOM || orientation == Orientation.RIGHT_BOTTOM;
+        this.viaFabricPlus$bedrockFriendsButton.setPosition(this.viaFabricPlus$button.getX(),
+            this.viaFabricPlus$button.getY() + (bottomCorner ? -VIAFABRICPLUS_CORNER_BUTTON_STEP : VIAFABRICPLUS_CORNER_BUTTON_STEP));
     }
 
 }
