@@ -15,6 +15,10 @@ platform's new native library before signing the outputs. The Linux job supplies
 `native.jar`. The local Maven filenames retain the existing module and classifier names.
 The JARs are copied without repacking.
 
+Gradle resolves the WebRTC group exclusively from `vendor/maven`. Missing WebRTC artifacts fail
+dependency resolution. The Build workflow verifies the signed inputs and checks the nested JARs
+against them before uploading a distribution.
+
 ## Verify a mod file
 
 Check out the ViaFabricPlusPeaks commit for the file. From the repository root, run

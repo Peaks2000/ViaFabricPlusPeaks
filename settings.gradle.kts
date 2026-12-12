@@ -13,7 +13,10 @@ plugins {
 
 dependencyResolutionManagement {
     repositories {
-        maven(rootDir.resolve("vendor/maven"))
+        exclusiveContent {
+            forRepository { maven(rootDir.resolve("vendor/maven")) }
+            filter { includeGroup("dev.kastle.webrtc") }
+        }
         maven("https://maven.lenni0451.net/everything")
         maven("https://jitpack.io") {
             content { includeGroup("com.github.oryxel1"); includeGroup("com.github.oryxel1.CubeConverter") }
