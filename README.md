@@ -5,7 +5,7 @@ While it is built for good bedrock compatibility, it also has many other changes
 ## The Idea, the comfort and familiarity of your Java Edition client on nearly every version of Minecraft with exact same functionality, all your mod,shaders,resoucepacks and the same look and feel but on a different version of Minecraft behind the scenes
 no 2 mod nonsense here, works the exact same functionality as just 1 mod.
 
-⚠️DO NOT ATTEMPT TO USE WITH THE BEDROCK PLUGIN FROM VIAFABRICPLUS, VIAFABRICPLUSPEAKS HAS BUILT IN BEDROCK SUPPORT NO PLUGIN NEEDED⚠️"
+ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Bedrock addon is also installed, Fabric loads ViaFabricPlusPeaks in its place and leaves the other JARs on disk.
 
 # What changed from ViaFabricPlus
     -In server lists added a menu for LAN worlds and XBOX friends

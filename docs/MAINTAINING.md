@@ -16,6 +16,10 @@ Update all upstream versions in `gradle/libs.versions.toml`. The main ones are:
 Also update `supported_minecraft_versions` in `gradle.properties` (if needed), and the Via\* versions in
 `gradle/libs.versions.toml`.
 
+Keep both `provides` entries for conflict resolution in `fabric.mod.json`. The `viafabricpluspeaks` alias makes
+Fabric select Peaks even when a newer official ViaFabricPlus JAR shares its primary ID. The `viafabricplus-bedrock`
+alias lets Peaks replace the standalone addon during mod resolution.
+
 ---
 
 ## 2. Update Core References
