@@ -44,10 +44,16 @@ public abstract class MixinMinecraft {
                 this.player.onClimbable() ? 1 : 0, waterContact ? 1 : 0};
             final double[] riderPosition = this.player.isPassenger()
                 ? new double[]{this.player.getX(), this.player.getY(), this.player.getZ()} : null;
+            final var vehicle = this.player.getVehicle();
+            final var vehicleMotion = vehicle != null && vehicle.getControllingPassenger() == this.player
+                ? vehicle.getDeltaMovement() : null;
+            final float[] vehicleVelocity = vehicleMotion != null
+                ? new float[]{(float) vehicleMotion.x(), (float) vehicleMotion.y(), (float) vehicleMotion.z()} : null;
             // Connection.send queues the packet on the same event loop immediately afterward.
             connection.channel.eventLoop().execute(() -> {
                 connection.channel.attr(PlayerFluidInput.KEY).set(snapshot);
                 connection.channel.attr(PlayerFluidInput.RIDER_POSITION).set(riderPosition);
+                connection.channel.attr(PlayerFluidInput.VEHICLE_VELOCITY).set(vehicleVelocity);
             });
         }
         original.call(listener, packet);

@@ -23,6 +23,10 @@ import com.viaversion.viaversion.protocol.packet.PacketWrapperImpl;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.world.entity.PositionPath;
+import net.minecraft.world.phys.Vec3;
 import net.raphimc.viabedrock.api.chunk.BedrockBlockEntity;
 import net.raphimc.viabedrock.api.chunk.section.BedrockChunkSectionImpl;
 import net.raphimc.viabedrock.api.model.BlockState;
@@ -105,6 +109,47 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class Bedrock12640WireTypesTest {
+
+    @Test
+    public void replaysBoatVelocityAndHeadingWithoutLosingNewerSteering() {
+        final var predictions = new MovementPredictionTracker();
+        predictions.recordVehicle(10, Position3f.ZERO, Position3f.ZERO, false, 8,
+            new MovementPredictionTracker.VehicleMotion(new Position3f(0.3F, 0, 0), new Position2f(0, 177)));
+        predictions.recordVehicle(11, Position3f.ZERO, Position3f.ZERO, false, 8,
+            new MovementPredictionTracker.VehicleMotion(new Position3f(0.25F, 0, -0.1F), new Position2f(0, -175)));
+
+        final var authoritative = new MovementPredictionTracker.VehicleMotion(
+            new Position3f(0.2F, 0, 0.05F), new Position2f(0, -179));
+        final var motion = predictions.replayVehicleMotion(10, authoritative);
+        assertEquals(0.15F, motion.velocity().x(), 0.00001F);
+        assertEquals(-0.05F, motion.velocity().z(), 0.00001F);
+        assertEquals(-171F, motion.rotation().y(), 0.00001F);
+        assertEquals(motion, predictions.replayVehicleMotion(10, authoritative));
+    }
+
+    @Test
+    public void java264EntityMovementConsumesEntirePositionPath() throws Exception {
+        final var packet = new PacketWrapperImpl(ClientboundPackets26_4.ENTITY_POSITION_SYNC, null, null);
+        PacketFactory.writeJavaEntityPosition(packet, 17, 1.25, 43, -2.5, 90, 12, -27, true);
+        final var bytes = Unpooled.buffer();
+        try {
+            packet.writeToBuffer(bytes);
+            assertEquals(ClientboundPackets26_4.ENTITY_POSITION_SYNC.getId(), Types.VAR_INT.readPrimitive(bytes));
+            final var decoded = ClientboundEntityPositionSyncPacket.STREAM_CODEC.decode(new FriendlyByteBuf(bytes));
+            assertEquals(17, decoded.id());
+            final var stepped = (PositionPath.Stepped) decoded.position();
+            assertEquals(1, stepped.steps().size());
+            assertEquals(new Vec3(1.25, 43, -2.5), stepped.steps().getFirst().position());
+            assertFalse(stepped.startImmediately());
+            assertEquals(90F, decoded.yRot());
+            assertEquals(12F, decoded.xRot());
+            assertEquals(-27F, decoded.yHeadRot());
+            assertTrue(decoded.onGround());
+            assertFalse(bytes.isReadable());
+        } finally {
+            bytes.release();
+        }
+    }
 
     @Test
     public void writesJava264RespawnWithoutTheRemovedDebugFlag() throws Exception {
