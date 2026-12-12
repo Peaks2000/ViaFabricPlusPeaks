@@ -28,6 +28,7 @@ import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.phys.Vec3;
 import net.raphimc.viabedrock.api.chunk.BedrockBlockEntity;
+import net.raphimc.viabedrock.api.chunk.light.LightEngine;
 import net.raphimc.viabedrock.api.chunk.section.BedrockChunkSectionImpl;
 import net.raphimc.viabedrock.api.model.BlockState;
 import net.raphimc.viabedrock.protocol.rewriter.BlockStateRewriter;
@@ -53,6 +54,7 @@ import net.raphimc.viabedrock.protocol.data.enums.bedrock.ActorDataIds;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.LevelEvent;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerEnumName;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.DataItemType;
+import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ItemStackNetResult;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.PlayerAuthInputData;
 import net.raphimc.viabedrock.protocol.data.enums.java.generated.GameMode;
 import net.raphimc.viabedrock.protocol.data.generated.bedrock.CustomBlockTags;
@@ -100,6 +102,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -331,6 +334,107 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void unchangedUseStillWaitsForEarlierBridgeAndBreakPredictions() {
+        final var tracker = new BlockPlacementPredictionTracker();
+        final BlockPosition support = new BlockPosition(3, 80, 2);
+        final BlockPosition bridge = new BlockPosition(4, 80, 2);
+        assertEquals(1, tracker.requestAcknowledgement(1));
+        tracker.trackPlacement(2, support, bridge, 712, 10);
+        assertEquals(-1, tracker.requestAcknowledgement(3));
+        tracker.trackBreaking(4, support, 11);
+        assertEquals(-1, tracker.requestAcknowledgement(5));
+        assertTrue(tracker.confirm(bridge, false));
+        assertEquals(3, tracker.pollAcknowledgement());
+        assertFalse(tracker.confirm(support, false));
+        assertEquals(-1, tracker.pollAcknowledgement());
+        assertTrue(tracker.confirm(support, true));
+        assertEquals(5, tracker.pollAcknowledgement());
+    }
+
+    @Test
+    public void centerLightingMatchesFullRegionIncludingNeighborLightAndOverrides() {
+        final int[][][] region = new int[9][2][4096];
+        final byte[] emission = {0, 15, 0};
+        final byte[] opacity = {0, 0, 15};
+        region[3][0][15] = 1;
+        region[4][1][16] = 2;
+        region[5][1][0] = LightEngine.lightOverride(12, 2);
+        region[6] = null;
+        for (boolean sky : new boolean[]{true, false}) {
+            final var full = LightEngine.computeRegionLight(region, 2, sky, emission, opacity)[4];
+            final var center = LightEngine.computeCenterLight(region, 2, sky, emission, opacity);
+            assertEquals(14, center.blockLight(1)[0] & 15);
+            for (int i = 0; i < full.skyLightLength(); i++) {
+                assertArrayEquals(full.blockLight(i), center.blockLight(i));
+                assertArrayEquals(full.skyLight(i), center.skyLight(i));
+            }
+        }
+    }
+
+    @Test
+    public void blockEditRelightsEveryNeighborWithinFourteenSteps() {
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        final int nearestX = Math.clamp(x, 16 * dx, 16 * dx + 15);
+                        final int nearestZ = Math.clamp(z, 16 * dz, 16 * dz + 15);
+                        assertEquals(Math.abs(nearestX - x) + Math.abs(nearestZ - z) <= 14,
+                            ChunkTracker.lightCanReachChunk(x, z, dx, dz));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void earlyClicksOpenOnceAndDrainInOrderOnlyForThePlayerMenu() {
+        final var tracker = new InventoryTracker(null);
+        final var clicks = new java.util.ArrayList<Integer>();
+        assertEquals(InventoryTracker.OpeningClick.OPEN, tracker.queueOpeningClick(menu -> clicks.add(1)));
+        assertEquals(InventoryTracker.OpeningClick.QUEUED, tracker.queueOpeningClick(menu -> clicks.add(2)));
+        assertTrue(clicks.isEmpty());
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        assertEquals(List.of(1, 2), clicks);
+
+        tracker.queueOpeningClick(menu -> clicks.add(3));
+        tracker.cancelOpeningClicks();
+        tracker.queueOpeningClick(menu -> clicks.add(4));
+        tracker.setCurrentContainer(new SlotChangeCountingContainer());
+        tracker.setCurrentContainerClosed(false);
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        assertEquals(List.of(1, 2), clicks);
+    }
+
+    @Test
+    public void overflowingEarlyClicksResyncWithoutExecutingAPartialMove() {
+        final var tracker = new InventoryTracker(null);
+        for (int i = 0; i < 32; i++) {
+            tracker.queueOpeningClick(menu -> { throw new AssertionError("Replayed an overflowing burst"); });
+        }
+        assertEquals(InventoryTracker.OpeningClick.RESYNC, tracker.queueOpeningClick(menu -> {}));
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+    }
+
+    @Test
+    public void onlyAcceptedPredictedPlayerPickupsCanSkipAnIntermediateCursorEcho() {
+        final var inventory = new InventoryStackRequest.Slot(new FullContainerName(ContainerEnumName.InventoryContainer, null), 12, 91);
+        final var cursor = new InventoryStackRequest.Slot(new FullContainerName(ContainerEnumName.CursorContainer, null), 0, 0);
+        final var chest = new InventoryStackRequest.Slot(new FullContainerName(ContainerEnumName.LevelEntityContainer, null), 0, 42);
+        final var pending = new InventoryRequestTracker.PendingRequest(Map.of(),
+            List.of(new InventoryStackRequest.Take(4, inventory, cursor)), false, null);
+        assertTrue(InventoryPackets.canSkipPickupEcho(pending, ItemStackNetResult.Success, true, true));
+        assertFalse(InventoryPackets.canSkipPickupEcho(pending, ItemStackNetResult.Error, true, true));
+        assertFalse(InventoryPackets.canSkipPickupEcho(pending, ItemStackNetResult.Success, false, true));
+        assertFalse(InventoryPackets.canSkipPickupEcho(pending, ItemStackNetResult.Success, true, false));
+        assertFalse(InventoryPackets.canSkipPickupEcho(new InventoryRequestTracker.PendingRequest(
+            Map.of(), pending.actions(), true, null), ItemStackNetResult.Success, true, true));
+        assertFalse(InventoryPackets.canSkipPickupEcho(new InventoryRequestTracker.PendingRequest(
+            Map.of(), List.of(new InventoryStackRequest.Take(4, chest, cursor)), false, null), ItemStackNetResult.Success, true, true));
+    }
+
+    @Test
     public void placementAcknowledgementsWaitForAuthoritativeUpdatesInSequenceOrder() {
         final BlockPlacementPredictionTracker tracker = new BlockPlacementPredictionTracker(100L);
         final BlockPosition firstClicked = new BlockPosition(1, 64, 1);
@@ -364,6 +468,40 @@ public final class Bedrock12640WireTypesTest {
 
         assertEquals(List.of(clicked, adjacent), tracker.expire(110L).resyncPositions());
         assertEquals(7, tracker.pollAcknowledgement());
+    }
+
+    @Test
+    public void survivalBridgeUsesRemainingCountsWithoutChangingTheAuthoritativeStack() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var stack = new BedrockItem(123, (short) 0, (byte) 32);
+        stack.setNetId(55);
+        for (int i = 0; i < 3; i++) {
+            final var wire = tracker.trackBridgePlacement(i + 1, new BlockPosition(i, 64, 0), new BlockPosition(i + 1, 64, 0),
+                712, i, 2, stack);
+            assertEquals(32 - i, wire.amount());
+            assertEquals(55, wire.netId());
+            assertEquals(32, stack.amount());
+        }
+        final var last = new BlockPosition(3, 64, 0);
+        final var next = new BlockPosition(4, 64, 0);
+        assertTrue(tracker.confirm(last, false));
+        assertSame(stack, tracker.trackBridgePlacement(4, last, next, 712, 4, 2, stack));
+    }
+
+    @Test
+    public void bridgeCountsDoNotCrossSlotChangesResyncsTimeoutsOrDimensionChanges() {
+        final var support = new BlockPosition(1, 64, 0);
+        final var placed = new BlockPosition(2, 64, 0);
+        final var next = new BlockPosition(3, 64, 0);
+        final var stack = new BedrockItem(123, (short) 0, (byte) 32);
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        tracker.trackBridgePlacement(1, support, placed, 712, 0, 2, stack);
+        assertSame(stack, tracker.trackBridgePlacement(2, placed, next, 712, 1, 3, stack));
+        final var corrected = stack.copy();
+        assertSame(corrected, tracker.trackBridgePlacement(3, placed, next, 712, 2, 2, corrected));
+        assertSame(stack, tracker.trackBridgePlacement(4, placed, next, 712, 100, 2, stack));
+        tracker.clearPredictionsForDimensionChange();
+        assertSame(stack, tracker.trackBridgePlacement(5, next, support, 712, 101, 2, stack));
     }
 
     @Test

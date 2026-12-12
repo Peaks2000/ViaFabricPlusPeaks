@@ -441,6 +441,7 @@
     "features.v26_2.MixinItemStack",
     "features.v26_2.MixinMapRenderer",
     "features.v26_2.MixinMinecraft",
+    "features.v26_2.MixinBlockStatePredictionHandler",
     "features.v26_2.MixinMultiPlayerGameMode",
     "features.v26_2.block.MixinCampfireBlock",
     "features.v26_2.block.MixinShelfBlock",
