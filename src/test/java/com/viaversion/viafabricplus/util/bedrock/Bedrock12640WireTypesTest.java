@@ -115,6 +115,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class Bedrock12640WireTypesTest {
 
     @Test
+    public void groundedRecoveryTargetsNearbyFallThroughWithoutPullingBackLedgeTravel() {
+        final var authoritative = new Position3f(105.25F, 202.62F, 108.5F);
+        assertTrue(MovementPredictionTracker.isBelowAuthoritativeGround(
+            new Position3f(104.95F, 198.62F, 108.5F), new Position3f(105.4F, 202.62F, 108.5F), authoritative));
+        assertTrue(MovementPredictionTracker.isBelowAuthoritativeGround(
+            new Position3f(104.95F, 202.91F, 108.5F), new Position3f(105.4F, 202.30F, 108.5F), authoritative));
+        assertFalse(MovementPredictionTracker.isBelowAuthoritativeGround(
+            new Position3f(107.00F, 198.62F, 108.5F), new Position3f(107.00F, 200F, 108.5F), authoritative));
+        assertFalse(MovementPredictionTracker.isBelowAuthoritativeGround(
+            new Position3f(105.25F, 202.60F, 108.5F), new Position3f(105.25F, 202.60F, 108.5F), authoritative));
+    }
+
+    @Test
     public void knockbackVelocityReconcilesOnceWithARecentPostImpulseCorrection() {
         final var tracker = new MovementPredictionTracker();
         tracker.noteExternalMotion(100L, 101L);
