@@ -100,6 +100,7 @@ import java.awt.image.BufferedImage;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -112,6 +113,52 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class Bedrock12640WireTypesTest {
+
+    @Test
+    public void delayedLadderCorrectionKeepsTheNewerExitHeight() {
+        final var tracker = new MovementPredictionTracker();
+        final var lastClimbing = new Position3f(0F, 218F, 0F);
+        final var exited = new Position3f(0F, 220F, 0F);
+        final var host = new Position3f(0F, 218F, 0F);
+        tracker.record(100L, lastClimbing, Position3f.ZERO, false, false, true, 20);
+        tracker.record(104L, exited, Position3f.ZERO, false, false, false, 20);
+        tracker.record(105L, exited, Position3f.ZERO, false, false, false, 20);
+
+        final var late = tracker.replay(104L, host, Position3f.ZERO, false, 105L, exited,
+            false, false, false, false);
+        assertEquals(220F, late.position().y());
+        final var current = tracker.replay(105L, host, Position3f.ZERO, false, 105L, exited,
+            false, false, false, false);
+        assertEquals(218F, current.position().y());
+
+        tracker.record(107L, exited, Position3f.ZERO, false, false, false, 20);
+        tracker.record(108L, exited, Position3f.ZERO, false, false, false, 20);
+        final var afterTransition = tracker.replay(107L, host, Position3f.ZERO, false, 108L, exited,
+            false, false, false, false);
+        assertEquals(218F, afterTransition.position().y());
+    }
+
+    @Test
+    public void chunkRefreshOnlyMasksOutstandingBreaksInThatChunk() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var first = new BlockPosition(-1, 70, 16);
+        final var second = new BlockPosition(-2, 70, 16);
+        final var distant = new BlockPosition(0, 70, 16);
+        tracker.trackBreaking(1, first, 1L);
+        tracker.trackBreaking(2, second, 1L);
+        tracker.trackBreaking(3, distant, 2L);
+
+        assertEquals(Set.of(first, second), tracker.pendingBreaksInChunk(-1, 1));
+        assertEquals(Set.of(distant), tracker.pendingBreaksInChunk(0, 1));
+        assertFalse(tracker.confirm(first, false));
+        assertEquals(Set.of(first, second), tracker.pendingBreaksInChunk(-1, 1));
+        assertTrue(tracker.confirm(first, true));
+        assertEquals(Set.of(second), tracker.pendingBreaksInChunk(-1, 1));
+
+        assertEquals(List.of(second), tracker.expire(101L).resyncPositions());
+        assertTrue(tracker.pendingBreaksInChunk(-1, 1).isEmpty());
+        assertEquals(Set.of(distant), tracker.pendingBreaksInChunk(0, 1));
+    }
 
     @Test
     public void replaysBoatVelocityAndHeadingWithoutLosingNewerSteering() {
