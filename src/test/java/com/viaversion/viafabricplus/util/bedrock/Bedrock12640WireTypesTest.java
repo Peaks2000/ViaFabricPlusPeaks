@@ -115,6 +115,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class Bedrock12640WireTypesTest {
 
     @Test
+    public void knockbackVelocityReconcilesOnceWithARecentPostImpulseCorrection() {
+        final var tracker = new MovementPredictionTracker();
+        tracker.noteExternalMotion(100L, 101L);
+        assertFalse(tracker.takeExternalMotionCorrection(99L, 102L));
+        assertFalse(tracker.takeExternalMotionCorrection(100L, 102L));
+        assertTrue(tracker.takeExternalMotionCorrection(101L, 102L));
+        assertFalse(tracker.takeExternalMotionCorrection(102L, 103L));
+
+        tracker.noteExternalMotion(110L, 111L);
+        assertFalse(tracker.takeExternalMotionCorrection(119L, 120L));
+
+        tracker.noteExternalMotion(121L, 122L);
+        tracker.reset(123L);
+        assertFalse(tracker.takeExternalMotionCorrection(124L, 125L));
+    }
+
+    @Test
     public void delayedLadderCorrectionKeepsTheNewerExitHeight() {
         final var tracker = new MovementPredictionTracker();
         final var lastClimbing = new Position3f(0F, 218F, 0F);
