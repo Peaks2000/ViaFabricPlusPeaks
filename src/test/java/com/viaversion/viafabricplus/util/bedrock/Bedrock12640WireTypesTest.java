@@ -100,6 +100,7 @@ import java.awt.image.BufferedImage;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -112,6 +113,104 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class Bedrock12640WireTypesTest {
+
+    @Test
+    public void groundedRecoveryTargetsNearbyFallThroughWithoutPullingBackLedgeTravel() {
+        final var authoritative = new Position3f(105.25F, 202.62F, 108.5F);
+        assertTrue(MovementPredictionTracker.isBelowAuthoritativeGround(
+            new Position3f(104.95F, 198.62F, 108.5F), new Position3f(105.4F, 202.62F, 108.5F), authoritative));
+        assertTrue(MovementPredictionTracker.isBelowAuthoritativeGround(
+            new Position3f(104.95F, 202.91F, 108.5F), new Position3f(105.4F, 202.30F, 108.5F), authoritative));
+        assertFalse(MovementPredictionTracker.isBelowAuthoritativeGround(
+            new Position3f(107.00F, 198.62F, 108.5F), new Position3f(107.00F, 200F, 108.5F), authoritative));
+        assertFalse(MovementPredictionTracker.isBelowAuthoritativeGround(
+            new Position3f(105.25F, 202.60F, 108.5F), new Position3f(105.25F, 202.60F, 108.5F), authoritative));
+    }
+
+    @Test
+    public void knockbackVelocityReconcilesOnceWithARecentPostImpulseCorrection() {
+        final var tracker = new MovementPredictionTracker();
+        tracker.noteExternalMotion(100L, 101L);
+        assertFalse(tracker.takeExternalMotionCorrection(99L, 102L));
+        assertFalse(tracker.takeExternalMotionCorrection(100L, 102L));
+        assertTrue(tracker.takeExternalMotionCorrection(101L, 102L));
+        assertFalse(tracker.takeExternalMotionCorrection(102L, 103L));
+
+        tracker.noteExternalMotion(110L, 111L);
+        assertFalse(tracker.takeExternalMotionCorrection(119L, 120L));
+
+        tracker.noteExternalMotion(121L, 122L);
+        tracker.reset(123L);
+        assertFalse(tracker.takeExternalMotionCorrection(124L, 125L));
+    }
+
+    @Test
+    public void delayedLadderCorrectionKeepsTheNewerExitHeight() {
+        final var tracker = new MovementPredictionTracker();
+        final var lastClimbing = new Position3f(0F, 218F, 0F);
+        final var exited = new Position3f(0F, 220F, 0F);
+        final var host = new Position3f(0F, 218F, 0F);
+        final var climbingVelocity = new Position3f(0F, 0.2F, 0F);
+        tracker.recordClimbing(100L);
+        tracker.record(100L, lastClimbing, Position3f.ZERO, false, false, true, 20);
+        tracker.record(104L, exited, Position3f.ZERO, false, false, false, 20);
+        tracker.record(105L, exited, Position3f.ZERO, false, false, false, 20);
+
+        final var late = tracker.replay(104L, host, climbingVelocity, false, 105L, exited,
+            false, false, false, false);
+        assertEquals(220F, late.position().y());
+        final var current = tracker.replay(105L, host, climbingVelocity, false, 105L, exited,
+            false, false, false, false);
+        assertEquals(218F, current.position().y());
+
+        tracker.record(107L, exited, Position3f.ZERO, false, false, false, 20);
+        tracker.record(108L, exited, Position3f.ZERO, false, false, false, 20);
+        final var afterTransition = tracker.replay(107L, host, climbingVelocity, false, 108L, exited,
+            false, false, false, false);
+        assertEquals(218F, afterTransition.position().y());
+    }
+
+    @Test
+    public void theLadderExitGuardDoesNotDelaySwimmingOrFallingCorrections() {
+        final var tracker = new MovementPredictionTracker();
+        final var position = new Position3f(0F, 220F, 0F);
+        final var host = new Position3f(0F, 218F, 0F);
+        tracker.record(100L, position, Position3f.ZERO, false, false, true, 20);
+        tracker.record(104L, position, Position3f.ZERO, false, false, false, 20);
+        tracker.record(105L, position, Position3f.ZERO, false, false, false, 20);
+        final var swimExit = tracker.replay(104L, host, new Position3f(0F, 0.2F, 0F), false,
+            105L, position, false, false, false, false);
+        assertEquals(218F, swimExit.position().y());
+
+        tracker.recordClimbing(100L);
+        tracker.record(104L, position, Position3f.ZERO, false, false, false, 20);
+        tracker.record(105L, position, Position3f.ZERO, false, false, false, 20);
+        final var fall = tracker.replay(104L, host, new Position3f(0F, -0.2F, 0F), false,
+            105L, position, false, false, false, false);
+        assertEquals(218F, fall.position().y());
+    }
+
+    @Test
+    public void chunkRefreshOnlyMasksOutstandingBreaksInThatChunk() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var first = new BlockPosition(-1, 70, 16);
+        final var second = new BlockPosition(-2, 70, 16);
+        final var distant = new BlockPosition(0, 70, 16);
+        tracker.trackBreaking(1, first, 1L);
+        tracker.trackBreaking(2, second, 1L);
+        tracker.trackBreaking(3, distant, 2L);
+
+        assertEquals(Set.of(first, second), tracker.pendingBreaksInChunk(-1, 1));
+        assertEquals(Set.of(distant), tracker.pendingBreaksInChunk(0, 1));
+        assertFalse(tracker.confirm(first, false));
+        assertEquals(Set.of(first, second), tracker.pendingBreaksInChunk(-1, 1));
+        assertTrue(tracker.confirm(first, true));
+        assertEquals(Set.of(second), tracker.pendingBreaksInChunk(-1, 1));
+
+        assertEquals(List.of(second), tracker.expire(101L).resyncPositions());
+        assertTrue(tracker.pendingBreaksInChunk(-1, 1).isEmpty());
+        assertEquals(Set.of(distant), tracker.pendingBreaksInChunk(0, 1));
+    }
 
     @Test
     public void replaysBoatVelocityAndHeadingWithoutLosingNewerSteering() {
