@@ -17,15 +17,15 @@
       "contact": {
         "homepage": "https://github.com/RaphiMC"
       }
-    }
-  ],
-  "contributors": [
+    },
     {
       "name": "Peaks2000",
       "contact": {
         "homepage": "https://github.com/Peaks2000"
       }
-    },
+    }
+  ],
+  "contributors": [
     "allinkdev",
     "lowercasebtw",
     {
