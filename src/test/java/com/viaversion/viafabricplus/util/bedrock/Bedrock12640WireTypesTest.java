@@ -120,22 +120,44 @@ public final class Bedrock12640WireTypesTest {
         final var lastClimbing = new Position3f(0F, 218F, 0F);
         final var exited = new Position3f(0F, 220F, 0F);
         final var host = new Position3f(0F, 218F, 0F);
+        final var climbingVelocity = new Position3f(0F, 0.2F, 0F);
+        tracker.recordClimbing(100L);
         tracker.record(100L, lastClimbing, Position3f.ZERO, false, false, true, 20);
         tracker.record(104L, exited, Position3f.ZERO, false, false, false, 20);
         tracker.record(105L, exited, Position3f.ZERO, false, false, false, 20);
 
-        final var late = tracker.replay(104L, host, Position3f.ZERO, false, 105L, exited,
+        final var late = tracker.replay(104L, host, climbingVelocity, false, 105L, exited,
             false, false, false, false);
         assertEquals(220F, late.position().y());
-        final var current = tracker.replay(105L, host, Position3f.ZERO, false, 105L, exited,
+        final var current = tracker.replay(105L, host, climbingVelocity, false, 105L, exited,
             false, false, false, false);
         assertEquals(218F, current.position().y());
 
         tracker.record(107L, exited, Position3f.ZERO, false, false, false, 20);
         tracker.record(108L, exited, Position3f.ZERO, false, false, false, 20);
-        final var afterTransition = tracker.replay(107L, host, Position3f.ZERO, false, 108L, exited,
+        final var afterTransition = tracker.replay(107L, host, climbingVelocity, false, 108L, exited,
             false, false, false, false);
         assertEquals(218F, afterTransition.position().y());
+    }
+
+    @Test
+    public void theLadderExitGuardDoesNotDelaySwimmingOrFallingCorrections() {
+        final var tracker = new MovementPredictionTracker();
+        final var position = new Position3f(0F, 220F, 0F);
+        final var host = new Position3f(0F, 218F, 0F);
+        tracker.record(100L, position, Position3f.ZERO, false, false, true, 20);
+        tracker.record(104L, position, Position3f.ZERO, false, false, false, 20);
+        tracker.record(105L, position, Position3f.ZERO, false, false, false, 20);
+        final var swimExit = tracker.replay(104L, host, new Position3f(0F, 0.2F, 0F), false,
+            105L, position, false, false, false, false);
+        assertEquals(218F, swimExit.position().y());
+
+        tracker.recordClimbing(100L);
+        tracker.record(104L, position, Position3f.ZERO, false, false, false, 20);
+        tracker.record(105L, position, Position3f.ZERO, false, false, false, 20);
+        final var fall = tracker.replay(104L, host, new Position3f(0F, -0.2F, 0F), false,
+            105L, position, false, false, false, false);
+        assertEquals(218F, fall.position().y());
     }
 
     @Test
