@@ -57,9 +57,6 @@ public final class SettingsImpl implements Settings {
         this.groups.add(com.viaversion.viafabricplus.settings.impl.LegacySettings.INSTANCE);
         this.groups.add(com.viaversion.viafabricplus.settings.impl.BedrockSettings.INSTANCE);
         this.groups.add(com.viaversion.viafabricplus.settings.impl.ClassiCubeSettings.INSTANCE);
-        if (com.viaversion.viafabricplus.injection.ViaFabricPlusMixinPlugin.IRIS_PRESENT) {
-            this.groups.add(com.viaversion.viafabricplus.settings.impl.PerformanceSettings.INSTANCE);
-        }
     }
 
     private String selectedProtocolVersion;

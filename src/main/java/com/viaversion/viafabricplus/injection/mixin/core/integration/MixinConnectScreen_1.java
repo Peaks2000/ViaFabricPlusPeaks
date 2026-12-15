@@ -24,8 +24,6 @@ package com.viaversion.viafabricplus.injection.mixin.core.integration;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.viaversion.viafabricplus.features.rendering.ShaderDisabler;
-import com.viaversion.viafabricplus.features.rendering.ShaderDisabler.ConnectionType;
 import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.util.bedrock.BedrockHttpSignaling;
 import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
@@ -49,7 +47,6 @@ import io.netty.channel.ChannelFuture;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.Optional;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.multiplayer.ServerData;
@@ -83,9 +80,6 @@ public abstract class MixinConnectScreen_1 {
     @Unique
     private boolean viaFabricPlus$useClassiCubeAccount;
 
-    @Unique
-    private ConnectionType viaFabricPlus$connectionType = ConnectionType.NONE;
-
     @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Ljava/util/Optional;get()Ljava/lang/Object;", remap = false))
     private Object setServerInfoAndProtocolVersion(Optional<InetSocketAddress> instance, Operation<Object> original) throws Exception {
         final InetSocketAddress address = (InetSocketAddress) original.call(instance);
@@ -117,10 +111,6 @@ public abstract class MixinConnectScreen_1 {
             BedrockSkinBridge.prepareClientSkin();
         }
         this.viaFabricPlus$useClassiCubeAccount = ClassiCubeSettings.INSTANCE.setSessionNameToClassiCubeNameInServerList.getValue() && ViaFabricPlusClassicMPPassProvider.classicubeMPPass != null;
-        final ConnectionType markedConnectionType = mixinServerInfo.viaFabricPlus$shaderConnectionType();
-        this.viaFabricPlus$connectionType = markedConnectionType != ConnectionType.NONE
-            ? markedConnectionType
-            : ProtocolTranslator.isBedrock(targetVersion) ? ConnectionType.BEDROCK : ConnectionType.NONE;
 
         if (CompatibilityViaBedrockRuntime.isCompatibility(targetVersion)) {
             final URI endpoint = BedrockHttpSignaling.probe(address);
@@ -140,11 +130,6 @@ public abstract class MixinConnectScreen_1 {
         final Channel channel = future.channel();
         ViaFabricPlusImpl.impl().protocolTranslation().injectionPreviousVersionHandler(channel);
 
-        final ConnectionType connectionType = this.viaFabricPlus$connectionType;
-        if (connectionType != ConnectionType.NONE) {
-            Minecraft.getInstance().execute(() -> ShaderDisabler.onServerJoin(channel, connectionType));
-        }
-        channel.closeFuture().addListener(f -> Minecraft.getInstance().execute(() -> ShaderDisabler.onServerLeave(channel)));
         return future;
     }
 
