@@ -40,6 +40,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class BedrockWorldDiscoveryTest {
 
     @Test
+    void lanDeviceRequiresLocalIpv4Literal() {
+        assertEquals("192.168.4.48", BedrockWorldDiscovery.parseLanDeviceIp(" 192.168.4.48 ").getHostAddress());
+        for (final String input : new String[]{"", "localhost", "8.8.8.8", "192.168.1.999", "192.168.1", "192.168.4.48:7551", "255.255.255.255"}) {
+            assertNull(BedrockWorldDiscovery.parseLanDeviceIp(input));
+        }
+    }
+
+    @Test
     public void matchesOnlyTheAdvertisedDedicatedServer() {
         final String serverInfo = """
             {"name":"Dedicated world","version":"1.26.70","protocol":2259}

@@ -138,6 +138,26 @@ public final class BedrockWorldDiscovery {
     }
 
     public static List<BedrockWorld> discoverLanWorlds() throws InterruptedException {
+        return discoverLanWorlds(null);
+    }
+
+    public static InetAddress parseLanDeviceIp(final String input) {
+        try {
+            final InetAddress address = java.net.Inet4Address.ofLiteral(input.strip());
+            if (!address.getHostAddress().equals(input.strip())) {
+                return null;
+            }
+            return address.isSiteLocalAddress() || address.isLinkLocalAddress() ? address : null;
+        } catch (final IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private static List<InetSocketAddress> destinations(final InetAddress device, final int port) {
+        return device == null ? broadcastAddresses(port) : List.of(new InetSocketAddress(device, port));
+    }
+
+    public static List<BedrockWorld> discoverLanWorlds(final InetAddress device) throws InterruptedException {
         synchronized (LAN_LOCK) {
             if (lanDiscovery == null || !lanDiscovery.isActive()) {
                 lanDiscovery = new AddressAwareNetherNetDiscovery(ThreadLocalRandom.current().nextLong());
@@ -148,7 +168,7 @@ public final class BedrockWorldDiscovery {
             final java.util.function.BiConsumer<Long, ByteBuf> callback = (networkId, data) -> {
                 try {
                     final InetSocketAddress sender = lanDiscovery.sender();
-                    if (sender != null) {
+                    if (sender != null && (device == null || device.equals(sender.getAddress()))) {
                         worlds.put("nethernet:" + Long.toUnsignedString(networkId), parseLanAdvertisement(data, sender));
                     }
                 } catch (final Throwable ignored) {
@@ -158,10 +178,10 @@ public final class BedrockWorldDiscovery {
                 }
             };
 
-            for (final InetSocketAddress broadcast : broadcastAddresses(NETHERNET_DISCOVERY_PORT)) {
+            for (final InetSocketAddress broadcast : destinations(device, NETHERNET_DISCOVERY_PORT)) {
                 lanDiscovery.sendDiscoveryRequest(broadcast, callback);
             }
-            discoverRakNetLanWorlds(worlds);
+            discoverRakNetLanWorlds(worlds, device);
             return worlds.values().stream().sorted(Comparator.comparing(BedrockWorld::name, String.CASE_INSENSITIVE_ORDER)).toList();
         }
     }
@@ -452,7 +472,7 @@ public final class BedrockWorldDiscovery {
         }
     }
 
-    private static void discoverRakNetLanWorlds(final Map<String, BedrockWorld> worlds) throws InterruptedException {
+    private static void discoverRakNetLanWorlds(final Map<String, BedrockWorld> worlds, final InetAddress device) throws InterruptedException {
         final ByteBuf ping = Unpooled.buffer(33);
         final byte[] pingData;
         try {
@@ -468,7 +488,7 @@ public final class BedrockWorldDiscovery {
         try (final DatagramSocket socket = new DatagramSocket(null)) {
             socket.setBroadcast(true);
             socket.bind(new InetSocketAddress(0));
-            for (final InetSocketAddress broadcast : broadcastAddresses(RAKNET_DISCOVERY_PORT)) {
+            for (final InetSocketAddress broadcast : destinations(device, RAKNET_DISCOVERY_PORT)) {
                 try {
                     socket.send(new java.net.DatagramPacket(pingData, pingData.length, broadcast));
                 } catch (final IOException ignored) {
@@ -484,6 +504,9 @@ public final class BedrockWorldDiscovery {
                 try {
                     socket.receive(response);
                     final InetSocketAddress sender = (InetSocketAddress) response.getSocketAddress();
+                    if (device != null && !device.equals(sender.getAddress())) {
+                        continue;
+                    }
                     final BedrockWorld world = parseRakNetAdvertisement(response.getData(), response.getLength(), sender);
                     worlds.put("raknet:" + world.connection().address(), world);
                 } catch (final SocketTimeoutException ignored) {
