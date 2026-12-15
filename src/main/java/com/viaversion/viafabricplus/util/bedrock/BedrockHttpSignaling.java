@@ -12,6 +12,7 @@
 package com.viaversion.viafabricplus.util.bedrock;
 
 import com.google.gson.JsonParser;
+import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import dev.kastle.netty.channel.nethernet.NetherNetClientChannel;
 import dev.kastle.netty.channel.nethernet.NetherNetConstants;
 import dev.kastle.netty.channel.nethernet.signaling.NetherNetClientSignaling;
@@ -163,8 +164,10 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
                     return;
                 }
                 if (failure != null || response.statusCode() / 100 != 2 || !response.body().startsWith("v=")) {
-                    this.channel.pipeline().fireExceptionCaught(new java.net.ConnectException(
-                        failure != null ? "NetherNet HTTP signaling failed" : "NetherNet HTTP signaling returned " + response.statusCode()));
+                    final String reason = failure != null ? "NetherNet HTTP signaling failed: " + failure.getClass().getSimpleName()
+                        : "NetherNet HTTP signaling returned HTTP " + response.statusCode() + " without a usable SDP answer";
+                    ViaFabricPlusImpl.impl().logger().warn("{}", reason);
+                    this.channel.pipeline().fireExceptionCaught(new ConnectException(reason));
                     this.channel.close();
                 } else if (this.handler != null) {
                     this.handler.onSignal(NetherNetConstants.buildSignalConnectResponse(this.connectionId, response.body()));

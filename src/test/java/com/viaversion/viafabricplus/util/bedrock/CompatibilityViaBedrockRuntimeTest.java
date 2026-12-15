@@ -27,6 +27,16 @@ import static org.junit.jupiter.api.Assertions.*;
 public final class CompatibilityViaBedrockRuntimeTest {
 
     @Test
+    void checksServerPolicyBeforeOfferingAnIdentity() {
+        for (String host : List.of("geo.hivebedrock.network", "GEO.HIVEBEDROCK.NETWORK.", "donutsmp.net")) {
+            assertTrue(CompatibilityViaBedrockRuntime.isProtectedServer(host, true));
+            assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer(host, false));
+        }
+        assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer("example.org", true));
+        assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer("192.0.2.10", true));
+    }
+
+    @Test
     public void ordinaryServersUseCurrentWireSemanticsThroughAnIsolatedRoute() {
         assertFalse(CompatibilityViaBedrockRuntime.isolatedRouteVersion().olderThanOrEqualTo(ProtocolVersion.v26_2));
         assertEquals(1001, CompatibilityViaBedrockRuntime.routeProtocolVersion());
