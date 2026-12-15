@@ -106,6 +106,11 @@ public abstract class MixinConnectScreen_1 {
             }
         }
         targetVersion = BedrockProtocolCompatibility.routeForConnection(targetVersion, mixinServerInfo.viaFabricPlus$bedrockWireProtocol());
+        // Auto-detection may only identify Bedrock here. Never send a signed offer to a protected host.
+        if (CompatibilityViaBedrockRuntime.isCompatibility(targetVersion)
+            && CompatibilityViaBedrockRuntime.isProtectedServer(this.val$hostAndPort.getHost())) {
+            throw new IOException(Component.translatable("bedrock_settings.viafabricplus.protected_host", this.val$hostAndPort.getHost()).getString());
+        }
         ViaFabricPlus.api().protocolTranslation().setTargetVersion(targetVersion, true);
         if (ProtocolTranslator.isBedrock(targetVersion)) {
             BedrockSkinBridge.prepareClientSkin();

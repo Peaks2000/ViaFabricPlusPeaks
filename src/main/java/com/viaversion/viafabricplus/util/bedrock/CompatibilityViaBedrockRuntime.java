@@ -12,6 +12,7 @@
 package com.viaversion.viafabricplus.util.bedrock;
 
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
+import com.viaversion.viaversion.api.configuration.Config;
 import com.viaversion.viaversion.api.connection.StorableObject;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.protocol.Protocol;
@@ -59,6 +60,9 @@ public final class CompatibilityViaBedrockRuntime {
     private static final int WIRE_PROTOCOL_VERSION = 2259;
 
     private static ProtocolVersion compatibilityVersion;
+    private static final String DISABLE_PROTECTION = "disable-server-blacklist";
+    private static Config serverConfig;
+    private static volatile boolean protectionEnabled = true;
     private static ChildFirstClassLoader classLoader;
 
     private CompatibilityViaBedrockRuntime() {
@@ -90,6 +94,8 @@ public final class CompatibilityViaBedrockRuntime {
                 classLoader.loadClass("net.raphimc.viabedrock.ViaBedrockPlatformImpl")
                     .getConstructor(ProtocolVersion.class, int.class)
                     .newInstance(compatibilityVersion, WIRE_PROTOCOL_VERSION);
+                serverConfig = (Config) classLoader.loadClass("net.raphimc.viabedrock.ViaBedrock").getMethod("getConfig").invoke(null);
+                protectionEnabled = !Boolean.TRUE.equals(serverConfig.getValues().get(DISABLE_PROTECTION));
                 registerIsolatedProvider("NettyPipelineProvider", ISOLATED_PIPELINE_PROVIDER);
                 registerIsolatedProvider("SkinProvider", ISOLATED_SKIN_PROVIDER);
             } finally {
@@ -123,6 +129,35 @@ public final class CompatibilityViaBedrockRuntime {
 
     public static boolean isBedrock(final ProtocolVersion version) {
         return BedrockProtocolVersion.BEDROCK_LATEST.equals(version) || isCompatibility(version);
+    }
+
+    public static boolean serverProtectionEnabled() {
+        return protectionEnabled;
+    }
+
+    public static boolean setServerProtection(final boolean enabled) {
+        if (serverConfig == null) return false;
+        // Use ViaBedrock's existing setting, so the login handler and the UI agree after a restart.
+        try {
+            serverConfig.set(DISABLE_PROTECTION, !enabled);
+            serverConfig.save();
+            serverConfig.reload();
+            protectionEnabled = !Boolean.TRUE.equals(serverConfig.getValues().get(DISABLE_PROTECTION));
+            return protectionEnabled == enabled;
+        } catch (RuntimeException e) {
+            protectionEnabled = true;
+            ViaFabricPlusImpl.impl().logger().warn("Could not update Bedrock server protection", e);
+            return false;
+        }
+    }
+
+    public static boolean isProtectedServer(final String hostname) {
+        return isProtectedServer(hostname, serverProtectionEnabled());
+    }
+
+    static boolean isProtectedServer(final String hostname, final boolean enabled) {
+        final String host = hostname.endsWith(".") ? hostname.substring(0, hostname.length() - 1) : hostname;
+        return enabled && net.raphimc.viabedrock.api.util.ServerBlacklist.isBlacklisted(host);
     }
 
     static int routeProtocolVersion() {
