@@ -8,8 +8,34 @@ package net.raphimc.viabedrock.api.chunk.light;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 final class LightEngineTest {
+
+    @Test
+    void packedLightPreservesAllVanillaAndCustomLightLevels() {
+        final byte[] emission = new byte[256];
+        final byte[] opacity = new byte[256];
+        for (int value = 0; value < 256; value++) {
+            emission[value] = (byte) (value >>> 4);
+            opacity[value] = (byte) (value & 15);
+            final int custom = LightEngine.lightOverride(emission[value], opacity[value]);
+            assertEquals(value, Byte.toUnsignedInt(LightEngine.packLight(value, emission, opacity)));
+            assertEquals(value, Byte.toUnsignedInt(LightEngine.packLight(custom, emission, opacity)));
+        }
+    }
+
+    @Test
+    void packedSectionsKeepSkyAndBlockLightSeparate() {
+        final byte[][] sections = {{15}, new byte[4096], {0}};
+        sections[1][0] = (byte) 0xF0;
+        final ChunkLight light = LightEngine.computeIsolatedLight(sections, 3, true);
+        assertEquals(15, light.blockLight(2)[0] & 15);
+        assertEquals(14, (light.blockLight(2)[0] >>> 4) & 15);
+        assertEquals(15, light.skyLight(2)[0] & 15);
+        assertNull(light.skyLight(1));
+        assertNull(light.blockLight(1));
+    }
 
     @Test
     void addOnLightPropagatesAcrossChunkBordersAndRespectsDampening() {

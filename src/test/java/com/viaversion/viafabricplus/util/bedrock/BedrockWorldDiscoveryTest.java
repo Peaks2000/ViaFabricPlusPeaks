@@ -330,6 +330,32 @@ public final class BedrockWorldDiscoveryTest {
         assertTrue(BedrockWorldDiscovery.discoverLanWorlds(local).isEmpty());
     }
 
+    @Test
+    void refreshRetriesAnEmptyPassAndReportsALateHostOnce() throws Exception {
+        final InetAddress local = InetAddress.getByName("127.0.0.1");
+        try (final DatagramSocket host = new DatagramSocket(new InetSocketAddress(local, 19132))) {
+            host.setSoTimeout(6000);
+            final var reply = CompletableFuture.runAsync(() -> {
+                try {
+                    final DatagramPacket ping = new DatagramPacket(new byte[64], 64);
+                    for (int i = 0; i < 4; i++) {
+                        host.receive(ping);
+                    }
+                    final byte[] data = rakNetReply();
+                    for (int i = 0; i < 2; i++) {
+                        host.send(new DatagramPacket(data, data.length, ping.getSocketAddress()));
+                    }
+                } catch (final java.io.IOException error) {
+                    throw new java.io.UncheckedIOException(error);
+                }
+            });
+            final var worlds = BedrockWorldDiscovery.refreshLan(local, () -> true);
+            reply.get(7, TimeUnit.SECONDS);
+            assertEquals(1, worlds.size());
+            assertEquals("Survival World", worlds.getFirst().name());
+        }
+    }
+
     private static byte[] rakNetReply() {
         final String motd = "MCPE;Cool Server;2168;26.40;2;20;4041827097780214558;Survival World;Survival;1;19132;19133;";
         final byte[] motdBytes = motd.getBytes(StandardCharsets.UTF_8);
