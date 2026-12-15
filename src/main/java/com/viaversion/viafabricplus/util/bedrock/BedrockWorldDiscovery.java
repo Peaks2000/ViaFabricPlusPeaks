@@ -77,8 +77,6 @@ public final class BedrockWorldDiscovery {
     private static final UUID XBOX_CONNECTION_ID = UUID.randomUUID();
     private static final Object LAN_LOCK = new Object();
 
-    private static AddressAwareNetherNetDiscovery lanDiscovery;
-
     public static List<BedrockWorld> discoverXboxFriends(final BedrockAuthManager account) throws IOException, InterruptedException {
         final XblXstsToken token = account.getXboxLiveXstsToken().getUpToDate();
         final String authorization = token.getAuthorizationHeader();
@@ -159,11 +157,7 @@ public final class BedrockWorldDiscovery {
 
     public static List<BedrockWorld> discoverLanWorlds(final InetAddress device) throws InterruptedException {
         synchronized (LAN_LOCK) {
-            if (lanDiscovery == null || !lanDiscovery.isActive()) {
-                lanDiscovery = new AddressAwareNetherNetDiscovery(ThreadLocalRandom.current().nextLong());
-                lanDiscovery.bind(new InetSocketAddress(0));
-            }
-
+            final AddressAwareNetherNetDiscovery lanDiscovery = new AddressAwareNetherNetDiscovery(ThreadLocalRandom.current().nextLong());
             final Map<String, BedrockWorld> worlds = new ConcurrentHashMap<>();
             final java.util.function.BiConsumer<Long, ByteBuf> callback = (networkId, data) -> {
                 try {
@@ -178,10 +172,17 @@ public final class BedrockWorldDiscovery {
                 }
             };
 
-            for (final InetSocketAddress broadcast : destinations(device, NETHERNET_DISCOVERY_PORT)) {
-                lanDiscovery.sendDiscoveryRequest(broadcast, callback);
+            try {
+                lanDiscovery.bind(new InetSocketAddress(0));
+                final List<InetSocketAddress> targets = destinations(device, NETHERNET_DISCOVERY_PORT);
+                discoverRakNetLanWorlds(worlds, device, () -> {
+                    for (final InetSocketAddress target : targets) {
+                        lanDiscovery.sendDiscoveryRequest(target, callback);
+                    }
+                });
+            } finally {
+                lanDiscovery.close();
             }
-            discoverRakNetLanWorlds(worlds, device);
             return worlds.values().stream().sorted(Comparator.comparing(BedrockWorld::name, String.CASE_INSENSITIVE_ORDER)).toList();
         }
     }
@@ -472,7 +473,7 @@ public final class BedrockWorldDiscovery {
         }
     }
 
-    private static void discoverRakNetLanWorlds(final Map<String, BedrockWorld> worlds, final InetAddress device) throws InterruptedException {
+    private static void discoverRakNetLanWorlds(final Map<String, BedrockWorld> worlds, final InetAddress device, final Runnable probeNetherNet) throws InterruptedException {
         final ByteBuf ping = Unpooled.buffer(33);
         final byte[] pingData;
         try {
@@ -488,17 +489,26 @@ public final class BedrockWorldDiscovery {
         try (final DatagramSocket socket = new DatagramSocket(null)) {
             socket.setBroadcast(true);
             socket.bind(new InetSocketAddress(0));
-            for (final InetSocketAddress broadcast : destinations(device, RAKNET_DISCOVERY_PORT)) {
-                try {
-                    socket.send(new java.net.DatagramPacket(pingData, pingData.length, broadcast));
-                } catch (final IOException ignored) {
-                    // Continue probing the remaining network interfaces.
-                }
-            }
-
-            final long deadline = System.nanoTime() + 2_500_000_000L;
+            final List<InetSocketAddress> targets = destinations(device, RAKNET_DISCOVERY_PORT);
+            final long start = System.nanoTime();
+            final long deadline = start + 2_500_000_000L;
+            long nextProbe = start;
             final byte[] responseData = new byte[65_535];
             while (System.nanoTime() < deadline) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException();
+                }
+                if (System.nanoTime() >= nextProbe) {
+                    nextProbe += 1_000_000_000L;
+                    probeNetherNet.run();
+                    for (final InetSocketAddress target : targets) {
+                        try {
+                            socket.send(new java.net.DatagramPacket(pingData, pingData.length, target));
+                        } catch (final IOException ignored) {
+                            // Continue probing the remaining network interfaces.
+                        }
+                    }
+                }
                 socket.setSoTimeout((int) Math.min(250L, Math.max(1L, (deadline - System.nanoTime()) / 1_000_000L)));
                 final java.net.DatagramPacket response = new java.net.DatagramPacket(responseData, responseData.length);
                 try {
@@ -661,6 +671,14 @@ public final class BedrockWorldDiscovery {
 
         private AddressAwareNetherNetDiscovery(final long networkId) {
             super(networkId);
+        }
+
+        @Override
+        public void channelRegistered(final ChannelHandlerContext context) throws Exception {
+            // NetherNet 1.7.3 allocates a private group per bind, but close() only closes the channel.
+            final var group = context.channel().eventLoop().parent();
+            context.channel().closeFuture().addListener(_ -> group.shutdownGracefully(0, 1, java.util.concurrent.TimeUnit.SECONDS));
+            super.channelRegistered(context);
         }
 
         @Override
