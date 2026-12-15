@@ -51,6 +51,7 @@ import net.raphimc.viabedrock.protocol.data.enums.Dimension;
 import net.raphimc.viabedrock.protocol.data.enums.DyeColor;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerType;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.ActorDataIds;
+import net.raphimc.viabedrock.protocol.data.enums.bedrock.ActorFlags;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.LevelEvent;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerEnumName;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.DataItemType;
@@ -305,6 +306,35 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void eatingCannotSetClimbingOrSleepFlags() {
+        final Entity player = new Entity(null, 1, 2, "minecraft:player", 3, null, null);
+        player.entityData().put(ActorDataIds.RESERVED_0, new EntityData(0, EntityDataTypesBedrock.LONG, Long.MIN_VALUE));
+        assertEquals(Set.of(ActorFlags.EATING), player.entityFlags());
+        player.entityData().put(ActorDataIds.RESERVED_092, new EntityData(92, EntityDataTypesBedrock.LONG, Long.MIN_VALUE | 1L));
+        assertEquals(Set.of(ActorFlags.EATING, ActorFlags.LAYING_DOWN, ActorFlags.USES_LEGACY_FRICTION), player.entityFlags());
+        player.entityData().remove(ActorDataIds.RESERVED_0);
+        assertEquals(Set.of(ActorFlags.LAYING_DOWN, ActorFlags.USES_LEGACY_FRICTION), player.entityFlags());
+    }
+
+    @Test
+    public void directActorFlagChecksMatchBothWireWords() {
+        final Entity player = new Entity(null, 1, 2, "minecraft:player", 3, null, null);
+        for (final ActorFlags flag : ActorFlags.values()) {
+            final int bit = flag.getValue();
+            if (bit < 0 || bit >= 128) {
+                continue;
+            }
+            final ActorDataIds id = bit < 64 ? ActorDataIds.RESERVED_0 : ActorDataIds.RESERVED_092;
+            player.entityData().clear();
+            player.entityData().put(id, new EntityData(id.getValue(), EntityDataTypesBedrock.LONG, 1L << (bit % 64)));
+            assertEquals(Set.of(flag), player.entityFlags());
+            for (final ActorFlags other : ActorFlags.values()) {
+                assertEquals(flag == other, player.hasEntityFlag(other));
+            }
+        }
+    }
+
+    @Test
     public void fallingBlockSpawnUsesItsBedrockVariantState() {
         final EntityData variant = new EntityData(
             ActorDataIds.VARIANT.getValue(), EntityDataTypesBedrock.INT, 123_456
@@ -494,6 +524,50 @@ public final class Bedrock12640WireTypesTest {
                 assertArrayEquals(full.blockLight(i), center.blockLight(i));
                 assertArrayEquals(full.skyLight(i), center.skyLight(i));
             }
+        }
+    }
+
+    @Test
+    public void initialLightMatchesARegionWithOpaqueMissingNeighbors() {
+        final int[][][] region = new int[9][][];
+        final int[][] chunk = region[4] = new int[24][4096];
+        final byte[] emission = {0, 0, 15};
+        final byte[] opacity = {0, 15, 0};
+        chunk[0][0] = 2;
+        chunk[3] = null;
+        chunk[10][4095] = LightEngine.lightOverride(11, 1);
+        java.util.Arrays.fill(chunk[11], 1);
+        chunk[11][255] = 0;
+        for (boolean sky : new boolean[]{true, false}) {
+            final var full = LightEngine.computeRegionLight(region, 24, sky, emission, opacity)[4];
+            final var single = LightEngine.computeIsolatedLight(chunk, 24, sky, emission, opacity);
+            for (int i = 0; i < full.skyLightLength(); i++) {
+                assertArrayEquals(full.blockLight(i), single.blockLight(i));
+                assertArrayEquals(full.skyLight(i), single.skyLight(i));
+            }
+        }
+    }
+
+    @Test
+    public void clearSectionsAboveTheRoofDoNotLeakLightThroughMissingSections() {
+        final int[][][] region = new int[9][][];
+        region[4] = new int[24][4096];
+        final byte[] emission = {0, 0, 15};
+        final byte[] opacity = {0, 15, 0};
+        region[4][20][0] = 2;
+        for (boolean missing : new boolean[]{true, false}) {
+            region[4][12] = missing ? null : new int[4096];
+            if (!missing) {
+                java.util.Arrays.fill(region[4][12], 1);
+            }
+            final var center = LightEngine.computeCenterLight(region, 24, true, emission, opacity);
+            assertNull(center.skyLight(12));
+            assertNull(center.skyLight(13));
+            assertEquals(15, center.skyLight(14)[0] & 15);
+            assertEquals(15, center.skyLight(24)[0] & 15);
+            assertEquals(15, center.blockLight(21)[0] & 15);
+            assertEquals(14, (center.blockLight(21)[0] >>> 4) & 15);
+            assertNull(center.blockLight(12));
         }
     }
 
