@@ -1164,6 +1164,23 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void horizontalJumpAdjustmentPreservesTheNextClientTick() {
+        final Position3f current = new Position3f(102.3598F, -56.96F, 124.5977F);
+        final Position3f target = new Position3f(102.3954F, -56.95999F, 124.5950F);
+        final var correction = new MovementPredictionTracker.Correction(target, false, true, false, false, false);
+        assertTrue(correction.isMinorHorizontalAdjustment(current, false));
+        assertFalse(correction.isMinorHorizontalAdjustment(current, true));
+        assertFalse(correction.isMinorHorizontalAdjustment(current.add(0F, 0.01F, 0F), false));
+        assertFalse(correction.isMinorHorizontalAdjustment(current.add(1F, 0F, 0F), false));
+        assertFalse(new MovementPredictionTracker.Correction(target, false, false, false, false, false)
+            .isMinorHorizontalAdjustment(current, false));
+        assertFalse(new MovementPredictionTracker.Correction(target, false, true, true, false, false)
+            .isMinorHorizontalAdjustment(current, false));
+        assertFalse(new MovementPredictionTracker.Correction(target, false, true, false, true, false)
+            .isMinorHorizontalAdjustment(current, false));
+    }
+
+    @Test
     public void earlierLedgeCollisionReplaysTravelAfterClimbingOntoSolidGround() {
         for (boolean water : new boolean[]{false, true}) {
             final MovementPredictionTracker tracker = new MovementPredictionTracker();
