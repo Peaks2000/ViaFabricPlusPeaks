@@ -21,7 +21,10 @@
 
 package com.viaversion.viafabricplus.settings.impl;
 
+import com.viaversion.viafabricplus.api.settings.base.EnumSetting;
+import com.viaversion.viafabricplus.api.settings.base.Setting;
 import com.viaversion.viafabricplus.settings.SettingGroup;
+import com.viaversion.viafabricplus.util.bedrock.BedrockTransport;
 import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
 import com.viaversion.viafabricplus.settings.type.BooleanSetting;
 import com.viaversion.viafabricplus.settings.type.ButtonSetting;
@@ -32,6 +35,7 @@ import com.viaversion.viafabricplus.save.impl.AccountsSave;
 import com.viaversion.viafabricplus.screen.VFPScreen;
 import com.viaversion.viafabricplus.screen.impl.SettingsScreen;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AlertScreen;
@@ -110,8 +114,42 @@ public final class BedrockSettings extends SettingGroup {
     public final BooleanSetting replaceDefaultPort = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.replace_default_port"), true);
     public final BooleanSetting experimentalFeatures = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.experimental_features"), true);
 
+    public final BooleanSetting advancedMode = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.advanced_mode"), false);
+    private final EnumSetting<BedrockTransport> transport = registerEnum("server_transport", BedrockTransport.AUTO);
+
     public BedrockSettings() {
         super(Component.translatable("setting_group_name.viafabricplus.bedrock"));
+        for (final BedrockTransport option : BedrockTransport.values()) {
+            new TransportChoice(option);
+        }
+    }
+
+    public BedrockTransport serverTransport() {
+        return advancedMode.isActive() ? transport.value() : BedrockTransport.AUTO;
+    }
+
+    @Override
+    public List<Setting> settings() {
+        final List<Setting> entries = super.settings();
+        entries.removeIf(entry -> entry == transport || (entry instanceof TransportChoice && !advancedMode.isActive()));
+        return entries;
+    }
+
+    private final class TransportChoice extends ButtonSetting {
+        private final BedrockTransport option;
+
+        private TransportChoice(final BedrockTransport option) {
+            super(BedrockSettings.this, Component.translatable("bedrock_settings.viafabricplus.transport_choice", option.component()),
+                () -> transport.setValue(option));
+            this.option = option;
+        }
+
+        @Override
+        public MutableComponent displayValue() {
+            final boolean selected = serverTransport() == option;
+            return Component.literal(selected ? "●  " : "○  ").append(name()).withStyle(selected
+                ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.GRAY);
+        }
     }
 
     private void openBedrockAccountLogin() {

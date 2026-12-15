@@ -25,6 +25,7 @@ import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.ViaFabricPlus;
+import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viafabricplus.util.bedrock.BedrockHttpSignaling;
 import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
 import com.viaversion.viafabricplus.util.bedrock.NetherNetInetSocketAddress;
@@ -111,18 +112,17 @@ public abstract class MixinConnectScreen_1 {
             && CompatibilityViaBedrockRuntime.isProtectedServer(this.val$hostAndPort.getHost())) {
             throw new IOException(Component.translatable("bedrock_settings.viafabricplus.protected_host", this.val$hostAndPort.getHost()).getString());
         }
+        // A forced transport may fail before a channel exists to restore the previous version.
+        final URI endpoint = CompatibilityViaBedrockRuntime.isCompatibility(targetVersion) && !(address instanceof NetherNetInetSocketAddress)
+            ? BedrockHttpSignaling.serverEndpoint(address, BedrockSettings.INSTANCE.serverTransport()) : null;
         ViaFabricPlus.api().protocolTranslation().setTargetVersion(targetVersion, true);
         if (ProtocolTranslator.isBedrock(targetVersion)) {
             BedrockSkinBridge.prepareClientSkin();
         }
         this.viaFabricPlus$useClassiCubeAccount = ClassiCubeSettings.INSTANCE.setSessionNameToClassiCubeNameInServerList.getValue() && ViaFabricPlusClassicMPPassProvider.classicubeMPPass != null;
 
-        if (CompatibilityViaBedrockRuntime.isCompatibility(targetVersion)
-            && !BedrockHttpSignaling.prefersRakNet(this.val$hostAndPort.getHost(), address.getPort())) {
-            final URI endpoint = BedrockHttpSignaling.probe(address);
-            if (endpoint != null) {
-                return new NetherNetInetSocketAddress(address, endpoint);
-            }
+        if (endpoint != null) {
+            return new NetherNetInetSocketAddress(address, endpoint);
         }
         if (address instanceof NetherNetInetSocketAddress discoveryAddress && discoveryAddress.isDiscoveryAddress()) {
             return BedrockHttpSignaling.resolveLanAddress(discoveryAddress, mixinServerInfo.viaFabricPlus$bedrockWireProtocol());

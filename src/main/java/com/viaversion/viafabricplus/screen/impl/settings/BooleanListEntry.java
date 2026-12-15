@@ -22,6 +22,7 @@
 package com.viaversion.viafabricplus.screen.impl.settings;
 
 import com.viaversion.viafabricplus.api.settings.base.BooleanSetting;
+import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viafabricplus.screen.base.list.VFPListEntry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -49,6 +50,10 @@ public final class BooleanListEntry extends VFPListEntry {
     @Override
     public void mappedMouseClicked() {
         this.value.setActive(!this.value.isActive());
+        if (this.value == BedrockSettings.INSTANCE.advancedMode) {
+            final var screen = Minecraft.getInstance().gui.screen();
+            if (screen != null) screen.resize(screen.width, screen.height);
+        }
     }
 
     @Override
