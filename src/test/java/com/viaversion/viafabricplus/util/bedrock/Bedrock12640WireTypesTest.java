@@ -528,6 +528,51 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void lightBuffersDoNotLeakBetweenChunksOrChangeEarlierPackets() {
+        final byte[] emission = {0, 15, 0};
+        final byte[] opacity = {0, 0, 15};
+        final int[][][] region = new int[9][][];
+        region[4] = new int[1][4096];
+        region[4][0][0] = 1;
+        final var first = LightEngine.computeCenterLight(region, 1, true, emission, opacity);
+        final byte[] original = first.blockLight(1).clone();
+        assertEquals(0xEF, original[0] & 0xFF);
+
+        for (int i = 0; i < 4; i++) {
+            java.util.Arrays.fill(region[4][0], 2);
+            final var dark = LightEngine.computeCenterLight(region, 1, true, emission, opacity);
+            assertNull(dark.skyLight(1));
+            assertNull(dark.blockLight(1));
+
+            java.util.Arrays.fill(region[4][0], 0);
+            region[4][0][4095] = 1;
+            final var other = LightEngine.computeCenterLight(region, 1, false, emission, opacity);
+            assertNull(other.skyLight(1));
+            assertEquals(0xFE, other.blockLight(1)[2047] & 0xFF);
+            assertArrayEquals(original, first.blockLight(1));
+        }
+    }
+
+    @Test
+    public void uniformLightingSectionsMatchExpandedBlockStates() {
+        final byte[] emission = {0, 0};
+        final byte[] opacity = {0, 15};
+        final int[][] compact = {{1}, {LightEngine.lightOverride(9, 2)}, {0}};
+        final int[][] expanded = new int[compact.length][4096];
+        for (int i = 0; i < compact.length; i++) {
+            java.util.Arrays.fill(expanded[i], compact[i][0]);
+        }
+        for (boolean sky : new boolean[]{true, false}) {
+            final var expected = LightEngine.computeIsolatedLight(expanded, expanded.length, sky, emission, opacity);
+            final var actual = LightEngine.computeIsolatedLight(compact, compact.length, sky, emission, opacity);
+            for (int i = 0; i < expected.skyLightLength(); i++) {
+                assertArrayEquals(expected.blockLight(i), actual.blockLight(i));
+                assertArrayEquals(expected.skyLight(i), actual.skyLight(i));
+            }
+        }
+    }
+
+    @Test
     public void initialLightMatchesARegionWithOpaqueMissingNeighbors() {
         final int[][][] region = new int[9][][];
         final int[][] chunk = region[4] = new int[24][4096];
