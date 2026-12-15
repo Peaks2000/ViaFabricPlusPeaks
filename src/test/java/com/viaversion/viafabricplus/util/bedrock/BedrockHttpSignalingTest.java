@@ -9,10 +9,22 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class BedrockHttpSignalingTest {
+    @Test
+    void prefersRakNetOnlyForTheVerifiedHiveEndpoint() {
+        assertTrue(BedrockHttpSignaling.prefersRakNet("geo.hivebedrock.network", 19132));
+        assertTrue(BedrockHttpSignaling.prefersRakNet("GEO.HIVEBEDROCK.NETWORK.", 19132));
+        assertFalse(BedrockHttpSignaling.prefersRakNet("geo.hivebedrock.network", 19133));
+        assertFalse(BedrockHttpSignaling.prefersRakNet("geo.hivebedrock.network.example.org", 19132));
+        assertFalse(BedrockHttpSignaling.prefersRakNet("192.168.1.1", 19132));
+        assertFalse(BedrockHttpSignaling.prefersRakNet("example.org", 19132));
+    }
+
     @Test
     void probesDedicatedServerAndLeavesUnsupportedServersOnTheirExistingTransport() throws Exception {
         final AtomicInteger status = new AtomicInteger(200);

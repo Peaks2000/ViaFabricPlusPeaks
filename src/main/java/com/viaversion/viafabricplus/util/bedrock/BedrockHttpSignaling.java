@@ -52,6 +52,13 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
         this.identity = identity;
     }
 
+    // The Hive advertises HTTP signaling but rejects the offer with HTTP 400.
+    // Its regular RakNet endpoint negotiates Bedrock network settings directly.
+    public static boolean prefersRakNet(final String hostname, final int port) {
+        return port == DEFAULT_DEDICATED_PORT && ("geo.hivebedrock.network".equalsIgnoreCase(hostname)
+            || "geo.hivebedrock.network.".equalsIgnoreCase(hostname));
+    }
+
     public static URI probe(final InetSocketAddress address) {
         return probe(address, null, -1);
     }

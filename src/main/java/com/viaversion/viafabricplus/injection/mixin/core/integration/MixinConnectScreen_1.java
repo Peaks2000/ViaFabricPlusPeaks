@@ -117,7 +117,8 @@ public abstract class MixinConnectScreen_1 {
         }
         this.viaFabricPlus$useClassiCubeAccount = ClassiCubeSettings.INSTANCE.setSessionNameToClassiCubeNameInServerList.getValue() && ViaFabricPlusClassicMPPassProvider.classicubeMPPass != null;
 
-        if (CompatibilityViaBedrockRuntime.isCompatibility(targetVersion)) {
+        if (CompatibilityViaBedrockRuntime.isCompatibility(targetVersion)
+            && !BedrockHttpSignaling.prefersRakNet(this.val$hostAndPort.getHost(), address.getPort())) {
             final URI endpoint = BedrockHttpSignaling.probe(address);
             if (endpoint != null) {
                 return new NetherNetInetSocketAddress(address, endpoint);
