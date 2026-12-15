@@ -56,6 +56,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import net.raphimc.minecraftauth.bedrock.BedrockAuthManager;
 import net.raphimc.minecraftauth.xbl.model.XblXstsToken;
 
@@ -156,14 +158,31 @@ public final class BedrockWorldDiscovery {
     }
 
     public static List<BedrockWorld> discoverLanWorlds(final InetAddress device) throws InterruptedException {
+        return scanLan(device, () -> true, ignored -> { });
+    }
+
+    public static void refreshLan(final InetAddress device, final BooleanSupplier current, final Consumer<BedrockWorld> onWorld) throws InterruptedException {
+        if (scanLan(device, current, onWorld).isEmpty() && current.getAsBoolean()) {
+            // Retry an empty pass with fresh sockets. A phone may start advertising after the first probes.
+            scanLan(device, current, onWorld);
+        }
+    }
+
+    private static List<BedrockWorld> scanLan(final InetAddress device, final BooleanSupplier current, final Consumer<BedrockWorld> onWorld) throws InterruptedException {
         synchronized (LAN_LOCK) {
+            if (!current.getAsBoolean()) {
+                return List.of();
+            }
             final AddressAwareNetherNetDiscovery lanDiscovery = new AddressAwareNetherNetDiscovery(ThreadLocalRandom.current().nextLong());
             final Map<String, BedrockWorld> worlds = new ConcurrentHashMap<>();
             final java.util.function.BiConsumer<Long, ByteBuf> callback = (networkId, data) -> {
                 try {
                     final InetSocketAddress sender = lanDiscovery.sender();
                     if (sender != null && (device == null || device.equals(sender.getAddress()))) {
-                        worlds.put("nethernet:" + Long.toUnsignedString(networkId), parseLanAdvertisement(data, sender));
+                        final BedrockWorld world = parseLanAdvertisement(data, sender);
+                        if (worlds.putIfAbsent("nethernet:" + Long.toUnsignedString(networkId), world) == null) {
+                            onWorld.accept(world);
+                        }
                     }
                 } catch (final Throwable ignored) {
                     // Invalid or outdated advertisements are ignored while other hosts remain discoverable.
@@ -175,7 +194,7 @@ public final class BedrockWorldDiscovery {
             try {
                 lanDiscovery.bind(new InetSocketAddress(0));
                 final List<InetSocketAddress> targets = destinations(device, NETHERNET_DISCOVERY_PORT);
-                discoverRakNetLanWorlds(worlds, device, () -> {
+                discoverRakNetLanWorlds(worlds, device, current, onWorld, () -> {
                     for (final InetSocketAddress target : targets) {
                         lanDiscovery.sendDiscoveryRequest(target, callback);
                     }
@@ -473,7 +492,8 @@ public final class BedrockWorldDiscovery {
         }
     }
 
-    private static void discoverRakNetLanWorlds(final Map<String, BedrockWorld> worlds, final InetAddress device, final Runnable probeNetherNet) throws InterruptedException {
+    private static void discoverRakNetLanWorlds(final Map<String, BedrockWorld> worlds, final InetAddress device, final BooleanSupplier current,
+                                                 final Consumer<BedrockWorld> onWorld, final Runnable probeNetherNet) throws InterruptedException {
         final ByteBuf ping = Unpooled.buffer(33);
         final byte[] pingData;
         try {
@@ -494,7 +514,7 @@ public final class BedrockWorldDiscovery {
             final long deadline = start + 2_500_000_000L;
             long nextProbe = start;
             final byte[] responseData = new byte[65_535];
-            while (System.nanoTime() < deadline) {
+            while (current.getAsBoolean() && System.nanoTime() < deadline) {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new InterruptedException();
                 }
@@ -518,7 +538,9 @@ public final class BedrockWorldDiscovery {
                         continue;
                     }
                     final BedrockWorld world = parseRakNetAdvertisement(response.getData(), response.getLength(), sender);
-                    worlds.put("raknet:" + world.connection().address(), world);
+                    if (worlds.putIfAbsent("raknet:" + world.connection().address(), world) == null) {
+                        onWorld.accept(world);
+                    }
                 } catch (final SocketTimeoutException ignored) {
                 } catch (final IllegalArgumentException ignored) {
                     // Other UDP services and invalid advertisements are ignored.
