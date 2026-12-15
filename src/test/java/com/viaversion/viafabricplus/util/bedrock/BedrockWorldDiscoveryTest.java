@@ -349,8 +349,7 @@ public final class BedrockWorldDiscoveryTest {
                     throw new java.io.UncheckedIOException(error);
                 }
             });
-            final var worlds = new java.util.concurrent.CopyOnWriteArrayList<BedrockWorld>();
-            BedrockWorldDiscovery.refreshLan(local, () -> true, worlds::add);
+            final var worlds = BedrockWorldDiscovery.refreshLan(local, () -> true);
             reply.get(7, TimeUnit.SECONDS);
             assertEquals(1, worlds.size());
             assertEquals("Survival World", worlds.getFirst().name());
