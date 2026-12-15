@@ -35,6 +35,7 @@ import com.viaversion.viafabricplus.util.network.ConnectionUtil;
 import dev.kastle.netty.channel.nethernet.config.NetherNetAddress;
 import java.awt.*;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -47,6 +48,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import net.raphimc.minecraftauth.bedrock.BedrockAuthManager;
@@ -150,11 +152,83 @@ public final class BedrockWorldsScreen extends VFPScreen {
             this.worlds = null;
             this.loading = false;
         });
+        this.addRenderableWidget(Button.builder(Component.translatable("bedrock_worlds.viafabricplus.device_ip"), _ -> new LanDeviceScreen().open(this))
+            .bounds(5, this.height - 25, 100, 20).build());
+        final int joinWidth = Math.min(200, this.width - 115);
         this.addRenderableWidget(this.joinButton = Button.builder(Component.translatable("bedrock_worlds.viafabricplus.join"), _ -> this.joinSelected())
-            .pos(this.width / 2 - 100, this.height - 25)
-            .size(200, 20)
+            .bounds(Math.max(110, (this.width - joinWidth) / 2), this.height - 25, joinWidth, 20)
             .build());
         this.joinButton.active = false;
+    }
+
+    private final class LanDeviceScreen extends VFPScreen {
+
+        private String input = "";
+        private boolean searching;
+
+        private LanDeviceScreen() {
+            super(Component.translatable("bedrock_worlds.viafabricplus.device_ip"), true);
+        }
+
+        @Override
+        protected void init() {
+            super.init();
+            final int x = this.width / 2 - 100;
+            final int y = this.height / 2 - 10;
+            final EditBox field = this.addRenderableWidget(new EditBox(this.font, x, y, 200, 20, this.getTitle()));
+            field.setHint(Component.literal("192.168.1.42"));
+            field.setValue(this.input);
+            field.setEditable(!this.searching);
+            final Button search = this.addRenderableWidget(Button.builder(Component.translatable("bedrock_worlds.viafabricplus.find"), _ -> this.search())
+                .bounds(x, y + 25, 200, 20).build());
+            search.active = !this.searching && BedrockWorldDiscovery.parseLanDeviceIp(this.input) != null;
+            field.setResponder(value -> {
+                this.input = value;
+                search.active = !this.searching && BedrockWorldDiscovery.parseLanDeviceIp(value) != null;
+            });
+            this.setInitialFocus(field);
+            this.setupSubtitle(Component.translatable(this.searching ? "bedrock_worlds.viafabricplus.loading" : "bedrock_worlds.viafabricplus.enter_ip"));
+        }
+
+        private void search() {
+            final InetAddress device = BedrockWorldDiscovery.parseLanDeviceIp(this.input);
+            if (this.searching || device == null) {
+                return;
+            }
+            this.searching = true;
+            this.rebuildWidgets();
+            CompletableFuture.supplyAsync(() -> {
+                try {
+                    return BedrockWorldDiscovery.discoverLanWorlds(device);
+                } catch (final InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new CompletionException(e);
+                }
+            }, Util.nonCriticalIoPool()).whenCompleteAsync((found, error) -> {
+                this.searching = false;
+                if (this.minecraft.gui.screen() != this) {
+                    return;
+                }
+                if (error != null || found.isEmpty()) {
+                    this.rebuildWidgets();
+                    this.setupSubtitle(Component.translatable(error == null ? "bedrock_worlds.viafabricplus.ip_empty" : "bedrock_worlds.viafabricplus.error"));
+                    return;
+                }
+                final List<BedrockWorld> results = new ArrayList<>(found);
+                for (final BedrockWorld world : BedrockWorldsScreen.this.worlds) {
+                    final BedrockWorld.Connection route = world.connection();
+                    if (world.source() != BedrockWorld.Source.LAN || found.stream().noneMatch(match -> route.discoveryAddress() != null
+                        ? route.discoveryAddress().equals(match.connection().discoveryAddress())
+                        : route.address().equals(match.connection().address()))) {
+                        results.add(world);
+                    }
+                }
+                BedrockWorldsScreen.this.worlds = results;
+                SlotList.scrollAmount = 0;
+                this.onClose();
+            }, this.minecraft);
+        }
+
     }
 
     private void joinSelected() {

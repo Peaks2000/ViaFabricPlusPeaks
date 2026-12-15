@@ -13,10 +13,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.component.UseEffects;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
+import net.raphimc.viabedrock.protocol.storage.BlockPlacementPredictionTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,6 +30,28 @@ public abstract class MixinMinecraft {
 
     @Shadow
     public LocalPlayer player;
+
+    @Shadow
+    private int rightClickDelay;
+
+    @WrapOperation(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
+    private void markHeldMiningSwing(final ClientPacketListener listener, final Packet<?> packet, final Operation<Void> original) {
+        final var connection = listener.getConnection();
+        if (!(packet instanceof net.minecraft.network.protocol.game.ServerboundPunchPacket)
+            || !ProtocolTranslator.isBedrock(((IConnection) connection).viaFabricPlus$getTargetVersion())) {
+            original.call(listener, packet);
+            return;
+        }
+
+        // Scope the marker to this queued send. A new click in startAttack must still punch air.
+        final var channel = connection.channel;
+        channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.HELD_MINING_SWING).set(true));
+        try {
+            original.call(listener, packet);
+        } finally {
+            channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.HELD_MINING_SWING).set(null));
+        }
+    }
 
     @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
     private void sendLocalFluidInput(final ClientPacketListener listener, final Packet<?> packet,
@@ -39,9 +65,19 @@ public abstract class MixinMinecraft {
             final var fluid = level.getFluidState(belowFeet);
             final boolean waterContact = this.player.isInWater() || !this.player.onGround() && fluid.is(FluidTags.WATER)
                 && this.player.getY() - 0.05D <= belowFeet.getY() + fluid.getHeight(level, belowFeet);
+            final var stack = this.player.getUseItem();
+            final boolean consuming = this.player.isUsingItem() && !this.player.isPassenger()
+                && (stack.getUseAnimation() == ItemUseAnimation.EAT || stack.getUseAnimation() == ItemUseAnimation.DRINK);
+            final float useSpeed = consuming ? stack.getOrDefault(DataComponents.USE_EFFECTS, UseEffects.DEFAULT).speedMultiplier() : 1F;
+            if (consuming && this.player.getUseItemRemainingTicks() <= 0) {
+                // Java waits for a Java completion event that Bedrock never sends. End only
+                // the local slowdown and animation. The server still owns the stack and effects.
+                this.player.stopUsingItem();
+                this.rightClickDelay = Math.max(this.rightClickDelay, 4);
+            }
             final float[] snapshot = {this.player.isSwimming() ? 1 : 0, this.player.isInWater() || this.player.isInLava() ? 1 : 0,
                 (float) velocity.x(), (float) velocity.y(), (float) velocity.z(),
-                this.player.onClimbable() ? 1 : 0, waterContact ? 1 : 0};
+                this.player.onClimbable() ? 1 : 0, waterContact ? 1 : 0, useSpeed};
             final double[] riderPosition = this.player.isPassenger()
                 ? new double[]{this.player.getX(), this.player.getY(), this.player.getZ()} : null;
             final var vehicle = this.player.getVehicle();

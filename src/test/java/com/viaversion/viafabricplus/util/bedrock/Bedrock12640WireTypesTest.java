@@ -66,6 +66,7 @@ import net.raphimc.viabedrock.protocol.model.FullContainerName;
 import net.raphimc.viabedrock.protocol.model.GameRule;
 import net.raphimc.viabedrock.protocol.model.InventoryStackRequest;
 import net.raphimc.viabedrock.protocol.model.BoatPlacement;
+import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
 import net.raphimc.viabedrock.protocol.model.Position2f;
 import net.raphimc.viabedrock.protocol.model.Position3f;
 import net.raphimc.viabedrock.protocol.model.SkinData;
@@ -651,6 +652,25 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void hostConfirmedBreakNeverMasksTheSolidBlockOrHostEffects() {
+        final var tracker = new BlockPlacementPredictionTracker(100L);
+        final var log = new BlockPosition(1, 64, 1);
+        assertFalse(tracker.trackPredictedBreak(257, log, 257));
+        assertFalse(tracker.shouldSuppressBreakingReassertion(log, false));
+        assertTrue(tracker.pendingBreaksInChunk(0, 0).isEmpty());
+        assertFalse(tracker.consumeLocalBreakSound(log, System.nanoTime()));
+        assertEquals(257, tracker.requestAcknowledgement(257));
+        assertTrue(tracker.expire(Long.MAX_VALUE).resyncPositions().isEmpty());
+
+        // Neither a stale hint nor a standalone Java client opts out of prediction.
+        assertTrue(tracker.trackPredictedBreak(258, log, 257));
+        assertTrue(tracker.shouldSuppressBreakingReassertion(log, false));
+        assertTrue(tracker.trackPredictedBreak(259, log, null));
+        assertTrue(tracker.confirm(log, true));
+        assertEquals(259, tracker.requestAcknowledgement(259));
+    }
+
+    @Test
     public void instantBreakEffectDoesNotCreateAPendingBlockUpdate() {
         final BlockPlacementPredictionTracker tracker = new BlockPlacementPredictionTracker(50);
         final BlockPosition position = new BlockPosition(0, 101, 1);
@@ -729,7 +749,17 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void consumptionSpeedIsOptionalInTheMovementSnapshot() {
+        assertEquals(1F, PlayerFluidInput.decode(new float[7]).useSpeed());
+        assertEquals(0.2F, PlayerFluidInput.decode(new float[]{0, 0, 0, 0, 0, 0, 0, 0.2F}).useSpeed());
+    }
+
+    @Test
     public void repeatedMiningSwingsDoNotBecomeBedrockAttackAnimations() {
+        assertEquals(new ClientPlayerPackets.SwingHandling(false, false, false),
+            ClientPlayerPackets.swingHandling(false, false, true, true));
+        assertEquals(new ClientPlayerPackets.SwingHandling(true, false, true),
+            ClientPlayerPackets.swingHandling(false, false, true, false));
         assertEquals(new ClientPlayerPackets.SwingHandling(false, false, false),
             ClientPlayerPackets.swingHandling(true, false, true));
         assertEquals(new ClientPlayerPackets.SwingHandling(false, true, false),
