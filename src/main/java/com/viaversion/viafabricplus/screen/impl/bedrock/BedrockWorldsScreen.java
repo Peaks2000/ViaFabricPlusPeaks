@@ -49,6 +49,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import net.raphimc.minecraftauth.bedrock.BedrockAuthManager;
@@ -63,7 +64,9 @@ public final class BedrockWorldsScreen extends VFPScreen {
 
     private List<BedrockWorld> worlds;
     private boolean loading;
-    private volatile boolean loadFailed;
+    private boolean loadFailed;
+    private int scanId;
+    private int pendingSources;
 
     private SlotList slotList;
     private Button joinButton;
@@ -74,6 +77,22 @@ public final class BedrockWorldsScreen extends VFPScreen {
 
     public BedrockWorldsScreen() {
         super(Component.translatable("screen.viafabricplus.bedrock_worlds"), true);
+    }
+
+    @Override
+    public void open(final Screen prevScreen) {
+        this.resetDiscovery();
+        super.open(prevScreen);
+    }
+
+    private void resetDiscovery() {
+        this.scanId++;
+        this.worlds = null;
+        this.loading = false;
+        this.loadFailed = false;
+        this.slotList = null;
+        this.joinButton = null;
+        SlotList.scrollAmount = 0;
     }
 
     @Override
@@ -91,49 +110,56 @@ public final class BedrockWorldsScreen extends VFPScreen {
 
     private void loadWorlds() {
         this.loading = true;
-        this.loadFailed = false;
+        final int scan = this.scanId;
         final BedrockAuthManager account = SaveManager.INSTANCE.getAccountsSave().getBedrockAccount();
-        final CompletableFuture<List<BedrockWorld>> lanWorlds = CompletableFuture.supplyAsync(() -> {
+        this.pendingSources = account == null ? 1 : 2;
+        CompletableFuture.supplyAsync(() -> {
             try {
                 return BedrockWorldDiscovery.discoverLanWorlds();
-            } catch (final Throwable throwable) {
-                return this.discoveryError("Failed to discover Bedrock LAN worlds", throwable);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new CompletionException(interrupted);
             }
-        }, Util.nonCriticalIoPool());
-        final CompletableFuture<List<BedrockWorld>> friendWorlds = account == null
-            ? CompletableFuture.completedFuture(List.of())
-            : CompletableFuture.supplyAsync(() -> {
+        }, Util.nonCriticalIoPool()).whenCompleteAsync((lan, error) ->
+            this.receiveWorlds(scan, BedrockWorld.Source.LAN, lan, error), this.minecraft);
+        if (account != null) {
+            CompletableFuture.supplyAsync(() -> {
                 try {
                     return BedrockWorldDiscovery.discoverXboxFriends(account);
-                } catch (final Throwable throwable) {
-                    return this.discoveryError("Failed to load Xbox friend worlds", throwable);
+                } catch (final IOException | InterruptedException exception) {
+                    throw new CompletionException(exception);
                 }
-            }, Util.nonCriticalIoPool());
-
-        lanWorlds.thenCombine(friendWorlds, (lan, friends) -> {
-            final List<BedrockWorld> result = new ArrayList<>(friends.size() + lan.size());
-            result.addAll(friends);
-            result.addAll(lan);
-            result.sort(Comparator.comparing(BedrockWorld::source).thenComparing(BedrockWorld::name, String.CASE_INSENSITIVE_ORDER));
-            return result;
-        }).thenAccept(result -> Minecraft.getInstance().execute(() -> {
-            this.worlds = result;
-            this.loading = false;
-            if (Minecraft.getInstance().gui.screen() == this) {
-                Minecraft.getInstance().gui.setScreen(this);
-            }
-        }));
+            }, Util.nonCriticalIoPool()).whenCompleteAsync((friends, error) ->
+                this.receiveWorlds(scan, BedrockWorld.Source.XBOX_FRIEND, friends, error), this.minecraft);
+        }
     }
 
-    private List<BedrockWorld> discoveryError(final String message, final Throwable throwable) {
-        this.loadFailed = true;
-        ViaFabricPlusImpl.impl().logger().log(Level.ERROR, message, throwable);
-        return List.of();
+    private void receiveWorlds(final int scan, final BedrockWorld.Source source, final List<BedrockWorld> found, final Throwable error) {
+        if (scan != this.scanId) {
+            return;
+        }
+        this.loading = --this.pendingSources > 0;
+        if (error != null) {
+            this.loadFailed = true;
+            ViaFabricPlusImpl.impl().logger().log(Level.ERROR, "Failed to discover " + source + " worlds", error);
+        }
+        if (this.worlds == null) {
+            this.worlds = new ArrayList<>();
+        }
+        if (found != null) {
+            this.worlds.addAll(found);
+            this.worlds.sort(Comparator.comparing(BedrockWorld::source).thenComparing(BedrockWorld::name, String.CASE_INSENSITIVE_ORDER));
+        }
+        if (this.minecraft.gui.screen() == this) {
+            this.rebuildWidgets();
+        }
     }
 
     private void createView() {
         final boolean missingAccount = SaveManager.INSTANCE.getAccountsSave().getBedrockAccount() == null;
-        if (!this.worlds.isEmpty()) {
+        if (this.loading) {
+            this.setupSubtitle(Component.translatable("bedrock_worlds.viafabricplus.loading"));
+        } else if (!this.worlds.isEmpty()) {
             if (missingAccount) {
                 this.setupSubtitle(Component.translatable("bedrock_worlds.viafabricplus.account_warning"));
             } else {
@@ -148,10 +174,10 @@ public final class BedrockWorldsScreen extends VFPScreen {
         }
 
         this.addRenderableWidget(this.slotList = new SlotList(this.minecraft, this.width, this.height, 3 + 3 + (this.font.lineHeight + 2) * 3, 30, (this.font.lineHeight + 2) * 4));
-        this.addRefreshButton(() -> {
-            this.worlds = null;
-            this.loading = false;
-        });
+        this.addRenderableWidget(Button.builder(Component.translatable("base.viafabricplus.refresh"), _ -> {
+            this.resetDiscovery();
+            this.rebuildWidgets();
+        }).bounds(this.width - 65, 5, 60, 20).build());
         this.addRenderableWidget(Button.builder(Component.translatable("bedrock_worlds.viafabricplus.device_ip"), _ -> new LanDeviceScreen().open(this))
             .bounds(5, this.height - 25, 100, 20).build());
         final int joinWidth = Math.min(200, this.width - 115);
@@ -188,6 +214,12 @@ public final class BedrockWorldsScreen extends VFPScreen {
             });
             this.setInitialFocus(field);
             this.setupSubtitle(Component.translatable(this.searching ? "bedrock_worlds.viafabricplus.loading" : "bedrock_worlds.viafabricplus.enter_ip"));
+        }
+
+        @Override
+        public void onClose() {
+            // Return to the current results, including any explicit IP match.
+            this.minecraft.gui.setScreen(BedrockWorldsScreen.this);
         }
 
         private void search() {
