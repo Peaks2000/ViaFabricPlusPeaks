@@ -8,7 +8,7 @@ package net.raphimc.viabedrock.protocol.storage;
 import com.viaversion.viaversion.api.minecraft.chunks.ChunkSection;
 import com.viaversion.viaversion.api.minecraft.chunks.ChunkSectionImpl;
 import com.viaversion.viaversion.api.minecraft.chunks.PaletteType;
-import com.viaversion.viaversion.libs.fastutil.ints.IntSet;
+import com.viaversion.viaversion.libs.fastutil.ints.IntOpenHashSet;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,7 +19,7 @@ final class ChunkSectionCountsTest {
     void countUniformAndRemappedWaterloggedSections() {
         final var section = new ChunkSectionImpl(false);
         final var palette = section.palette(PaletteType.BLOCKS);
-        final var fluids = IntSet.of(5, 8);
+        final var fluids = new IntOpenHashSet(new int[]{5, 8});
         palette.addId(5);
         ChunkTracker.countSectionBlocks(section, palette, fluids);
         assertEquals(ChunkSection.SIZE, section.getNonAirBlocksCount());
