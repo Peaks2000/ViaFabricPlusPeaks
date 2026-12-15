@@ -22,6 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public final class ShaderDisablerTest {
 
     @Test
+    public void serverRoutesCannotManageIrisSettings() {
+        assertEquals(0, ShaderDisabler.class.getDeclaredMethods().length);
+        assertEquals(0, ShaderDisabler.class.getDeclaredFields().length);
+    }
+
+    @Test
     public void shaderRouteMarkerBelongsToTheConnectionAndSurvivesRetryCopies() {
         SharedConstants.tryDetectVersion();
 
