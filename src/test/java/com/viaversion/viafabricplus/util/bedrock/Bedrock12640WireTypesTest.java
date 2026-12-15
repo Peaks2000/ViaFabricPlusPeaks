@@ -652,6 +652,25 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void hostConfirmedBreakNeverMasksTheSolidBlockOrHostEffects() {
+        final var tracker = new BlockPlacementPredictionTracker(100L);
+        final var log = new BlockPosition(1, 64, 1);
+        assertFalse(tracker.trackPredictedBreak(257, log, 257));
+        assertFalse(tracker.shouldSuppressBreakingReassertion(log, false));
+        assertTrue(tracker.pendingBreaksInChunk(0, 0).isEmpty());
+        assertFalse(tracker.consumeLocalBreakSound(log, System.nanoTime()));
+        assertEquals(257, tracker.requestAcknowledgement(257));
+        assertTrue(tracker.expire(Long.MAX_VALUE).resyncPositions().isEmpty());
+
+        // Neither a stale hint nor a standalone Java client opts out of prediction.
+        assertTrue(tracker.trackPredictedBreak(258, log, 257));
+        assertTrue(tracker.shouldSuppressBreakingReassertion(log, false));
+        assertTrue(tracker.trackPredictedBreak(259, log, null));
+        assertTrue(tracker.confirm(log, true));
+        assertEquals(259, tracker.requestAcknowledgement(259));
+    }
+
+    @Test
     public void instantBreakEffectDoesNotCreateAPendingBlockUpdate() {
         final BlockPlacementPredictionTracker tracker = new BlockPlacementPredictionTracker(50);
         final BlockPosition position = new BlockPosition(0, 101, 1);
