@@ -51,11 +51,13 @@ import net.raphimc.viabedrock.protocol.data.enums.Dimension;
 import net.raphimc.viabedrock.protocol.data.enums.DyeColor;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerType;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.ActorDataIds;
+import net.raphimc.viabedrock.protocol.data.enums.bedrock.ActorFlags;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.LevelEvent;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerEnumName;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.DataItemType;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ItemStackNetResult;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.PlayerAuthInputData;
+import net.raphimc.viabedrock.protocol.data.enums.java.InputFlag;
 import net.raphimc.viabedrock.protocol.data.enums.java.generated.GameMode;
 import net.raphimc.viabedrock.protocol.data.generated.bedrock.CustomBlockTags;
 import net.raphimc.viabedrock.protocol.model.BedrockItem;
@@ -136,6 +138,29 @@ public final class Bedrock12640WireTypesTest {
             new Position3f(107.00F, 198.62F, 108.5F), new Position3f(107.00F, 200F, 108.5F), authoritative));
         assertFalse(MovementPredictionTracker.isBelowAuthoritativeGround(
             new Position3f(105.25F, 202.60F, 108.5F), new Position3f(105.25F, 202.60F, 108.5F), authoritative));
+    }
+
+    @Test
+    public void delayedKnockbackDoesNotRepeatTheFirstAirborneDisplacement() {
+        final var ground = new Position3f(117.745F, 202.62F, 107.701F);
+        final var airborne = new Position3f(117.502F, 203.02F, 107.701F);
+        final var host = new Position3f(116.961F, 203.33F, 107.701F);
+        final var velocity = new Position3f(-0.0995F, 0.2257F, 0F);
+        for (boolean impulse : new boolean[]{false, true}) {
+            final var tracker = new MovementPredictionTracker();
+            if (impulse) {
+                tracker.noteExternalMotion(1188L, 1190L);
+            }
+            tracker.record(1190L, ground, Position3f.ZERO, true, false, false, 20);
+            tracker.record(1191L, airborne, airborne.subtract(ground), false, false, false, 20);
+
+            final var result = tracker.replay(1190L, host, velocity, false, 1191L, airborne, false, false, false, false);
+            assertEquals(impulse ? host.x() : host.x() + airborne.x() - ground.x(), result.position().x(), 0.0001F);
+            assertEquals(airborne.y(), result.position().y());
+            assertEquals(impulse, tracker.takeExternalMotionCorrection(1190L, 1191L));
+            final var repeat = tracker.replay(1190L, host, velocity, false, 1191L, result.position(), false, false, false, false);
+            assertEquals(result.position(), repeat.position());
+        }
     }
 
     @Test
@@ -301,6 +326,35 @@ public final class Bedrock12640WireTypesTest {
             assertFalse(bytes.isReadable());
         } finally {
             bytes.release();
+        }
+    }
+
+    @Test
+    public void eatingCannotSetClimbingOrSleepFlags() {
+        final Entity player = new Entity(null, 1, 2, "minecraft:player", 3, null, null);
+        player.entityData().put(ActorDataIds.RESERVED_0, new EntityData(0, EntityDataTypesBedrock.LONG, Long.MIN_VALUE));
+        assertEquals(Set.of(ActorFlags.EATING), player.entityFlags());
+        player.entityData().put(ActorDataIds.RESERVED_092, new EntityData(92, EntityDataTypesBedrock.LONG, Long.MIN_VALUE | 1L));
+        assertEquals(Set.of(ActorFlags.EATING, ActorFlags.LAYING_DOWN, ActorFlags.USES_LEGACY_FRICTION), player.entityFlags());
+        player.entityData().remove(ActorDataIds.RESERVED_0);
+        assertEquals(Set.of(ActorFlags.LAYING_DOWN, ActorFlags.USES_LEGACY_FRICTION), player.entityFlags());
+    }
+
+    @Test
+    public void directActorFlagChecksMatchBothWireWords() {
+        final Entity player = new Entity(null, 1, 2, "minecraft:player", 3, null, null);
+        for (final ActorFlags flag : ActorFlags.values()) {
+            final int bit = flag.getValue();
+            if (bit < 0 || bit >= 128) {
+                continue;
+            }
+            final ActorDataIds id = bit < 64 ? ActorDataIds.RESERVED_0 : ActorDataIds.RESERVED_092;
+            player.entityData().clear();
+            player.entityData().put(id, new EntityData(id.getValue(), EntityDataTypesBedrock.LONG, 1L << (bit % 64)));
+            assertEquals(Set.of(flag), player.entityFlags());
+            for (final ActorFlags other : ActorFlags.values()) {
+                assertEquals(flag == other, player.hasEntityFlag(other));
+            }
         }
     }
 
@@ -494,6 +548,95 @@ public final class Bedrock12640WireTypesTest {
                 assertArrayEquals(full.blockLight(i), center.blockLight(i));
                 assertArrayEquals(full.skyLight(i), center.skyLight(i));
             }
+        }
+    }
+
+    @Test
+    public void lightBuffersDoNotLeakBetweenChunksOrChangeEarlierPackets() {
+        final byte[] emission = {0, 15, 0};
+        final byte[] opacity = {0, 0, 15};
+        final int[][][] region = new int[9][][];
+        region[4] = new int[1][4096];
+        region[4][0][0] = 1;
+        final var first = LightEngine.computeCenterLight(region, 1, true, emission, opacity);
+        final byte[] original = first.blockLight(1).clone();
+        assertEquals(0xEF, original[0] & 0xFF);
+
+        for (int i = 0; i < 4; i++) {
+            java.util.Arrays.fill(region[4][0], 2);
+            final var dark = LightEngine.computeCenterLight(region, 1, true, emission, opacity);
+            assertNull(dark.skyLight(1));
+            assertNull(dark.blockLight(1));
+
+            java.util.Arrays.fill(region[4][0], 0);
+            region[4][0][4095] = 1;
+            final var other = LightEngine.computeCenterLight(region, 1, false, emission, opacity);
+            assertNull(other.skyLight(1));
+            assertEquals(0xFE, other.blockLight(1)[2047] & 0xFF);
+            assertArrayEquals(original, first.blockLight(1));
+        }
+    }
+
+    @Test
+    public void uniformLightingSectionsMatchExpandedBlockStates() {
+        final byte[] emission = {0, 0};
+        final byte[] opacity = {0, 15};
+        final int[][] compact = {{1}, {LightEngine.lightOverride(9, 2)}, {0}};
+        final int[][] expanded = new int[compact.length][4096];
+        for (int i = 0; i < compact.length; i++) {
+            java.util.Arrays.fill(expanded[i], compact[i][0]);
+        }
+        for (boolean sky : new boolean[]{true, false}) {
+            final var expected = LightEngine.computeIsolatedLight(expanded, expanded.length, sky, emission, opacity);
+            final var actual = LightEngine.computeIsolatedLight(compact, compact.length, sky, emission, opacity);
+            for (int i = 0; i < expected.skyLightLength(); i++) {
+                assertArrayEquals(expected.blockLight(i), actual.blockLight(i));
+                assertArrayEquals(expected.skyLight(i), actual.skyLight(i));
+            }
+        }
+    }
+
+    @Test
+    public void initialLightMatchesARegionWithOpaqueMissingNeighbors() {
+        final int[][][] region = new int[9][][];
+        final int[][] chunk = region[4] = new int[24][4096];
+        final byte[] emission = {0, 0, 15};
+        final byte[] opacity = {0, 15, 0};
+        chunk[0][0] = 2;
+        chunk[3] = null;
+        chunk[10][4095] = LightEngine.lightOverride(11, 1);
+        java.util.Arrays.fill(chunk[11], 1);
+        chunk[11][255] = 0;
+        for (boolean sky : new boolean[]{true, false}) {
+            final var full = LightEngine.computeRegionLight(region, 24, sky, emission, opacity)[4];
+            final var single = LightEngine.computeIsolatedLight(chunk, 24, sky, emission, opacity);
+            for (int i = 0; i < full.skyLightLength(); i++) {
+                assertArrayEquals(full.blockLight(i), single.blockLight(i));
+                assertArrayEquals(full.skyLight(i), single.skyLight(i));
+            }
+        }
+    }
+
+    @Test
+    public void clearSectionsAboveTheRoofDoNotLeakLightThroughMissingSections() {
+        final int[][][] region = new int[9][][];
+        region[4] = new int[24][4096];
+        final byte[] emission = {0, 0, 15};
+        final byte[] opacity = {0, 15, 0};
+        region[4][20][0] = 2;
+        for (boolean missing : new boolean[]{true, false}) {
+            region[4][12] = missing ? null : new int[4096];
+            if (!missing) {
+                java.util.Arrays.fill(region[4][12], 1);
+            }
+            final var center = LightEngine.computeCenterLight(region, 24, true, emission, opacity);
+            assertNull(center.skyLight(12));
+            assertNull(center.skyLight(13));
+            assertEquals(15, center.skyLight(14)[0] & 15);
+            assertEquals(15, center.skyLight(24)[0] & 15);
+            assertEquals(15, center.blockLight(21)[0] & 15);
+            assertEquals(14, (center.blockLight(21)[0] >>> 4) & 15);
+            assertNull(center.blockLight(12));
         }
     }
 
@@ -746,6 +889,38 @@ public final class Bedrock12640WireTypesTest {
 
         assertTrue(BreakingTracker.isSameBlock(localTarget, new Position3f(-4.5F, 72.9F, -9.5F)));
         assertFalse(BreakingTracker.isSameBlock(localTarget, new Position3f(-3.9F, 72.9F, -9.5F)));
+    }
+
+    @Test
+    public void sprintReversalsWithinOneTickCancelWithoutDroppingOtherInput() {
+        for (boolean starting : new boolean[]{false, true}) {
+            final var input = java.util.EnumSet.of(PlayerAuthInputData.Jumping);
+            final var edge = starting ? PlayerAuthInputData.StartSprinting : PlayerAuthInputData.StopSprinting;
+            ClientPlayerPackets.queueSprintChange(input, starting);
+            assertEquals(Set.of(PlayerAuthInputData.Jumping, edge), input);
+            ClientPlayerPackets.queueSprintChange(input, !starting);
+            assertEquals(Set.of(PlayerAuthInputData.Jumping), input);
+            ClientPlayerPackets.queueSprintChange(input, starting);
+            assertEquals(Set.of(PlayerAuthInputData.Jumping, edge), input);
+        }
+    }
+
+    @Test
+    public void surfaceStrokeEndsWhenThePlayerLetsGoOrLeavesWater() {
+        final var stroke = PlayerFluidInput.decode(new float[]{1, 1, 0, 0, 0, 0, 1});
+        final var held = Set.of(InputFlag.FORWARD, InputFlag.SPRINT, InputFlag.JUMP);
+        assertTrue(stroke.surfaceStroke(held));
+        for (final InputFlag released : held) {
+            final var remaining = java.util.EnumSet.copyOf(held);
+            remaining.remove(released);
+            assertFalse(stroke.surfaceStroke(remaining));
+        }
+        assertFalse(stroke.surfaceStroke(Set.of(InputFlag.FORWARD, InputFlag.SPRINT, InputFlag.JUMP, InputFlag.SHIFT)));
+        assertFalse(stroke.surfaceStroke(Set.of(InputFlag.FORWARD, InputFlag.SPRINT, InputFlag.JUMP, InputFlag.BACKWARD)));
+        assertFalse(PlayerFluidInput.decode(new float[]{0, 1, 0, 0, 0, 0, 1}).surfaceStroke(held));
+        assertFalse(PlayerFluidInput.decode(new float[]{1, 0, 0, 0, 0, 0, 1}).surfaceStroke(held));
+        assertFalse(PlayerFluidInput.decode(new float[]{1, 1, 0, 0, 0, 1, 1}).surfaceStroke(held));
+        assertFalse(PlayerFluidInput.decode(new float[]{1, 1, 0, 0, 0}).surfaceStroke(held));
     }
 
     @Test
@@ -1087,6 +1262,23 @@ public final class Bedrock12640WireTypesTest {
             assertTrue(correction.preserveVertical());
             assertFalse(correction.changesClientMovement(raised, onGround));
         }
+    }
+
+    @Test
+    public void horizontalJumpAdjustmentPreservesTheNextClientTick() {
+        final Position3f current = new Position3f(102.3598F, -56.96F, 124.5977F);
+        final Position3f target = new Position3f(102.3954F, -56.95999F, 124.5950F);
+        final var correction = new MovementPredictionTracker.Correction(target, false, true, false, false, false);
+        assertTrue(correction.isMinorHorizontalAdjustment(current, false));
+        assertFalse(correction.isMinorHorizontalAdjustment(current, true));
+        assertFalse(correction.isMinorHorizontalAdjustment(current.add(0F, 0.01F, 0F), false));
+        assertFalse(correction.isMinorHorizontalAdjustment(current.add(1F, 0F, 0F), false));
+        assertFalse(new MovementPredictionTracker.Correction(target, false, false, false, false, false)
+            .isMinorHorizontalAdjustment(current, false));
+        assertFalse(new MovementPredictionTracker.Correction(target, false, true, true, false, false)
+            .isMinorHorizontalAdjustment(current, false));
+        assertFalse(new MovementPredictionTracker.Correction(target, false, true, false, true, false)
+            .isMinorHorizontalAdjustment(current, false));
     }
 
     @Test

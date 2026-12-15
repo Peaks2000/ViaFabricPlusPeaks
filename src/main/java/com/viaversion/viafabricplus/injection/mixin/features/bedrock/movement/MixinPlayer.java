@@ -25,6 +25,7 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.viaversion.viafabricplus.injection.mixin.features.v1_13_2.movement.MixinLivingEntity;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
@@ -48,6 +49,14 @@ public abstract class MixinPlayer extends MixinLivingEntity {
 
     public MixinPlayer(final EntityType<?> type, final Level world) {
         super(type, world);
+    }
+
+    @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
+    private void waitForBedrockTerrain(final Vec3 input, final CallbackInfo ci) {
+        if ((Object) this instanceof LocalPlayer player && BedrockTerrain.waitingForChunk(player)) {
+            // Pause only travel so teleport acknowledgements and camera updates still run.
+            ci.cancel();
+        }
     }
 
     @Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/BlockPos;containing(DDD)Lnet/minecraft/core/BlockPos;"))

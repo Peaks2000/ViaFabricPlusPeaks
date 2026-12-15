@@ -27,6 +27,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.util.bedrock.BedrockRemotePlayerRespawn;
+import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.core.Holder;
@@ -40,6 +41,7 @@ import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -47,7 +49,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
-public abstract class MixinLivingEntity {
+public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
+
+    @Unique
+    private boolean viaFabricPlus$shoreJump;
+
+    @Override
+    public boolean viaFabricPlus$waitingForShoreJump() {
+        return this.viaFabricPlus$shoreJump && this.noJumpDelay > 0;
+    }
 
     @Shadow
     private int noJumpDelay;
@@ -56,6 +66,7 @@ public abstract class MixinLivingEntity {
     private void spaceBedrockShoreJumps(final double y, final CallbackInfo ci) {
         if ((Object) this instanceof LocalPlayer player && player.isInWater() && player.isJumping() && ProtocolTranslator.isBedrock()) {
             // Allow the shore impulse to land before repeating a held jump. Releasing jump clears this timer.
+            this.viaFabricPlus$shoreJump = true;
             this.noJumpDelay = Math.max(this.noJumpDelay, 14);
         }
     }
@@ -74,6 +85,7 @@ public abstract class MixinLivingEntity {
 
     @Inject(method = "jumpFromGround", at = @At("RETURN"))
     private void recordBedrockTakeoff(final CallbackInfo ci) {
+        this.viaFabricPlus$shoreJump = false;
         if ((Object) this instanceof LocalPlayer player && player.onGround() && player.getDeltaMovement().y() > 0) {
             final var connection = player.connection.getConnection();
             if (ProtocolTranslator.isBedrock(((IConnection) connection).viaFabricPlus$getTargetVersion())) {

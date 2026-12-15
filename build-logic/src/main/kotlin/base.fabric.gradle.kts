@@ -36,16 +36,17 @@ tasks.processResources {
     val projectDescription = project.description
     val mcVersion = supportedMcVersion
     val latestCommitHash = latestCommitHash()
+    val metadata = mapOf(
+        "version" to projectVersion.toString(),
+        "implVersion" to "git-${projectName}-${projectVersion}:${latestCommitHash}",
+        "description" to projectDescription.orEmpty(),
+        "mcVersion" to mcVersion,
+        "commitHash" to latestCommitHash,
+        "shortCommitHash" to latestCommitHash.take(7)
+    )
+    // Incremental builds must refresh both the mod and nested API manifests.
+    inputs.properties(metadata)
     filesMatching("fabric.mod.json") {
-        expand(
-            mapOf(
-                "version" to projectVersion,
-                "implVersion" to "git-${projectName}-${projectVersion}:${latestCommitHash}",
-                "description" to projectDescription,
-                "mcVersion" to mcVersion,
-                "commitHash" to latestCommitHash,
-                "shortCommitHash" to latestCommitHash.take(7)
-            )
-        )
+        expand(metadata)
     }
 }

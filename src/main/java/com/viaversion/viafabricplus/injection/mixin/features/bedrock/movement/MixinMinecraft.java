@@ -61,10 +61,12 @@ public abstract class MixinMinecraft {
             && ProtocolTranslator.isBedrock(((IConnection) connection).viaFabricPlus$getTargetVersion())) {
             final var velocity = this.player.getDeltaMovement();
             final var level = this.player.level();
-            final var belowFeet = BlockPos.containing(this.player.getX(), this.player.getY() - 0.05D, this.player.getZ());
+            // Held jump briefly lifts the feet clear of the surface between swimming strokes.
+            final double surfaceProbe = this.player.input.keyPresses.jump() ? 0.25D : 0.05D;
+            final var belowFeet = BlockPos.containing(this.player.getX(), this.player.getY() - surfaceProbe, this.player.getZ());
             final var fluid = level.getFluidState(belowFeet);
             final boolean waterContact = this.player.isInWater() || !this.player.onGround() && fluid.is(FluidTags.WATER)
-                && this.player.getY() - 0.05D <= belowFeet.getY() + fluid.getHeight(level, belowFeet);
+                && this.player.getY() - surfaceProbe <= belowFeet.getY() + fluid.getHeight(level, belowFeet);
             final var stack = this.player.getUseItem();
             final boolean consuming = this.player.isUsingItem() && !this.player.isPassenger()
                 && (stack.getUseAnimation() == ItemUseAnimation.EAT || stack.getUseAnimation() == ItemUseAnimation.DRINK);
