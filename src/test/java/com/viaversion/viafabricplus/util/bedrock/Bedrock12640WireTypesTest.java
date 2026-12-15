@@ -1090,6 +1090,22 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void earlierLedgeCollisionReplaysTravelAfterClimbingOntoSolidGround() {
+        for (boolean water : new boolean[]{false, true}) {
+            final MovementPredictionTracker tracker = new MovementPredictionTracker();
+            final Position3f contact = new Position3f(1F, 64F, 2F);
+            final Position3f landed = new Position3f(1.75F, 65F, 2F);
+            tracker.record(20, contact, Position3f.ZERO, !water, true, water, 20);
+            tracker.record(21, landed, landed.subtract(contact), true, false, false, 20);
+            final var result = tracker.replay(20, new Position3f(0.95F, 64F, 2F), Position3f.ZERO,
+                !water, 21, landed, true, false, false, false);
+            assertEquals(1.70F, result.position().x(), 0.0001F);
+            assertEquals(65F, result.position().y());
+            assertFalse(result.stopX());
+        }
+    }
+
+    @Test
     public void wallCorrectionPreservesMovementAlongTheSurface() {
         final MovementPredictionTracker tracker = new MovementPredictionTracker();
         tracker.record(350, new Position3f(0.98F, 64F, 0F), Position3f.ZERO, true, true, false, 20);

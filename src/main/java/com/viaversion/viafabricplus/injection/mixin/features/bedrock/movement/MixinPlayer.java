@@ -25,7 +25,9 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.viaversion.viafabricplus.injection.mixin.features.v1_13_2.movement.MixinLivingEntity;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -74,9 +76,20 @@ public abstract class MixinPlayer extends MixinLivingEntity {
             this.viaFabricPlus$ticksSinceSwimming = 0;
         }
 
-        if (this.viaFabricPlus$ticksSinceSwimming > 0 && this.viaFabricPlus$ticksSinceSwimming < 10 && ((Player) (Object) this).isJumping()) {
+        if (this.viaFabricPlus$ticksSinceSwimming > 0 && this.viaFabricPlus$ticksSinceSwimming < 10 && ((Player) (Object) this).isJumping()
+            && !this.viaFabricPlus$leavingWater()) {
             this.setDeltaMovement(this.getDeltaMovement().x(), 0, this.getDeltaMovement().z());
         }
+    }
+
+    @Unique
+    private boolean viaFabricPlus$leavingWater() {
+        if (!((Object) this instanceof LocalPlayer) || !this.horizontalCollision || !this.isInWater() || this.getDeltaMovement().y <= 0) {
+            return false;
+        }
+        // Test clearance over the lip without moving the player or adding any velocity.
+        final Vec3 forward = this.getLookAngle().multiply(1, 0, 1).normalize().scale(0.35);
+        return this.level().noCollision(this, this.getBoundingBox().move(forward.x, 0.6, forward.z));
     }
 
     @Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;isSwimming()Z"))
@@ -85,7 +98,25 @@ public abstract class MixinPlayer extends MixinLivingEntity {
             return instance.isSwimming();
         }
 
+        // Preserve the vanilla jumpOutOfFluid impulse when pressing against a shore.
+        if (instance.isJumping() && this.viaFabricPlus$leavingWater()) {
+            return true;
+        }
+
         double d = this.getLookAngle().y;
+        // A single upward tick can cross the surface before the guard below runs,
+        // dropping the swimming pose and restarting the jump cycle on approach.
+        if (instance instanceof LocalPlayer && instance.isJumping() && d > 0 && d < 0.55 && instance.getDeltaMovement().y > 0 && instance.isInWater()) {
+            final BlockPos feet = instance.blockPosition();
+            final var water = instance.level().getFluidState(feet);
+            if (water.is(FluidTags.WATER) && water.isSource() && instance.level().getFluidState(feet.above()).isEmpty()) {
+                final double remaining = feet.getY() + water.getHeight(instance.level(), feet) - 0.21D - instance.getY();
+                final Vec3 motion = instance.getDeltaMovement();
+                if (remaining > 0 && motion.y > remaining) {
+                    instance.setDeltaMovement(motion.x, remaining, motion.z);
+                }
+            }
+        }
         // TODO: The value used here (0.55) isn't entirely correct, however in most cases it should be fine.
         if (this.level().getFluidState(BlockPos.containing(this.getX(), this.getY() + 0.4, this.getZ())).isEmpty() && d > 0 && d < 0.55) {
             instance.setDeltaMovement(instance.getDeltaMovement().x(), 0, instance.getDeltaMovement().z());

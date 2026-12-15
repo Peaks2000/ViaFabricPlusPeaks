@@ -50,6 +50,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinLivingEntity {
 
     @Shadow
+    private int noJumpDelay;
+
+    @Inject(method = "jumpOutOfFluid", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V"))
+    private void spaceBedrockShoreJumps(final double y, final CallbackInfo ci) {
+        if ((Object) this instanceof LocalPlayer player && player.isInWater() && player.isJumping() && ProtocolTranslator.isBedrock()) {
+            // Allow the shore impulse to land before repeating a held jump. Releasing jump clears this timer.
+            this.noJumpDelay = Math.max(this.noJumpDelay, 14);
+        }
+    }
+
+    @Shadow
     public abstract @Nullable MobEffectInstance getEffect(final Holder<MobEffect> effect);
 
     @Inject(method = "tick", at = @At("HEAD"))
