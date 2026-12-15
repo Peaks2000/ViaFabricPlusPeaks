@@ -57,6 +57,7 @@ import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ContainerEnu
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.DataItemType;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.ItemStackNetResult;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.PlayerAuthInputData;
+import net.raphimc.viabedrock.protocol.data.enums.java.InputFlag;
 import net.raphimc.viabedrock.protocol.data.enums.java.generated.GameMode;
 import net.raphimc.viabedrock.protocol.data.generated.bedrock.CustomBlockTags;
 import net.raphimc.viabedrock.protocol.model.BedrockItem;
@@ -888,6 +889,38 @@ public final class Bedrock12640WireTypesTest {
 
         assertTrue(BreakingTracker.isSameBlock(localTarget, new Position3f(-4.5F, 72.9F, -9.5F)));
         assertFalse(BreakingTracker.isSameBlock(localTarget, new Position3f(-3.9F, 72.9F, -9.5F)));
+    }
+
+    @Test
+    public void sprintReversalsWithinOneTickCancelWithoutDroppingOtherInput() {
+        for (boolean starting : new boolean[]{false, true}) {
+            final var input = java.util.EnumSet.of(PlayerAuthInputData.Jumping);
+            final var edge = starting ? PlayerAuthInputData.StartSprinting : PlayerAuthInputData.StopSprinting;
+            ClientPlayerPackets.queueSprintChange(input, starting);
+            assertEquals(Set.of(PlayerAuthInputData.Jumping, edge), input);
+            ClientPlayerPackets.queueSprintChange(input, !starting);
+            assertEquals(Set.of(PlayerAuthInputData.Jumping), input);
+            ClientPlayerPackets.queueSprintChange(input, starting);
+            assertEquals(Set.of(PlayerAuthInputData.Jumping, edge), input);
+        }
+    }
+
+    @Test
+    public void surfaceStrokeEndsWhenThePlayerLetsGoOrLeavesWater() {
+        final var stroke = PlayerFluidInput.decode(new float[]{1, 1, 0, 0, 0, 0, 1});
+        final var held = Set.of(InputFlag.FORWARD, InputFlag.SPRINT, InputFlag.JUMP);
+        assertTrue(stroke.surfaceStroke(held));
+        for (final InputFlag released : held) {
+            final var remaining = java.util.EnumSet.copyOf(held);
+            remaining.remove(released);
+            assertFalse(stroke.surfaceStroke(remaining));
+        }
+        assertFalse(stroke.surfaceStroke(Set.of(InputFlag.FORWARD, InputFlag.SPRINT, InputFlag.JUMP, InputFlag.SHIFT)));
+        assertFalse(stroke.surfaceStroke(Set.of(InputFlag.FORWARD, InputFlag.SPRINT, InputFlag.JUMP, InputFlag.BACKWARD)));
+        assertFalse(PlayerFluidInput.decode(new float[]{0, 1, 0, 0, 0, 0, 1}).surfaceStroke(held));
+        assertFalse(PlayerFluidInput.decode(new float[]{1, 0, 0, 0, 0, 0, 1}).surfaceStroke(held));
+        assertFalse(PlayerFluidInput.decode(new float[]{1, 1, 0, 0, 0, 1, 1}).surfaceStroke(held));
+        assertFalse(PlayerFluidInput.decode(new float[]{1, 1, 0, 0, 0}).surfaceStroke(held));
     }
 
     @Test
