@@ -9,7 +9,6 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
 
 # What changed from ViaFabricPlus
     -In server lists added a menu for LAN worlds and XBOX friends
-    -Adds a join anyway button to bypass Mojang Blacklisted servers
     -Fixed bedrock crafting
     -Fixed creative menu
     -Patches bugs from upstream in regards to Realms support
@@ -22,7 +21,7 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
     -you can also see bedrock players skins including animated ones.
     -revert to classic ViaFabricPlus (version4) UI
     -tons of movement bugs fixed in bedrock
-    -Fixed a bug in ViaFabricPlus forcing a relogin for classicube every time you restart your game thanks to shunnoni 
+    -Fixed a bug in ViaFabricPlus forcing a relogin for classicube every time you restart your game thanks to shunnoni
     -Added Version detection to Betacraft thanks to SC-MC-Mod-Dev 
     -Added ClassiCube Search bar and ability to join hidden servers thanks to shunnoni (again)
     -overall incredibly playable Bedrock support 
