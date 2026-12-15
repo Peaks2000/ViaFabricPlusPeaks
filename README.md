@@ -1,5 +1,5 @@
 
-## ViaFabricPlusPeaks is a poweful, stable and easy to use fork of ViaFabricPlus with the ability to join Xbox Friends, LAN worlds, Bedrock Realms and  Bedrock Servers with no hastle and a host of other changes.
+## ViaFabricPlusPeaks is a poweful, stable, frequently updated and easy to use fork of ViaFabricPlus with the ability to join Xbox Friends, LAN worlds, Bedrock Realms and  Bedrock Servers with no hastle and a host of other changes.
 While it is built for good bedrock compatibility, it also has many other changes over ViaFabricPlus which you should check out beyond bedrock!
 
 tested on all major bedrock servers.
