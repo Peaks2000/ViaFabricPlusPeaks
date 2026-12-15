@@ -191,6 +191,22 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void doorEchoMatchesEitherHalfOnceAndExpires() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var lower = new BlockPosition(-3, 64, 9);
+        final var upper = new BlockPosition(-3, 65, 9);
+        tracker.rememberDoor(upper, -1, 1L);
+        assertFalse(tracker.consumeDoor(new BlockPosition(-4, 64, 9), 2L));
+        assertTrue(tracker.consumeDoor(lower, 3L));
+        assertFalse(tracker.consumeDoor(upper, 4L));
+        tracker.rememberDoor(lower, 1, 5L);
+        assertFalse(tracker.consumeDoor(upper, 105L));
+        tracker.rememberDoor(lower, 1, 110L);
+        tracker.clearPredictionsForDimensionChange();
+        assertFalse(tracker.consumeDoor(lower, 111L));
+    }
+
+    @Test
     public void chunkRefreshOnlyMasksOutstandingBreaksInThatChunk() {
         final var tracker = new BlockPlacementPredictionTracker(100);
         final var first = new BlockPosition(-1, 70, 16);
