@@ -23,6 +23,14 @@ final class FormTextTest {
         assertEquals("Remove favourite", FormText.selectorButton("&selector_favourite_selected"));
     }
 
+    @Test void paddedButtonsKeepNamesAndCountsWithoutVisibleTabGlyphs() {
+        assertEquals("§aSkyWars · §79436 playing", FormText.buttonLabel("§aSkyWars" + "\t".repeat(92) + "§79436 playing"));
+        assertEquals("Game title\n617 playing", FormText.buttonLabel("\tGame title\n\t\t617 playing\t"));
+        assertEquals("Play again", FormText.buttonLabel("Play\tagain"));
+        assertEquals("§bA · B", FormText.buttonLabel("§bA · B"));
+        assertEquals("", FormText.buttonLabel("\t\t"));
+    }
+
     @Test void selectorTitleKeepsVisibleText() {
         assertEquals("Game Selector", FormText.selectorTitle("&game_selector"));
         assertEquals("Favourite", FormText.selectorTitle("Favourite"));

@@ -21,7 +21,11 @@
 
 package com.viaversion.viafabricplus.settings.impl;
 
+import com.viaversion.viafabricplus.api.settings.base.EnumSetting;
+import com.viaversion.viafabricplus.api.settings.base.Setting;
 import com.viaversion.viafabricplus.settings.SettingGroup;
+import com.viaversion.viafabricplus.util.bedrock.BedrockTransport;
+import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
 import com.viaversion.viafabricplus.settings.type.BooleanSetting;
 import com.viaversion.viafabricplus.settings.type.ButtonSetting;
 import com.viaversion.viafabricplus.injection.access.core.bedrock.IConfirmScreen;
@@ -31,8 +35,10 @@ import com.viaversion.viafabricplus.save.impl.AccountsSave;
 import com.viaversion.viafabricplus.screen.VFPScreen;
 import com.viaversion.viafabricplus.screen.impl.SettingsScreen;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -67,11 +73,83 @@ public final class BedrockSettings extends SettingGroup {
             }
         }
     };
+    private final ButtonSetting serverProtection = new ButtonSetting(this, Component.translatable("bedrock_settings.viafabricplus.server_protection"), () -> {
+        final Screen parent = Minecraft.getInstance().gui.screen();
+        if (CompatibilityViaBedrockRuntime.serverProtectionEnabled()) {
+            confirmDisableProtection(parent, null, () -> Minecraft.getInstance().gui.setScreen(parent));
+        } else {
+            updateProtection(parent, true);
+        }
+    }) {
+        @Override
+        public MutableComponent displayValue() {
+            return Component.translatable("bedrock_settings.viafabricplus.server_protection")
+                .append(": ").append(Component.translatable(CompatibilityViaBedrockRuntime.serverProtectionEnabled() ? "options.on" : "options.off"));
+        }
+    };
+
+    private static boolean updateProtection(final Screen parent, final boolean enabled) {
+        if (CompatibilityViaBedrockRuntime.setServerProtection(enabled)) return true;
+        VFPScreen.setScreen(new AlertScreen(() -> Minecraft.getInstance().gui.setScreen(parent),
+            Component.translatable("bedrock_settings.viafabricplus.server_protection"),
+            Component.translatable("bedrock_settings.viafabricplus.protection_error")));
+        return false;
+    }
+
+    public static void confirmDisableProtection(final Screen parent, final String host, final Runnable onDisabled) {
+        final Component warning = host == null ? Component.translatable("bedrock_settings.viafabricplus.protection_risk")
+            : Component.translatable("bedrock_settings.viafabricplus.protected_host", host);
+        final MutableComponent message = warning.copy().append("\n\n").append(Component.translatable("bedrock_settings.viafabricplus.protection_scope"));
+        if (host != null) message.append(" ").append(Component.translatable("bedrock_settings.viafabricplus.protection_retry"));
+        VFPScreen.setScreen(new ConfirmScreen(confirmed -> {
+            if (!confirmed) {
+                Minecraft.getInstance().gui.setScreen(parent);
+            } else if (updateProtection(parent, false)) {
+                onDisabled.run();
+            }
+        }, Component.translatable("bedrock_settings.viafabricplus.server_protection"), message,
+            Component.translatable("bedrock_settings.viafabricplus.disable_protection"), Component.translatable("gui.cancel")));
+    }
+
     public final BooleanSetting replaceDefaultPort = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.replace_default_port"), true);
     public final BooleanSetting experimentalFeatures = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.experimental_features"), true);
 
+    public final BooleanSetting advancedMode = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.advanced_mode"), false);
+    private final EnumSetting<BedrockTransport> transport = registerEnum("server_transport", BedrockTransport.AUTO);
+
     public BedrockSettings() {
         super(Component.translatable("setting_group_name.viafabricplus.bedrock"));
+        for (final BedrockTransport option : BedrockTransport.values()) {
+            new TransportChoice(option);
+        }
+    }
+
+    public BedrockTransport serverTransport() {
+        return advancedMode.isActive() ? transport.value() : BedrockTransport.AUTO;
+    }
+
+    @Override
+    public List<Setting> settings() {
+        final List<Setting> entries = super.settings();
+        entries.removeIf(entry -> entry == transport || (entry instanceof TransportChoice && !advancedMode.isActive()));
+        return entries;
+    }
+
+    private final class TransportChoice extends ButtonSetting {
+        private final BedrockTransport option;
+
+        private TransportChoice(final BedrockTransport option) {
+            super(BedrockSettings.this, Component.translatable("bedrock_settings.viafabricplus.transport_choice", option.component()),
+                () -> transport.setValue(option));
+            this.option = option;
+        }
+
+        @Override
+        public MutableComponent displayValue() {
+            final boolean selected = serverTransport() == option;
+            return Component.literal(selected ? "●  " : "○  ").append(name()).withStyle(selected
+                ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.GRAY);
+        }
     }
 
     private void openBedrockAccountLogin() {

@@ -30,6 +30,7 @@
     "core.gui.MixinServerSelectionList_OnlineServerEntry",
     "core.integration.MixinClientPacketListener",
     "core.integration.MixinConnection",
+    "core.integration.MixinConnectScreen",
     "core.integration.MixinConnectScreen_1",
     "core.integration.MixinDebugScreenEntries",
     "core.integration.MixinJoinMultiplayerScreen",

@@ -12,6 +12,7 @@
 package com.viaversion.viafabricplus.util.bedrock;
 
 import com.google.gson.JsonParser;
+import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import dev.kastle.netty.channel.nethernet.NetherNetClientChannel;
 import dev.kastle.netty.channel.nethernet.NetherNetConstants;
 import dev.kastle.netty.channel.nethernet.signaling.NetherNetClientSignaling;
@@ -52,7 +53,16 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
     }
 
     public static URI probe(final InetSocketAddress address) {
-        return probe(address, null, -1);
+        return probe(address, null, -1, true);
+    }
+
+    public static URI serverEndpoint(final InetSocketAddress address, final BedrockTransport transport) throws ConnectException {
+        if (transport == BedrockTransport.RAKNET) return null;
+        final URI endpoint = probe(address, null, -1, transport == BedrockTransport.AUTO);
+        if (endpoint == null && transport == BedrockTransport.NETHERNET) {
+            throw new ConnectException("NetherNet is unavailable. Try Auto-detect in Bedrock settings.");
+        }
+        return endpoint;
     }
 
     public static NetherNetInetSocketAddress resolveLanAddress(final NetherNetInetSocketAddress discoveryAddress,
@@ -65,23 +75,23 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
 
         // Revision 7 advertisements do not include the dedicated server's TCP port.
         final InetSocketAddress address = new InetSocketAddress(discoveryAddress.getAddress(), DEFAULT_DEDICATED_PORT);
-        final URI endpoint = probe(address, advertisedServerName, protocol);
+        final URI endpoint = probe(address, advertisedServerName, protocol, false);
         return endpoint != null ? new NetherNetInetSocketAddress(address, endpoint) : discoveryAddress;
     }
 
-    private static URI probe(final InetSocketAddress address, final String advertisedServerName, final int protocol) {
+    private static URI probe(final InetSocketAddress address, final String advertisedServerName, final int protocol, final boolean auto) {
         final String host = address.getHostString();
         final String authority = (host.contains(":") ? "[" + host + "]" : host) + ":" + address.getPort();
         final URI secure = URI.create("https://" + authority + "/v1/join");
         try {
-            return accepts(secure, advertisedServerName, protocol) ? secure : null;
+            return accepts(secure, advertisedServerName, protocol, auto ? address : null) ? secure : null;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } catch (Exception failure) {
             if (allowsPlainProbe(failure, advertisedServerName != null)) {
                 final URI plain = URI.create("http://" + authority + "/v1/join");
                 try {
-                    return accepts(plain, advertisedServerName, protocol) ? plain : null;
+                    return accepts(plain, advertisedServerName, protocol, auto ? address : null) ? plain : null;
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                 } catch (Exception ignored) {
@@ -100,15 +110,31 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
         return cause instanceof SSLException || (advertisedLan && cause instanceof ConnectException);
     }
 
-    private static boolean accepts(final URI uri, final String advertisedServerName, final int protocol) throws Exception {
+    private static boolean accepts(final URI uri, final String advertisedServerName, final int protocol, final InetSocketAddress autoAddress) throws Exception {
         final HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(2))
             .header("Accept", "application/json").GET().build();
-        if (advertisedServerName == null) {
+        if (advertisedServerName == null && autoAddress == null) {
             return HTTP.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
         }
         final HttpResponse<String> response = HTTP.send(request,
             HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofString(), MAX_SERVER_INFO_BYTES));
-        return response.statusCode() == 200 && matchesAdvertisement(response.body(), advertisedServerName, protocol);
+        if (response.statusCode() != 200) return false;
+        if (advertisedServerName != null) return matchesAdvertisement(response.body(), advertisedServerName, protocol);
+        // Some networks serve stale HTTP metadata but accept the current client over RakNet.
+        // An old version alone is insufficient, and a status pong does not prove join support.
+        return !advertisesOlderProtocol(response.body()) || !BedrockRakNetProbe.accepts(autoAddress);
+    }
+
+    static boolean advertisesOlderProtocol(final String body) {
+        try {
+            final var protocol = JsonParser.parseString(body).getAsJsonObject().getAsJsonPrimitive("protocol");
+            if (protocol == null || !protocol.isNumber()) return false;
+            final int version = protocol.getAsBigDecimal().intValueExact();
+            return version > 0 && version < BedrockProtocolCompatibility.CURRENT_PROTOCOL
+                && !BedrockProtocolCompatibility.isSupported(version);
+        } catch (final RuntimeException malformed) {
+            return false;
+        }
     }
 
     static boolean matchesAdvertisement(final String body, final String advertisedServerName, final int protocol) {
@@ -163,8 +189,10 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
                     return;
                 }
                 if (failure != null || response.statusCode() / 100 != 2 || !response.body().startsWith("v=")) {
-                    this.channel.pipeline().fireExceptionCaught(new java.net.ConnectException(
-                        failure != null ? "NetherNet HTTP signaling failed" : "NetherNet HTTP signaling returned " + response.statusCode()));
+                    final String reason = failure != null ? "NetherNet HTTP signaling failed: " + failure.getClass().getSimpleName()
+                        : "NetherNet HTTP signaling returned HTTP " + response.statusCode() + " without a usable SDP answer";
+                    ViaFabricPlusImpl.impl().logger().warn("{}", reason);
+                    this.channel.pipeline().fireExceptionCaught(new ConnectException(reason));
                     this.channel.close();
                 } else if (this.handler != null) {
                     this.handler.onSignal(NetherNetConstants.buildSignalConnectResponse(this.connectionId, response.body()));
