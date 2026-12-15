@@ -194,7 +194,7 @@
   "bedrock_worlds.viafabricplus.account_warning": "Link a Bedrock account to also see Xbox friend worlds.",
   "bedrock_worlds.viafabricplus.button_warning": "LAN works without an account; Xbox friends require a linked Bedrock account.",
   "bedrock_worlds.viafabricplus.error": "Some worlds could not be loaded; see the logs for more information.",
-  "bedrock_worlds.viafabricplus.device_ip": "Lan device ip",
+  "bedrock_worlds.viafabricplus.device_ip": "LAN device IP",
   "bedrock_worlds.viafabricplus.enter_ip": "Enter the device’s local IPv4 address",
   "bedrock_worlds.viafabricplus.find": "Find world",
   "bedrock_worlds.viafabricplus.ip_empty": "No Bedrock world replied at this address",
