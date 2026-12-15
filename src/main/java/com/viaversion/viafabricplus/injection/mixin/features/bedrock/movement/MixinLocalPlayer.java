@@ -21,8 +21,11 @@
 
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,6 +38,13 @@ public abstract class MixinLocalPlayer {
 
     @Shadow
     protected abstract boolean isSprintingPossible(final boolean allowedInShallowWater);
+
+    // Keep the comparison, packet and lastSentInput consistent without changing the physical keys.
+    @ModifyExpressionValue(method = "sendChanges", at = @At(value = "FIELD",
+        target = "Lnet/minecraft/client/player/ClientInput;keyPresses:Lnet/minecraft/world/entity/player/Input;", opcode = Opcodes.GETFIELD))
+    private Input stationaryWhileLoadingTerrain(final Input input) {
+        return BedrockTerrain.waitingForChunk((LocalPlayer) (Object) this) ? BedrockTerrain.stationaryInput(input) : input;
+    }
 
     @Redirect(method = "shouldStopRunSprinting", at = @At(value = "FIELD",
         target = "Lnet/minecraft/client/player/LocalPlayer;horizontalCollision:Z", opcode = Opcodes.GETFIELD))
