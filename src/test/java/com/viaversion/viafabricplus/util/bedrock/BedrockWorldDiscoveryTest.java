@@ -26,9 +26,14 @@ import com.google.gson.JsonObject;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import net.raphimc.viabedrock.api.BedrockProtocolVersion;
 import org.junit.jupiter.api.Test;
 
@@ -301,7 +306,31 @@ public final class BedrockWorldDiscoveryTest {
     }
 
     @Test
-    public void parsesRakNetLanAdvertisement() {
+    void refreshFindsLateHostAfterEmptyScanAndDropsClosedHost() throws Exception {
+        final InetAddress local = InetAddress.getByName("127.0.0.1");
+        assertTrue(BedrockWorldDiscovery.discoverLanWorlds(local).isEmpty());
+        try (final DatagramSocket host = new DatagramSocket(new InetSocketAddress(local, 19132))) {
+            host.setSoTimeout(4000);
+            final var reply = CompletableFuture.runAsync(() -> {
+                try {
+                    final DatagramPacket ping = new DatagramPacket(new byte[64], 64);
+                    host.receive(ping); // Simulate a lost first request.
+                    host.receive(ping);
+                    final byte[] data = rakNetReply();
+                    host.send(new DatagramPacket(data, data.length, ping.getSocketAddress()));
+                } catch (final java.io.IOException error) {
+                    throw new java.io.UncheckedIOException(error);
+                }
+            });
+            final var worlds = BedrockWorldDiscovery.discoverLanWorlds(local);
+            reply.get(5, TimeUnit.SECONDS);
+            assertEquals(1, worlds.size());
+            assertEquals("Survival World", worlds.getFirst().name());
+        }
+        assertTrue(BedrockWorldDiscovery.discoverLanWorlds(local).isEmpty());
+    }
+
+    private static byte[] rakNetReply() {
         final String motd = "MCPE;Cool Server;2168;26.40;2;20;4041827097780214558;Survival World;Survival;1;19132;19133;";
         final byte[] motdBytes = motd.getBytes(StandardCharsets.UTF_8);
         final ByteBuf response = Unpooled.buffer();
@@ -314,6 +343,12 @@ public final class BedrockWorldDiscoveryTest {
         final byte[] data = ByteBufUtil.getBytes(response);
         response.release();
 
+        return data;
+    }
+
+    @Test
+    public void parsesRakNetLanAdvertisement() {
+        final byte[] data = rakNetReply();
         final BedrockWorld world = BedrockWorldDiscovery.parseRakNetAdvertisement(data, data.length, new InetSocketAddress("192.168.1.30", 19132));
         assertEquals("Survival World", world.name());
         assertEquals("Cool Server", world.owner());
