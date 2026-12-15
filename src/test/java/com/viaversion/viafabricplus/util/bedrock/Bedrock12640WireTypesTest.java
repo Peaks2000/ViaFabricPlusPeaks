@@ -115,6 +115,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class Bedrock12640WireTypesTest {
 
     @Test
+    public void replayRequiresAnAlignedFloorInTheSameColumn() {
+        final var host = new Position3f(101.5F, 202.62F, 101.5F);
+        final var falling = new Position3f(101.5F, 181F, 101.5F);
+        assertTrue(MovementPredictionTracker.replaysThroughFloor(falling, falling, host, 1.62F));
+        assertFalse(MovementPredictionTracker.replaysThroughFloor(falling, host, host, 1.62F));
+        assertFalse(MovementPredictionTracker.replaysThroughFloor(falling, falling.add(1F, 0F, 0F), host, 1.62F));
+        assertFalse(MovementPredictionTracker.replaysThroughFloor(falling, falling, host.add(0F, 0.3F, 0F), 1.62F));
+    }
+
+    @Test
     public void groundedRecoveryTargetsNearbyFallThroughWithoutPullingBackLedgeTravel() {
         final var authoritative = new Position3f(105.25F, 202.62F, 108.5F);
         assertTrue(MovementPredictionTracker.isBelowAuthoritativeGround(
