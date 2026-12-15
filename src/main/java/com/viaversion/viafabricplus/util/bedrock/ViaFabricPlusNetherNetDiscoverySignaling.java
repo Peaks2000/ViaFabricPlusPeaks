@@ -13,10 +13,11 @@
 
 package com.viaversion.viafabricplus.util.bedrock;
 
-import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import dev.kastle.netty.channel.nethernet.signaling.NetherNetDiscoverySignaling;
 import dev.kastle.netty.channel.nethernet.signaling.NetherNetSignaling;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * Makes LAN signaling tolerant of incomplete ICE candidates emitted by some
@@ -25,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class ViaFabricPlusNetherNetDiscoverySignaling extends NetherNetDiscoverySignaling {
 
+    private static final Logger LOGGER = LogManager.getLogger("ViaFabricPlus");
     private static final String CONNECT_RESPONSE = "CONNECTRESPONSE ";
     private static final String CANDIDATE_ADD = "CANDIDATEADD ";
 
@@ -49,10 +51,10 @@ public final class ViaFabricPlusNetherNetDiscoverySignaling extends NetherNetDis
         if (signal.startsWith(CANDIDATE_ADD)) {
             final String[] parts = signal.split(" ", 3);
             if (parts.length < 3 || !isSupportedCandidate(parts[2])) {
-                ViaFabricPlusImpl.impl().logger().warn("Ignored an unsupported NetherNet LAN ICE candidate");
+                LOGGER.warn("Ignored an unsupported NetherNet LAN ICE candidate");
                 return null;
             }
-            ViaFabricPlusImpl.impl().logger().info("Accepted a private IPv4 NetherNet LAN ICE candidate");
+            LOGGER.debug("Accepted a private IPv4 NetherNet LAN ICE candidate");
             return signal;
         }
         if (!signal.startsWith(CONNECT_RESPONSE)) {
@@ -78,13 +80,13 @@ public final class ViaFabricPlusNetherNetDiscoverySignaling extends NetherNetDis
             lineStart = nextLine;
         }
         if (removedCandidates > 0) {
-            ViaFabricPlusImpl.impl().logger().warn("Removed {} unsupported ICE candidate(s) from the NetherNet LAN SDP answer", removedCandidates);
+            LOGGER.warn("Removed {} unsupported ICE candidate(s) from the NetherNet LAN SDP answer", removedCandidates);
         }
         if (retainedCandidates > 0) {
-            ViaFabricPlusImpl.impl().logger().info("Accepted {} private IPv4 ICE candidate(s) from the NetherNet LAN SDP answer", retainedCandidates);
+            LOGGER.debug("Accepted {} private IPv4 ICE candidate(s) from the NetherNet LAN SDP answer", retainedCandidates);
         }
         if (retainedCandidates == 0) {
-            ViaFabricPlusImpl.impl().logger().warn("The NetherNet LAN SDP answer contained no usable private IPv4 ICE candidate");
+            LOGGER.warn("The NetherNet LAN SDP answer contained no usable private IPv4 ICE candidate");
         }
         return validSignal.toString();
     }
