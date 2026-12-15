@@ -20,6 +20,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class BedrockTerrainTest {
 
     @Test
+    public void shoreDelayOnlyDefersJumpAndLeavesThePhysicalKeyHeld() {
+        final Input held = new Input(true, false, false, true, true, true, true);
+        assertEquals(new Input(true, false, false, true, false, true, true), BedrockTerrain.withoutJump(held));
+        assertTrue(held.jump());
+        assertEquals(Input.EMPTY, BedrockTerrain.withoutJump(Input.EMPTY));
+    }
+
+    @Test
     public void pendingTerrainPreservesSneakWithoutChangingHeldMovement() {
         for (boolean shift : new boolean[]{false, true}) {
             final Input held = new Input(true, false, true, false, true, shift, true);

@@ -42,8 +42,18 @@ public abstract class MixinLocalPlayer {
     // Keep the comparison, packet and lastSentInput consistent without changing the physical keys.
     @ModifyExpressionValue(method = "sendChanges", at = @At(value = "FIELD",
         target = "Lnet/minecraft/client/player/ClientInput;keyPresses:Lnet/minecraft/world/entity/player/Input;", opcode = Opcodes.GETFIELD))
-    private Input stationaryWhileLoadingTerrain(final Input input) {
-        return BedrockTerrain.waitingForChunk((LocalPlayer) (Object) this) ? BedrockTerrain.stationaryInput(input) : input;
+    private Input matchBedrockTravelInput(final Input input) {
+        final LocalPlayer player = (LocalPlayer) (Object) this;
+        if (BedrockTerrain.waitingForChunk(player)) {
+            return BedrockTerrain.stationaryInput(input);
+        }
+        // Only defer a repeat on dry ground. The held stroke must still carry us over the lip.
+        if (input.jump() && player.onGround() && ProtocolTranslator.isBedrock() && !player.isInWater() && !player.isInLava()
+            && !player.isPassenger() && !player.getAbilities().flying && !player.onClimbable()
+            && ((BedrockTerrain.ShoreJump) player).viaFabricPlus$waitingForShoreJump()) {
+            return BedrockTerrain.withoutJump(input);
+        }
+        return input;
     }
 
     @Redirect(method = "shouldStopRunSprinting", at = @At(value = "FIELD",

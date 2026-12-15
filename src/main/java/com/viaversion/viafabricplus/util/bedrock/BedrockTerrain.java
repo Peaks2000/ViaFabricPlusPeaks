@@ -27,6 +27,10 @@ import net.minecraft.world.entity.player.Input;
 
 public final class BedrockTerrain {
 
+    public interface ShoreJump {
+        boolean viaFabricPlus$waitingForShoreJump();
+    }
+
     private BedrockTerrain() {
     }
 
@@ -37,6 +41,10 @@ public final class BedrockTerrain {
         // ClientLevel.hasChunk can report placeholder air before the destination arrives.
         final var chunk = player.chunkPosition();
         return player.level().getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null;
+    }
+
+    public static Input withoutJump(final Input input) {
+        return new Input(input.forward(), input.backward(), input.left(), input.right(), false, input.shift(), input.sprint());
     }
 
     public static Input stationaryInput(final Input input) {
