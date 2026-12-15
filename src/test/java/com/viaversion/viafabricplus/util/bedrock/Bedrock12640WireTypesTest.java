@@ -140,6 +140,29 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void delayedKnockbackDoesNotRepeatTheFirstAirborneDisplacement() {
+        final var ground = new Position3f(117.745F, 202.62F, 107.701F);
+        final var airborne = new Position3f(117.502F, 203.02F, 107.701F);
+        final var host = new Position3f(116.961F, 203.33F, 107.701F);
+        final var velocity = new Position3f(-0.0995F, 0.2257F, 0F);
+        for (boolean impulse : new boolean[]{false, true}) {
+            final var tracker = new MovementPredictionTracker();
+            if (impulse) {
+                tracker.noteExternalMotion(1188L, 1190L);
+            }
+            tracker.record(1190L, ground, Position3f.ZERO, true, false, false, 20);
+            tracker.record(1191L, airborne, airborne.subtract(ground), false, false, false, 20);
+
+            final var result = tracker.replay(1190L, host, velocity, false, 1191L, airborne, false, false, false, false);
+            assertEquals(impulse ? host.x() : host.x() + airborne.x() - ground.x(), result.position().x(), 0.0001F);
+            assertEquals(airborne.y(), result.position().y());
+            assertEquals(impulse, tracker.takeExternalMotionCorrection(1190L, 1191L));
+            final var repeat = tracker.replay(1190L, host, velocity, false, 1191L, result.position(), false, false, false, false);
+            assertEquals(result.position(), repeat.position());
+        }
+    }
+
+    @Test
     public void knockbackVelocityReconcilesOnceWithARecentPostImpulseCorrection() {
         final var tracker = new MovementPredictionTracker();
         tracker.noteExternalMotion(100L, 101L);
