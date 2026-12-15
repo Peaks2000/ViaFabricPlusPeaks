@@ -66,6 +66,7 @@ import net.raphimc.viabedrock.protocol.model.FullContainerName;
 import net.raphimc.viabedrock.protocol.model.GameRule;
 import net.raphimc.viabedrock.protocol.model.InventoryStackRequest;
 import net.raphimc.viabedrock.protocol.model.BoatPlacement;
+import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
 import net.raphimc.viabedrock.protocol.model.Position2f;
 import net.raphimc.viabedrock.protocol.model.Position3f;
 import net.raphimc.viabedrock.protocol.model.SkinData;
@@ -729,7 +730,17 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void consumptionSpeedIsOptionalInTheMovementSnapshot() {
+        assertEquals(1F, PlayerFluidInput.decode(new float[7]).useSpeed());
+        assertEquals(0.2F, PlayerFluidInput.decode(new float[]{0, 0, 0, 0, 0, 0, 0, 0.2F}).useSpeed());
+    }
+
+    @Test
     public void repeatedMiningSwingsDoNotBecomeBedrockAttackAnimations() {
+        assertEquals(new ClientPlayerPackets.SwingHandling(false, false, false),
+            ClientPlayerPackets.swingHandling(false, false, true, true));
+        assertEquals(new ClientPlayerPackets.SwingHandling(true, false, true),
+            ClientPlayerPackets.swingHandling(false, false, true, false));
         assertEquals(new ClientPlayerPackets.SwingHandling(false, false, false),
             ClientPlayerPackets.swingHandling(true, false, true));
         assertEquals(new ClientPlayerPackets.SwingHandling(false, true, false),
