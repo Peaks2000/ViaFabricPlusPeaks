@@ -23,7 +23,17 @@ package com.viaversion.viafabricplus.util.bedrock;
 
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class BedrockTerrain {
 
@@ -32,6 +42,31 @@ public final class BedrockTerrain {
     }
 
     private BedrockTerrain() {
+    }
+
+    public static BlockHitResult pickWithFist(final LocalPlayer player, final double range, final float tickDelta) {
+        final Vec3 eye = player.getEyePosition(tickDelta);
+        final Vec3 end = eye.add(player.getViewVector(tickDelta).scale(range));
+        return player.level().clip(fistRay(eye, end, CollisionContext.of(player)));
+    }
+
+    static ClipContext fistRay(final Vec3 eye, final Vec3 end, final CollisionContext context) {
+        // Only expand the thin selection outline for the crosshair. Keep the normal
+        // first obstruction, entity picking, reach checks and server mining rules.
+        return new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, context) {
+            @Override
+            public VoxelShape getBlockShape(final BlockState state, final BlockGetter level, final BlockPos pos) {
+                return state.getBlock() instanceof BaseFireBlock ? Shapes.block() : super.getBlockShape(state, level, pos);
+            }
+        };
+    }
+
+    public static double flightVerticalMotion(final double velocity, final Input keys) {
+        if (keys.jump()) return velocity;
+        // With standard creative flight Bedrock adds -0.22 per tick, Java already added -0.15.
+        // Releasing descend brakes downward motion before the usual 0.6 flight drag.
+        if (keys.shift()) return velocity - 0.07D;
+        return velocity < 0D ? velocity * 0.375D : velocity;
     }
 
     public static boolean waitingForChunk(final LocalPlayer player) {

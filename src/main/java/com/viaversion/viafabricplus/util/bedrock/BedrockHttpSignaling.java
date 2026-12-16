@@ -13,11 +13,13 @@ package com.viaversion.viafabricplus.util.bedrock;
 
 import com.google.gson.JsonParser;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
+import com.viaversion.viafabricplus.protocoltranslator.netty.BedrockJoinProgress;
 import dev.kastle.netty.channel.nethernet.NetherNetClientChannel;
 import dev.kastle.netty.channel.nethernet.NetherNetConstants;
 import dev.kastle.netty.channel.nethernet.signaling.NetherNetClientSignaling;
 import dev.kastle.webrtc.PeerConnectionFactory;
 import dev.kastle.webrtc.RTCIceGatheringState;
+import dev.kastle.webrtc.RTCStatsType;
 import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -30,6 +32,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongConsumer;
 import javax.net.ssl.SSLException;
 
 /** The dedicated-server HTTP handshake carries a complete, non-trickled WebRTC offer. */
@@ -225,9 +228,24 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
         this.handler = null;
     }
 
-    private static final class HttpChannel extends NetherNetClientChannel {
+    private static final class HttpChannel extends NetherNetClientChannel implements BedrockJoinProgress.TransferStats {
         HttpChannel(final PeerConnectionFactory factory, final NetherNetClientSignaling signaling) {
             super(factory, signaling);
+        }
+
+        @Override
+        public void sampleReceivedBytes(final LongConsumer result) {
+            if (this.peerConnection == null || !isActive()) return;
+            this.peerConnection.getStats(report -> {
+                long total = 0;
+                for (final var stat : report.getStats().values()) {
+                    if (stat.getType() == RTCStatsType.TRANSPORT
+                        && stat.getAttributes().get("bytesReceived") instanceof Number received) {
+                        total += received.longValue();
+                    }
+                }
+                result.accept(total);
+            });
         }
 
         String gatheredOffer() {

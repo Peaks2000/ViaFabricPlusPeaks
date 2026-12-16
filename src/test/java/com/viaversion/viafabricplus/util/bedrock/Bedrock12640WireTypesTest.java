@@ -12,6 +12,8 @@
 package com.viaversion.viafabricplus.util.bedrock;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.IntTag;
+import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.VillagerData;
@@ -90,6 +92,7 @@ import net.raphimc.viabedrock.protocol.storage.InventoryTracker;
 import net.raphimc.viabedrock.protocol.storage.MovementPredictionTracker;
 import net.raphimc.viabedrock.protocol.storage.EntityTracker;
 import net.raphimc.viabedrock.protocol.storage.PlayerChatDuplicateTracker;
+import net.raphimc.viabedrock.protocol.storage.ResourcePackLoadStateTracker;
 import net.raphimc.viabedrock.protocol.storage.ResourcePackStorage;
 import net.raphimc.viabedrock.protocol.types.BedrockTypes;
 import net.raphimc.viabedrock.protocol.types.entitydata.EntityDataType;
@@ -114,8 +117,51 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public final class Bedrock12640WireTypesTest {
+
+    @Test
+    public void multiBlockTraitsUseTheNetworkPartCountAndIntegerPaletteStates() {
+        for (int count : new int[]{0, 2, 3, 4, 127}) {
+            final CompoundTag trait = new CompoundTag();
+            trait.putString("name", "minecraft:multi_block");
+            final CompoundTag enabled = new CompoundTag();
+            enabled.putByte("multi_block", (byte) 1);
+            trait.put("enabled_states", enabled);
+            if (count > 0) trait.putByte("part_count", (byte) count);
+            final Map<String, Set<Tag>> properties = new java.util.LinkedHashMap<>();
+            properties.put("custom:variant", Set.of(new IntTag(3)));
+            BlockStateRewriter.addMultiBlockTrait(trait, properties);
+            assertEquals(Set.of(new IntTag(3)), properties.get("custom:variant"));
+            assertEquals(List.of(new IntTag(0), new IntTag(1), new IntTag(2), new IntTag(3))
+                .subList(0, Math.max(2, Math.min(4, count))), List.copyOf(properties.get("minecraft:multi_block_part")));
+        }
+    }
+
+    @Test
+    public void slowResourcePacksStayAliveWhileChunksArriveAndTimeOutOnStalls() {
+        final long second = 1_000_000_000L;
+        final var transfer = new ResourcePackLoadStateTracker.TransferTimeout(0);
+        assertEquals(0L, transfer.remaining(90 * second));
+        for (int time = 4; time <= 180; time += 4) {
+            assertTrue(transfer.remaining(time * second) > 0);
+            transfer.progress(time * second);
+        }
+        assertEquals(second, transfer.remaining(269 * second));
+        assertEquals(0L, transfer.remaining(270 * second));
+        assertTrue(transfer.remaining(276 * second) < -5 * second);
+    }
+
+    @Test
+    public void resourcePackTransferHasAnOverallLimitEvenWithFrequentProgress() {
+        final long second = 1_000_000_000L;
+        final var transfer = new ResourcePackLoadStateTracker.TransferTimeout(0);
+        for (int time = 1; time < 900; time++) {
+            transfer.progress(time * second);
+        }
+        assertEquals(0L, transfer.remaining(900 * second));
+    }
 
     @Test
     public void replayRequiresAnAlignedFloorInTheSameColumn() {
@@ -721,6 +767,44 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void creativeCloseBeforeBedrockOpenWaitsForTheLastSlotAndRunsOnce() {
+        final var tracker = new InventoryTracker(null);
+        final var events = new java.util.ArrayList<String>();
+        assertFalse(tracker.deferOpeningClose(menu -> fail("No menu requested")));
+        assertEquals(InventoryTracker.OpeningClick.OPEN, tracker.queueCreativeClick(menu -> events.add("stone")));
+        assertEquals(InventoryTracker.OpeningClick.QUEUED, tracker.queueCreativeClick(menu -> events.add("diamond")));
+        assertTrue(tracker.deferOpeningClose(menu -> events.add("close")));
+        assertTrue(events.isEmpty());
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        assertEquals(List.of("stone", "diamond", "close"), events);
+    }
+
+    @Test
+    public void cancelledCreativeMenuCannotCloseTheNextInventory() {
+        final var tracker = new InventoryTracker(null);
+        tracker.queueCreativeClick(menu -> fail("Stale slot change"));
+        assertTrue(tracker.deferOpeningClose(menu -> fail("Stale close")));
+        tracker.cancelOpeningClicks();
+        assertEquals(InventoryTracker.OpeningClick.OPEN, tracker.queueCreativeClick(menu -> {}));
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+    }
+
+    @Test
+    public void creativeCanClearAllPlayerSlotsBeforeOpenWithoutDroppingTheFirstBatch() {
+        final var tracker = new InventoryTracker(null);
+        final var slots = new java.util.ArrayList<Integer>();
+        for (int slot = 0; slot < 46; slot++) {
+            final int index = slot;
+            assertEquals(slot == 0 ? InventoryTracker.OpeningClick.OPEN : InventoryTracker.OpeningClick.QUEUED,
+                tracker.queueCreativeClick(menu -> slots.add(index)));
+        }
+        assertTrue(slots.isEmpty());
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        assertEquals(java.util.stream.IntStream.range(0, 46).boxed().toList(), slots);
+    }
+
+    @Test
     public void overflowingEarlyClicksResyncWithoutExecutingAPartialMove() {
         final var tracker = new InventoryTracker(null);
         for (int i = 0; i < 32; i++) {
@@ -799,6 +883,37 @@ public final class Bedrock12640WireTypesTest {
         final var next = new BlockPosition(4, 64, 0);
         assertTrue(tracker.confirm(last, false));
         assertSame(stack, tracker.trackBridgePlacement(4, last, next, 712, 4, 2, stack));
+    }
+
+    @Test
+    public void bridgeCountsSurviveDuplicateSlotsAndLateAcknowledgements() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var stack = new BedrockItem(123, (short) 0, (byte) 45);
+        stack.setNetId(1);
+        for (int i = 0; i < 6; i++) {
+            final var server = stack.copy();
+            final int confirmed = Math.max(0, i - 1);
+            server.setNetId(1 + confirmed);
+            server.setAmount(45 - confirmed);
+            if (confirmed > 0) assertTrue(tracker.confirm(new BlockPosition(confirmed, 64, 0), false));
+            final var wire = tracker.trackBridgePlacement(i + 1, new BlockPosition(i, 64, 0), new BlockPosition(i + 1, 64, 0),
+                712, i, 2, server);
+            assertEquals(45 - i, wire.amount());
+            assertEquals(server.netId(), wire.netId());
+            assertEquals(45 - confirmed, server.amount());
+        }
+    }
+
+    @Test
+    public void aReplacementStackWithTheSameCountStopsBridgePrediction() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var stack = new BedrockItem(123, (short) 0, (byte) 45);
+        stack.setNetId(1);
+        final var placed = new BlockPosition(1, 64, 0);
+        tracker.trackBridgePlacement(1, new BlockPosition(0, 64, 0), placed, 712, 0, 2, stack);
+        final var replacement = stack.copy();
+        replacement.setNetId(2);
+        assertSame(replacement, tracker.trackBridgePlacement(2, placed, new BlockPosition(2, 64, 0), 712, 1, 2, replacement));
     }
 
     @Test

@@ -34,6 +34,7 @@ import com.viaversion.viafabricplus.protocoltranslator.netty.RakNetPingEncapsula
 import com.viaversion.viafabricplus.save.SaveManager;
 import com.viaversion.viafabricplus.util.bedrock.BedrockNetherNetIdentity;
 import com.viaversion.viafabricplus.util.bedrock.BedrockHttpSignaling;
+import com.viaversion.viafabricplus.protocoltranslator.netty.BedrockJoinProgress;
 import com.viaversion.viafabricplus.util.bedrock.BedrockNetherNetIdentitySignaling;
 import com.viaversion.viafabricplus.util.bedrock.NetherNetInetSocketAddress;
 import com.viaversion.viafabricplus.util.bedrock.NetherNetJsonRpcAddress;
@@ -176,6 +177,9 @@ public abstract class MixinConnection extends SimpleChannelInboundHandler<Packet
                     if (f.isSuccess()) {
                         ViaFabricPlusImpl.impl().logger().info("NetherNet transport connected; starting Bedrock login");
                         f.channel().pipeline().remove(MessageCodec.NAME);
+                        if (netherNetAddress.httpEndpoint() != null) {
+                            f.channel().pipeline().addAfter(PacketCodec.NAME, "viafabricplus-join-progress", new BedrockJoinProgress());
+                        }
                     } else {
                         ViaFabricPlusImpl.impl().logger().warn(
                             "NetherNet transport failed before Bedrock login: {}",

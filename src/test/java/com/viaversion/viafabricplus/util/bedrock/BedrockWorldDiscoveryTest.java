@@ -356,6 +356,28 @@ public final class BedrockWorldDiscoveryTest {
         }
     }
 
+    @Test
+    void serverListPingsOnlyTheSelectedPortAndFinishesOnSilence() throws Exception {
+        try (final DatagramSocket host = new DatagramSocket(0, InetAddress.getLoopbackAddress())) {
+            host.setSoTimeout(2000);
+            final InetSocketAddress address = (InetSocketAddress) host.getLocalSocketAddress();
+            final var request = CompletableFuture.supplyAsync(() -> BedrockServerStatus.rakNetStatus(address));
+            final DatagramPacket ping = new DatagramPacket(new byte[64], 64);
+            host.receive(ping);
+            assertEquals(33, ping.getLength());
+            assertEquals(1, ping.getData()[0]);
+            final byte[] data = rakNetReply();
+            host.send(new DatagramPacket(data, data.length, ping.getSocketAddress()));
+            final var server = request.get(2, TimeUnit.SECONDS);
+            assertEquals("Cool Server", server.owner());
+            assertEquals(2, server.playerCount());
+            assertEquals(20, server.maxPlayerCount());
+
+            final var unanswered = CompletableFuture.supplyAsync(() -> BedrockServerStatus.rakNetStatus(address));
+            assertNull(unanswered.get(2, TimeUnit.SECONDS));
+        }
+    }
+
     private static byte[] rakNetReply() {
         final String motd = "MCPE;Cool Server;2168;26.40;2;20;4041827097780214558;Survival World;Survival;1;19132;19133;";
         final byte[] motdBytes = motd.getBytes(StandardCharsets.UTF_8);

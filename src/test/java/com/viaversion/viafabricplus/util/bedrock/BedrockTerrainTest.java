@@ -11,13 +11,72 @@
 
 package com.viaversion.viafabricplus.util.bedrock;
 
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 public final class BedrockTerrainTest {
+
+    @Test
+    public void bridgeUsesTheSupportFaceEvenWhenThePlayersCentreIsPastIt() {
+        final BlockPos support = new BlockPos(-12, 64, 30);
+        final Vec3 middle = Vec3.atCenterOf(support).add(0, 0.5, 0);
+        for (final Direction side : Direction.Plane.HORIZONTAL) {
+            final var hit = BedrockBridge.faceHit(support, side);
+            assertEquals(support, hit.getBlockPos());
+            assertEquals(side, hit.getDirection());
+            assertEquals(Vec3.atCenterOf(support).relative(side, 0.5), hit.getLocation());
+            final Vec3 forward = Vec3.ZERO.relative(side, 0.16);
+            final Vec3 overhang = middle.relative(side, 0.65);
+            assertTrue(BedrockBridge.approachingEdge(hit, overhang, forward));
+            assertTrue(BedrockBridge.approachingEdge(hit, middle.relative(side, 0.35), forward));
+            assertFalse(BedrockBridge.approachingEdge(hit, middle, forward));
+            assertFalse(BedrockBridge.approachingEdge(hit, overhang, Vec3.ZERO));
+            assertFalse(BedrockBridge.approachingEdge(hit, overhang, forward.scale(-1)));
+        }
+    }
+
+    @Test
+    public void fistTargetsTheMiddleOfEitherFlameButLeavesOtherOutlinesAlone() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        final var eye = new Vec3(0.5, 0.5, -2);
+        final var end = new Vec3(0.5, 0.5, 2);
+        final var ray = BedrockTerrain.fistRay(eye, end, CollisionContext.empty());
+        for (final var block : new net.minecraft.world.level.block.Block[]{Blocks.FIRE, Blocks.SOUL_FIRE}) {
+            final var shape = ray.getBlockShape(block.defaultBlockState(), EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+            assertEquals(BlockPos.ZERO, shape.clip(eye, end, BlockPos.ZERO).getBlockPos());
+        }
+        assertTrue(ray.getBlockShape(Blocks.AIR.defaultBlockState(), EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty());
+        final var slab = Blocks.STONE_SLAB.defaultBlockState();
+        assertEquals(slab.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO),
+            ray.getBlockShape(slab, EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
+    }
+
+    @Test
+    public void creativeDescentMatchesHostDragWithoutSlowingAscent() {
+        final Input descend = new Input(true, false, false, false, false, true, false);
+        double velocity = 0D;
+        for (int i = 0; i < 40; i++) {
+            velocity = BedrockTerrain.flightVerticalMotion(velocity - 0.15D, descend) * 0.6D;
+        }
+        assertEquals(-0.33D, velocity, 1E-6);
+        assertEquals(-0.07425D, BedrockTerrain.flightVerticalMotion(velocity, Input.EMPTY) * 0.6D, 1E-6);
+        assertEquals(0.225D, BedrockTerrain.flightVerticalMotion(0.225D, Input.EMPTY));
+        final Input both = new Input(false, false, false, false, true, true, false);
+        assertEquals(-0.1D, BedrockTerrain.flightVerticalMotion(-0.1D, both));
+    }
 
     @Test
     public void shoreDelayOnlyDefersJumpAndLeavesThePhysicalKeyHeld() {
