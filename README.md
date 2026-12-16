@@ -4,6 +4,9 @@ While it is built for good bedrock compatibility, it also has many other changes
 
 tested on all major bedrock servers.
 
+Warning: ViaFabricPlusPeaks is not made for Geyser, whilst Geyser works (quite well) issues may arise as I am focused on bedrock native servers and Gesyer handles things a little different.
+
+
 ## The Idea, the comfort and familiarity of your Java Edition client on nearly every version of Minecraft with exact same functionality, all your mod,shaders,resoucepacks and the same look and feel but on a different version of Minecraft behind the scenes
 no 2 mod nonsense here, works the exact same functionality as just 1 mod.
 
@@ -85,6 +88,7 @@ entity interactions, graphics, and more. In short, it recreates the classic Mine
 - Found a Bedrock fork bug? Please report it on the [fork issue tracker](https://github.com/Peaks2000/ViaFabricPlusBedrock/issues)
 - Got questions? Join the [ViaFabricPlusPeaks Discord](https://discord.gg/9caMssM2BK)
 
+
 ## Auto updates
 Very useful since Bedrock and Java versions changes so fast and ViaFabricPlusPeaks needs to update to maintain a stable bedrock experience 
 Use PeaksManager  
@@ -115,6 +119,14 @@ https://github.com/peaks2000/peaksmanager/releases
 
 - [Contribution guide & dev setup](CONTRIBUTING.md)
 - [API docs & integration examples](docs/DEVELOPER_API.md)
+
+
+## useless remarks
+the old claude folder and agents.md are from upstream, put your pichforks down.
+AI pull requests are allowed, as long as you are not "vibe coding" and actually help the model and the code is high quality.
+16/12/26 - I am really proud of 6.8.2m its great!
+
+
 
 ## Credits
 
