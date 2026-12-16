@@ -125,6 +125,9 @@ https://github.com/peaks2000/peaksmanager/releases
 ## useless remarks
 the old claude folder and agents.md are from upstream, put your pichforks down.
 AI pull requests are allowed, as long as you are not "vibe coding" and actually help the model and the code is high quality.
+16/12/26 - I am really proud of 6.8.2m its great!
+
+
 
 ## Credits
 
