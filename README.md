@@ -4,7 +4,7 @@ While it is built for good bedrock compatibility, it also has many other changes
 
 tested on all major bedrock servers.
 
-Warning: ViaFabricPlusPeaks is not made for Geyser, whilst Geyser works (quite well) issues may arise as I am focused on bedrock native servers and Gesyer handles things a little different.
+Warning: ViaFabricPlusPeaks is not made for Geyser, whilst Geyser works (quite well) issues may arise as I am focused on bedrock native servers and Gesyer handles things a little different if you report bugs, they will be fixed unless they are related to hacking and have no benift to standard players (if fixing the hack improves the experience for non hacking users I will do the fix).
 
 
 ## The Idea, the comfort and familiarity of your Java Edition client on nearly every version of Minecraft with exact same functionality, all your mod,shaders,resoucepacks and the same look and feel but on a different version of Minecraft behind the scenes
