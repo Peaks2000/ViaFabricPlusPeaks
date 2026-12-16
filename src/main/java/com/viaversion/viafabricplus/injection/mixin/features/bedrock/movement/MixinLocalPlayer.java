@@ -22,22 +22,58 @@
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LocalPlayer.class)
 public abstract class MixinLocalPlayer {
 
     @Shadow
     protected abstract boolean isSprintingPossible(final boolean allowedInShallowWater);
+
+    @WrapOperation(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;"))
+    private static HitResult targetBedrockFlames(final Entity camera, final double range, final float tickDelta, final boolean fluids,
+                                                final Operation<HitResult> original) {
+        if (!fluids && camera instanceof LocalPlayer player && player.getMainHandItem().isEmpty() && ProtocolTranslator.isBedrock()) {
+            return BedrockTerrain.pickWithFist(player, range, tickDelta);
+        }
+        return original.call(camera, range, tickDelta, fluids);
+    }
+
+    @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;aiStep()V"))
+    private void matchBedrockFlightDescent(final CallbackInfo ci) {
+        final LocalPlayer player = (LocalPlayer) (Object) this;
+        if (!player.getAbilities().flying || !ProtocolTranslator.isBedrock() || Minecraft.getInstance().getCameraEntity() != player
+            || player.isPassenger() || player.isInWater() || player.isInLava()) {
+            return;
+        }
+        final var gameMode = Minecraft.getInstance().gameMode;
+        if (gameMode == null || !gameMode.getPlayerMode().isCreative() || player.getAbilities().getFlyingSpeed() != 0.05F) {
+            return;
+        }
+
+        final Vec3 motion = player.getDeltaMovement();
+        final double vertical = BedrockTerrain.flightVerticalMotion(motion.y, player.input.keyPresses);
+        if (vertical != motion.y) {
+            player.setDeltaMovement(motion.x, vertical, motion.z);
+        }
+    }
 
     // Keep the comparison, packet and lastSentInput consistent without changing the physical keys.
     @ModifyExpressionValue(method = "sendChanges", at = @At(value = "FIELD",
