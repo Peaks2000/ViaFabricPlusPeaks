@@ -23,8 +23,10 @@ package com.viaversion.viafabricplus.util.bedrock;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 public final class BedrockBridge {
 
@@ -35,11 +37,29 @@ public final class BedrockBridge {
         return new BlockHitResult(Vec3.atCenterOf(support).relative(side, 0.5D), side, support, false);
     }
 
-    public static boolean approachingEdge(final BlockHitResult hit, final Vec3 feet, final Vec3 movement) {
+    public static boolean overlapsLastSupport(final BlockHitResult last, final BlockPos missing, final AABB bounds,
+                                              final Direction forward, final int ticks) {
+        final BlockPos support = last.getBlockPos();
+        return ticks >= 0 && ticks <= 8 && last.getDirection() == forward && support.relative(forward).equals(missing)
+            && Math.abs(bounds.minY - support.getY() - 1) < 0.001D
+            && bounds.maxX > support.getX() && bounds.minX < support.getX() + 1
+            && bounds.maxZ > support.getZ() && bounds.minZ < support.getZ() + 1;
+    }
+
+    public static boolean crossingLastPlacement(final @Nullable BlockHitResult last, final BlockHitResult current,
+                                                final int ticks, final Direction forward, final boolean movingForward) {
+        return movingForward && last != null && ticks >= 0 && ticks <= 8 && last.getDirection() == forward
+            && current.getType() == BlockHitResult.Type.BLOCK && current.getDirection() == Direction.UP
+            && (current.getBlockPos().equals(last.getBlockPos()) || current.getBlockPos().equals(last.getBlockPos().relative(forward)));
+    }
+
+    public static boolean approachingEdge(final BlockHitResult hit, final Vec3 feet, final Vec3 movement, final boolean sprinting) {
         final Direction side = hit.getDirection();
         final double forward = movement.x * side.getStepX() + movement.z * side.getStepZ();
         final double distance = (hit.getLocation().x - feet.x) * side.getStepX()
             + (hit.getLocation().z - feet.z) * side.getStepZ();
-        return forward > 0 && distance <= 0.3D;
+        // Account for the next tick of forward motion. At a sprint, waiting until the
+        // feet reach the edge can put movement ahead of the placement on the server.
+        return forward > 0 && distance <= (sprinting ? 0.5D : 0.3D) + Math.min(forward, 0.16D);
     }
 }

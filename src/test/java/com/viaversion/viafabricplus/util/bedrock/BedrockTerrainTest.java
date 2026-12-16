@@ -18,6 +18,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 public final class BedrockTerrainTest {
+
+    @Test
+    public void rejectedSupportFallbackEndsWhenTheFeetLeaveTheLedge() {
+        final var start = new BlockPos(2, 64, 0);
+        final var hit = BedrockBridge.faceHit(start, Direction.SOUTH);
+        final var feet = new AABB(2.2, 65, 0.99, 2.8, 66.8, 1.59);
+        assertTrue(BedrockBridge.overlapsLastSupport(hit, start.south(), feet, Direction.SOUTH, 4));
+        assertFalse(BedrockBridge.overlapsLastSupport(hit, start.south(), feet.move(0, 0, 0.02), Direction.SOUTH, 4));
+        assertFalse(BedrockBridge.overlapsLastSupport(hit, start.south(), feet.move(0, 0.1, 0), Direction.SOUTH, 4));
+        assertFalse(BedrockBridge.overlapsLastSupport(hit, start.east(), feet, Direction.SOUTH, 4));
+        assertFalse(BedrockBridge.overlapsLastSupport(hit, start.south(), feet, Direction.SOUTH, 9));
+    }
+
+    @Test
+    public void heldBridgeOnlyWaitsWhileCrossingTheLastPlacedBlock() {
+        final BlockPos start = new BlockPos(1, 64, 1);
+        final var last = BedrockBridge.faceHit(start, Direction.SOUTH);
+        final var top = BedrockBridge.faceHit(start.south(), Direction.UP);
+        assertTrue(BedrockBridge.crossingLastPlacement(last, top, 4, Direction.SOUTH, true));
+        assertFalse(BedrockBridge.crossingLastPlacement(null, top, 4, Direction.SOUTH, true));
+        assertFalse(BedrockBridge.crossingLastPlacement(last, top, 9, Direction.SOUTH, true));
+        assertFalse(BedrockBridge.crossingLastPlacement(last, top, 4, Direction.SOUTH, false));
+        assertFalse(BedrockBridge.crossingLastPlacement(last, top, 4, Direction.NORTH, true));
+        assertTrue(BedrockBridge.crossingLastPlacement(last, BedrockBridge.faceHit(start, Direction.UP), 4, Direction.SOUTH, true));
+        assertFalse(BedrockBridge.crossingLastPlacement(last, BedrockBridge.faceHit(start.east(), Direction.UP), 4, Direction.SOUTH, true));
+    }
 
     @Test
     public void bridgeUsesTheSupportFaceEvenWhenThePlayersCentreIsPastIt() {
@@ -39,11 +66,15 @@ public final class BedrockTerrainTest {
             assertEquals(Vec3.atCenterOf(support).relative(side, 0.5), hit.getLocation());
             final Vec3 forward = Vec3.ZERO.relative(side, 0.16);
             final Vec3 overhang = middle.relative(side, 0.65);
-            assertTrue(BedrockBridge.approachingEdge(hit, overhang, forward));
-            assertTrue(BedrockBridge.approachingEdge(hit, middle.relative(side, 0.35), forward));
-            assertFalse(BedrockBridge.approachingEdge(hit, middle, forward));
-            assertFalse(BedrockBridge.approachingEdge(hit, overhang, Vec3.ZERO));
-            assertFalse(BedrockBridge.approachingEdge(hit, overhang, forward.scale(-1)));
+            assertTrue(BedrockBridge.approachingEdge(hit, overhang, forward, false));
+            assertTrue(BedrockBridge.approachingEdge(hit, middle.relative(side, 0.35), forward, false));
+            assertTrue(BedrockBridge.approachingEdge(hit, middle.relative(side, 0.08), forward, false));
+            assertFalse(BedrockBridge.approachingEdge(hit, middle.relative(side, 0.08), forward.scale(0.25), false));
+            assertFalse(BedrockBridge.approachingEdge(hit, middle, forward, false));
+            assertTrue(BedrockBridge.approachingEdge(hit, middle, forward, true));
+            assertFalse(BedrockBridge.approachingEdge(hit, middle, Vec3.ZERO, true));
+            assertFalse(BedrockBridge.approachingEdge(hit, overhang, Vec3.ZERO, false));
+            assertFalse(BedrockBridge.approachingEdge(hit, overhang, forward.scale(-1), false));
         }
     }
 
