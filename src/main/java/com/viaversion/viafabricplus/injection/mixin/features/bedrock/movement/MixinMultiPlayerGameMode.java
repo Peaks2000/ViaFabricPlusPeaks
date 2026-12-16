@@ -12,6 +12,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -28,6 +29,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(MultiPlayerGameMode.class)
@@ -38,6 +40,76 @@ public abstract class MixinMultiPlayerGameMode {
 
     @Shadow @Final
     private Minecraft minecraft;
+
+    @Shadow
+    private BlockPos destroyBlockPos;
+
+    @Shadow
+    private float destroyProgress;
+
+    @Shadow
+    private boolean isDestroying;
+
+    @Shadow
+    private int destroyDelay;
+
+    @Shadow
+    protected abstract boolean sameDestroyTarget(BlockPos pos);
+
+    @Unique
+    private boolean viaFabricPlus$deferredEdge;
+
+    @Unique
+    private BlockPos viaFabricPlus$finishingBreak;
+
+    @Inject(method = "continueDestroyBlock", at = @At("HEAD"), cancellable = true)
+    private void debounceBedrockMiningEdge(final BlockPos pos, final Direction direction, final CallbackInfoReturnable<Boolean> cir) {
+        final boolean deferred = this.viaFabricPlus$deferredEdge;
+        this.viaFabricPlus$deferredEdge = false;
+        final LocalPlayer player = this.minecraft.player;
+        if (deferred || !this.isDestroying || this.destroyProgress <= 0F || this.destroyDelay > 0
+            || player == null || player.getAbilities().instabuild || this.destroyBlockPos.distManhattan(pos) != 1
+            || !ProtocolTranslator.isBedrock() || !this.sameDestroyTarget(this.destroyBlockPos)
+            || player.level().getBlockState(this.destroyBlockPos).isAir()) {
+            return;
+        }
+        // A one-tick edge crossing while strafing must not abort and restart both blocks.
+        // Pause without mining either target. A sustained switch proceeds next tick.
+        final var keys = player.input.keyPresses;
+        if (keys.left() != keys.right()) {
+            this.viaFabricPlus$deferredEdge = true;
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "getDestroyStage", at = @At("HEAD"), cancellable = true)
+    private void showFinalBedrockCrack(final CallbackInfoReturnable<Integer> cir) {
+        if (this.viaFabricPlus$finishingBreak != null) {
+            cir.setReturnValue(9);
+        }
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void checkBedrockBreakConfirmation(final CallbackInfo ci) {
+        final BlockPos pos = this.viaFabricPlus$finishingBreak;
+        if (pos != null && (this.destroyDelay <= 0 || this.minecraft.level == null || this.minecraft.level.getBlockState(pos).isAir())) {
+            this.viaFabricPlus$clearMiningState();
+        }
+    }
+
+    @Inject(method = {"stopDestroyBlock", "startDestroyBlock"}, at = @At("HEAD"))
+    private void resetBedrockMining(final CallbackInfo ci) {
+        this.viaFabricPlus$clearMiningState();
+    }
+
+    @Unique
+    private void viaFabricPlus$clearMiningState() {
+        this.viaFabricPlus$deferredEdge = false;
+        if (this.viaFabricPlus$finishingBreak != null && this.minecraft.player != null && this.minecraft.level != null) {
+            this.minecraft.level.destroyBlockProgress(this.minecraft.player.getId(), this.viaFabricPlus$finishingBreak, -1);
+        }
+        this.viaFabricPlus$finishingBreak = null;
+    }
 
     @Inject(method = "destroyBlock", cancellable = true, at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/level/block/Block;playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;"))
@@ -54,6 +126,11 @@ public abstract class MixinMultiPlayerGameMode {
 
         // Vanilla has validated the target. Complete its input action, but leave the block,
         // collision and break effects to the host. Instant breaks still send START only.
+        // Keep the last crack during the ordinary cooldown, without predicting air or
+        // delaying the host's confirmation. Instant breaks have no crack sequence.
+        if (this.destroyProgress >= 1F) {
+            this.viaFabricPlus$finishingBreak = pos.immutable();
+        }
         final int sequence = predictions.currentSequence();
         final var channel = connection.channel;
         channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.DEFERRED_BREAK_SEQUENCE).set(sequence));

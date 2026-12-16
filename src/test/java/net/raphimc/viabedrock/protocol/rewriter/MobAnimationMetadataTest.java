@@ -61,6 +61,17 @@ final class MobAnimationMetadataTest {
         mappingField.set(BedrockProtocol.MAPPINGS, previousMapping);
     }
 
+    @Test void vanillaBabiesUseTheirJavaDimensionsOnlyOnce() {
+        for (final var type : List.of(EntityTypes26_4.COW, EntityTypes26_4.PIG, EntityTypes26_4.CHICKEN,
+                EntityTypes26_4.ZOMBIE, EntityTypes26_4.PIGLIN, EntityTypes26_4.ZOGLIN)) {
+            assertEquals(1F, EntityMetadataRewriter.javaMobScale(type, true, 0.5F));
+            assertEquals(0.5F, EntityMetadataRewriter.javaMobScale(type, false, 0.5F));
+            assertEquals(0.75F, EntityMetadataRewriter.javaMobScale(type, true, 0.75F));
+        }
+        assertEquals(0.5F, EntityMetadataRewriter.javaMobScale(EntityTypes26_4.ARMOR_STAND, true, 0.5F));
+        assertEquals(0F, EntityMetadataRewriter.javaMobScale(EntityTypes26_4.ARMOR_STAND, false, 0F));
+    }
+
     @Test void creeperSwellingCanStartCancelAndRestart() {
         final Entity creeper = entity(EntityTypes26_4.CREEPER);
         for (boolean swelling : new boolean[]{true, false, true, false}) {

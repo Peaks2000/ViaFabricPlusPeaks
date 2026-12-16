@@ -106,7 +106,7 @@ https://github.com/peaks2000/peaksmanager/releases
 - Classic (c0.0.15 – c0.30 including [CPE](https://wiki.vg/Classic_Protocol_Extension))
 - April Fools (3D Shareware, 20w14infinite, 25w14craftmine)
 - Combat Snapshots (Combat Test 8c)
-- Bedrock Edition 26.70 (experimental; [some features are missing](https://github.com/RaphiMC/ViaBedrock#features))
+- Bedrock Edition 26.70 (https://github.com/RaphiMC/ViaBedrock#features)
 
 *[Support for new Mojang releases is usually added within a few days](https://github.com/ViaVersion/ViaVersion#snapshot-support)
 
