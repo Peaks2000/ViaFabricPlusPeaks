@@ -40,8 +40,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.raphimc.viabedrock.protocol.storage.BlockPlacementPredictionTracker;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
@@ -60,12 +62,20 @@ public abstract class MixinMultiPlayerGameMode {
         target = "Lnet/minecraft/client/multiplayer/prediction/PredictiveAction;predict(I)Lnet/minecraft/network/protocol/Packet;"))
     private Packet<?> recordBedrockUse(final PredictiveAction action, final int sequence, final Operation<Packet<?>> original,
                                        @Local final BlockStatePredictionHandler predictions) {
+        final LocalPlayer player = this.minecraft.player;
+        final boolean wasUsingItem = player != null && player.isUsingItem();
         final Packet<?> packet = original.call(action, sequence);
         if (packet instanceof ServerboundUseItemOnPacket use && use.hand() == InteractionHand.MAIN_HAND
             && use.sequence() == sequence && predictions.isPredicting()
             && !((IBlockStatePredictionHandler) predictions).viaFabricPlus$changedBlocks(sequence)) {
             final var listener = this.minecraft.getConnection();
             if (listener != null && ProtocolTranslator.isBedrock(((IConnection) listener.getConnection()).viaFabricPlus$getTargetVersion())) {
+                // Plantable food can start eating inside Java's block interaction. Bedrock needs
+                // a single item use instead. A successful planting keeps its original block packet.
+                if (player != null && !wasUsingItem && player.isUsingItem() && player.getUsedItemHand() == use.hand()
+                    && player.getUseItem().getUseAnimation() == ItemUseAnimation.EAT) {
+                    return new ServerboundUseItemPacket(use.hand(), sequence, player.getYRot(), player.getXRot());
+                }
                 // A chest interaction has no placement to wait for. Queue the hint before its
                 // packet on the same channel, without acknowledging any earlier predictions.
                 final var channel = listener.getConnection().channel;
