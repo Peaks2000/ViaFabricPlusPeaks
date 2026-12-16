@@ -90,6 +90,7 @@ import net.raphimc.viabedrock.protocol.storage.InventoryTracker;
 import net.raphimc.viabedrock.protocol.storage.MovementPredictionTracker;
 import net.raphimc.viabedrock.protocol.storage.EntityTracker;
 import net.raphimc.viabedrock.protocol.storage.PlayerChatDuplicateTracker;
+import net.raphimc.viabedrock.protocol.storage.ResourcePackLoadStateTracker;
 import net.raphimc.viabedrock.protocol.storage.ResourcePackStorage;
 import net.raphimc.viabedrock.protocol.types.BedrockTypes;
 import net.raphimc.viabedrock.protocol.types.entitydata.EntityDataType;
@@ -114,8 +115,33 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public final class Bedrock12640WireTypesTest {
+
+    @Test
+    public void slowResourcePacksStayAliveWhileChunksArriveAndTimeOutOnStalls() {
+        final long second = 1_000_000_000L;
+        final var transfer = new ResourcePackLoadStateTracker.TransferTimeout(0);
+        assertEquals(0L, transfer.remaining(90 * second));
+        for (int time = 4; time <= 180; time += 4) {
+            assertTrue(transfer.remaining(time * second) > 0);
+            transfer.progress(time * second);
+        }
+        assertEquals(second, transfer.remaining(269 * second));
+        assertEquals(0L, transfer.remaining(270 * second));
+        assertTrue(transfer.remaining(276 * second) < -5 * second);
+    }
+
+    @Test
+    public void resourcePackTransferHasAnOverallLimitEvenWithFrequentProgress() {
+        final long second = 1_000_000_000L;
+        final var transfer = new ResourcePackLoadStateTracker.TransferTimeout(0);
+        for (int time = 1; time < 900; time++) {
+            transfer.progress(time * second);
+        }
+        assertEquals(0L, transfer.remaining(900 * second));
+    }
 
     @Test
     public void replayRequiresAnAlignedFloorInTheSameColumn() {
@@ -718,6 +744,44 @@ public final class Bedrock12640WireTypesTest {
         tracker.setCurrentContainerClosed(false);
         tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
         assertEquals(List.of(1, 2), clicks);
+    }
+
+    @Test
+    public void creativeCloseBeforeBedrockOpenWaitsForTheLastSlotAndRunsOnce() {
+        final var tracker = new InventoryTracker(null);
+        final var events = new java.util.ArrayList<String>();
+        assertFalse(tracker.deferOpeningClose(menu -> fail("No menu requested")));
+        assertEquals(InventoryTracker.OpeningClick.OPEN, tracker.queueCreativeClick(menu -> events.add("stone")));
+        assertEquals(InventoryTracker.OpeningClick.QUEUED, tracker.queueCreativeClick(menu -> events.add("diamond")));
+        assertTrue(tracker.deferOpeningClose(menu -> events.add("close")));
+        assertTrue(events.isEmpty());
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        assertEquals(List.of("stone", "diamond", "close"), events);
+    }
+
+    @Test
+    public void cancelledCreativeMenuCannotCloseTheNextInventory() {
+        final var tracker = new InventoryTracker(null);
+        tracker.queueCreativeClick(menu -> fail("Stale slot change"));
+        assertTrue(tracker.deferOpeningClose(menu -> fail("Stale close")));
+        tracker.cancelOpeningClicks();
+        assertEquals(InventoryTracker.OpeningClick.OPEN, tracker.queueCreativeClick(menu -> {}));
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+    }
+
+    @Test
+    public void creativeCanClearAllPlayerSlotsBeforeOpenWithoutDroppingTheFirstBatch() {
+        final var tracker = new InventoryTracker(null);
+        final var slots = new java.util.ArrayList<Integer>();
+        for (int slot = 0; slot < 46; slot++) {
+            final int index = slot;
+            assertEquals(slot == 0 ? InventoryTracker.OpeningClick.OPEN : InventoryTracker.OpeningClick.QUEUED,
+                tracker.queueCreativeClick(menu -> slots.add(index)));
+        }
+        assertTrue(slots.isEmpty());
+        tracker.onInventoryContainerOpened(tracker.getInventoryContainer());
+        assertEquals(java.util.stream.IntStream.range(0, 46).boxed().toList(), slots);
     }
 
     @Test
