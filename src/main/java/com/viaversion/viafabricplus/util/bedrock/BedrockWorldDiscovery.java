@@ -490,20 +490,22 @@ public final class BedrockWorldDiscovery {
         }
     }
 
-    private static void discoverRakNetLanWorlds(final Map<String, BedrockWorld> worlds, final InetAddress device, final BooleanSupplier current,
-                                                 final Runnable probeNetherNet) throws InterruptedException {
+    static byte[] rakNetPing() {
         final ByteBuf ping = Unpooled.buffer(33);
-        final byte[] pingData;
         try {
             ping.writeByte(0x01);
             ping.writeLong(System.currentTimeMillis());
             ping.writeBytes(RAKNET_MAGIC);
             ping.writeLong(ThreadLocalRandom.current().nextLong());
-            pingData = ByteBufUtil.getBytes(ping);
+            return ByteBufUtil.getBytes(ping);
         } finally {
             ping.release();
         }
+    }
 
+    private static void discoverRakNetLanWorlds(final Map<String, BedrockWorld> worlds, final InetAddress device, final BooleanSupplier current,
+                                                 final Runnable probeNetherNet) throws InterruptedException {
+        final byte[] pingData = rakNetPing();
         try (final DatagramSocket socket = new DatagramSocket(null)) {
             socket.setBroadcast(true);
             socket.bind(new InetSocketAddress(0));
