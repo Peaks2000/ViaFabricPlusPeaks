@@ -13,6 +13,7 @@ package com.viaversion.viafabricplus.util.bedrock;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -23,8 +24,28 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 public final class BedrockTerrainTest {
+
+    @Test
+    public void bridgeUsesTheSupportFaceEvenWhenThePlayersCentreIsPastIt() {
+        final BlockPos support = new BlockPos(-12, 64, 30);
+        final Vec3 middle = Vec3.atCenterOf(support).add(0, 0.5, 0);
+        for (final Direction side : Direction.Plane.HORIZONTAL) {
+            final var hit = BedrockBridge.faceHit(support, side);
+            assertEquals(support, hit.getBlockPos());
+            assertEquals(side, hit.getDirection());
+            assertEquals(Vec3.atCenterOf(support).relative(side, 0.5), hit.getLocation());
+            final Vec3 forward = Vec3.ZERO.relative(side, 0.16);
+            final Vec3 overhang = middle.relative(side, 0.65);
+            assertTrue(BedrockBridge.approachingEdge(hit, overhang, forward));
+            assertTrue(BedrockBridge.approachingEdge(hit, middle.relative(side, 0.35), forward));
+            assertFalse(BedrockBridge.approachingEdge(hit, middle, forward));
+            assertFalse(BedrockBridge.approachingEdge(hit, overhang, Vec3.ZERO));
+            assertFalse(BedrockBridge.approachingEdge(hit, overhang, forward.scale(-1)));
+        }
+    }
 
     @Test
     public void fistTargetsTheMiddleOfEitherFlameButLeavesOtherOutlinesAlone() {

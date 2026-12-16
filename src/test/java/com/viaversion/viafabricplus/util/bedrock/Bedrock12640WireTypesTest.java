@@ -866,6 +866,37 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void bridgeCountsSurviveDuplicateSlotsAndLateAcknowledgements() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var stack = new BedrockItem(123, (short) 0, (byte) 45);
+        stack.setNetId(1);
+        for (int i = 0; i < 6; i++) {
+            final var server = stack.copy();
+            final int confirmed = Math.max(0, i - 1);
+            server.setNetId(1 + confirmed);
+            server.setAmount(45 - confirmed);
+            if (confirmed > 0) assertTrue(tracker.confirm(new BlockPosition(confirmed, 64, 0), false));
+            final var wire = tracker.trackBridgePlacement(i + 1, new BlockPosition(i, 64, 0), new BlockPosition(i + 1, 64, 0),
+                712, i, 2, server);
+            assertEquals(45 - i, wire.amount());
+            assertEquals(server.netId(), wire.netId());
+            assertEquals(45 - confirmed, server.amount());
+        }
+    }
+
+    @Test
+    public void aReplacementStackWithTheSameCountStopsBridgePrediction() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var stack = new BedrockItem(123, (short) 0, (byte) 45);
+        stack.setNetId(1);
+        final var placed = new BlockPosition(1, 64, 0);
+        tracker.trackBridgePlacement(1, new BlockPosition(0, 64, 0), placed, 712, 0, 2, stack);
+        final var replacement = stack.copy();
+        replacement.setNetId(2);
+        assertSame(replacement, tracker.trackBridgePlacement(2, placed, new BlockPosition(2, 64, 0), 712, 1, 2, replacement));
+    }
+
+    @Test
     public void bridgeCountsDoNotCrossSlotChangesResyncsTimeoutsOrDimensionChanges() {
         final var support = new BlockPosition(1, 64, 0);
         final var placed = new BlockPosition(2, 64, 0);
