@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package com.viaversion.viafabricplus.util.bedrock;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.awt.image.BufferedImage;
+import java.lang.reflect.Proxy;
 import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -80,6 +83,53 @@ final class BedrockPersonaGeometryTest {
         SkinData original = skin(BODY);
         SkinData missing = new SkinData(original.skinId(), "{\"geometry\":{\"default\":\"missing\"}}", original.skinData(), List.of(), null, original.geometryData(), "", "", false, true, false, false, "", "", "Wide", "#FFFFFFFF", List.of(), List.of(), false);
         assertNull(BedrockPersonaGeometry.parse(missing));
+    }
+
+    @Test void bakesLargeIndexedSkinsInOrderWithoutPaddingTheLastBatch() {
+        final var source = skin(meshBone("body", 4097) + "," + meshBone("head", 2048));
+        final var geometry = BedrockPersonaGeometry.parse(source);
+        assertNotNull(geometry);
+        final var polygons = geometry.bones().get("body").polygons();
+        assertEquals(4097, polygons.size());
+        assertEquals(2048, geometry.bones().get("head").polygons().size());
+        final var batches = BedrockPersonaGeometry.bakeMesh(polygons);
+        assertEquals(683, batches.size());
+        int index = 0;
+        for (var batch : batches) {
+            for (var polygon : batch.polygons) {
+                assertSame(polygons.get(index++), polygon);
+            }
+        }
+        assertEquals(polygons.size(), index);
+        final int[] vertices = {0};
+        final VertexConsumer sink = (VertexConsumer) Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(),
+            new Class<?>[]{VertexConsumer.class}, (proxy, method, args) -> {
+                if (method.getName().equals("addVertex")) vertices[0]++;
+                return proxy;
+            });
+        geometry.bake(false).renderToBuffer(new PoseStack(), sink, 0, 0, -1);
+        assertEquals((4097 + 2048) * 4, vertices[0]);
+    }
+
+    @Test void keepsAnEmptyMeshParentButRequiresVisibleGeometry() {
+        final String empty = "{\"name\":\"body\",\"poly_mesh\":{\"polys\":[]}}";
+        assertNull(BedrockPersonaGeometry.parse(skin(empty)));
+        final var geometry = BedrockPersonaGeometry.parse(skin(empty + "," + HEAD));
+        assertNotNull(geometry);
+        assertNotNull(geometry.bake(true).root().getChild("body").getChild("head"));
+    }
+
+    @Test void rejectsInvalidMeshIndicesAndAppliesTheFaceLimitAcrossBones() {
+        assertNull(BedrockPersonaGeometry.parse(skin(meshBone("body", 1).replace("[2,0,2]", "[3,0,2]"))));
+        assertNull(BedrockPersonaGeometry.parse(skin(meshBone("body", 8192) + "," + meshBone("head", 8193))));
+    }
+
+    private static String meshBone(final String name, final int count) {
+        final String triangle = "[[0,0,0],[1,0,1],[2,0,2]]";
+        return """
+            {"name":"%s","poly_mesh":{"normalized_uvs":true,"positions":[[0,0,0],[1,0,0],[0,1,0]],
+            "normals":[[0,0,1]],"uvs":[[0,0],[1,0],[0,1]],"polys":[%s]}}
+            """.formatted(name, (triangle + ",").repeat(count - 1) + triangle);
     }
 
     private static SkinData skin(final String bones) {

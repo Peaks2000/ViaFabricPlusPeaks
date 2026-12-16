@@ -35,7 +35,10 @@ public final class BedrockPersonaGeometry {
 
     private static final int MAX_BONES = 128;
     private static final int MAX_CUBES = 512;
-    private static final int MAX_POLYGONS = 4096;
+    // Indexed 4D skins reuse vertices across many faces. Keep the vector and JSON
+    // limits independent of the face budget, which is shared by all bones in a layer.
+    private static final int MAX_MESH_VECTORS = 16_384;
+    private static final int MAX_POLYGONS = 16_384;
     private static final int MAX_JSON_LENGTH = 1_048_576;
 
     private BedrockPersonaGeometry() {
@@ -179,6 +182,9 @@ public final class BedrockPersonaGeometry {
                 polygonCount += polygons.size();
                 bones.put(name, new Bone(name, parent, pivot, rotation, List.copyOf(cubes), polygons));
             }
+            if (trace) {
+                ViaFabricPlusImpl.impl().logger().info("Skin trace geometry slot={} cubes={} polygons={}", slot, cubeCount, polygonCount);
+            }
             require(cubeCount > 0 || polygonCount > 0);
             for (Bone bone : bones.values()) {
                 String parent = bone.parent();
@@ -206,15 +212,19 @@ public final class BedrockPersonaGeometry {
 
     private static List<ModelPart.Polygon> mesh(final JsonObject mesh, final float[] pivot, final int width,
                                                  final int height, final int uvFrames, final int remainingPolygons) {
+        final JsonElement definition = mesh.get("polys");
+        if (definition.isJsonArray()) {
+            // An empty mesh contributes no faces, but its bone can still have children.
+            if (definition.getAsJsonArray().isEmpty()) return List.of();
+            require(definition.getAsJsonArray().size() <= remainingPolygons);
+        }
         final boolean normalized = mesh.has("normalized_uvs") && mesh.get("normalized_uvs").getAsBoolean();
         final float[][] positions = meshVectors(mesh, "positions", 3, 256);
         final float[][] normals = meshVectors(mesh, "normals", 3, 1.001F);
         final float[][] uvs = meshVectors(mesh, "uvs", 2, normalized ? 1.001F : Math.max(width, height * uvFrames));
-        final JsonElement definition = mesh.get("polys");
         final List<ModelPart.Polygon> polygons = new ArrayList<>();
         if (definition.isJsonArray()) {
             final JsonArray faces = definition.getAsJsonArray();
-            require(!faces.isEmpty() && faces.size() <= remainingPolygons);
             for (final JsonElement face : faces) {
                 final JsonArray entries = face.getAsJsonArray();
                 require(entries.size() == 3 || entries.size() == 4);
@@ -249,7 +259,7 @@ public final class BedrockPersonaGeometry {
 
     private static float[][] meshVectors(final JsonObject mesh, final String key, final int size, final float limit) {
         final JsonArray entries = mesh.getAsJsonArray(key);
-        require(entries != null && !entries.isEmpty() && entries.size() <= MAX_POLYGONS * 4);
+        require(entries != null && !entries.isEmpty() && entries.size() <= MAX_MESH_VECTORS);
         final float[][] result = new float[entries.size()][size];
         for (int i = 0; i < entries.size(); i++) {
             final JsonArray entry = entries.get(i).getAsJsonArray();
@@ -440,15 +450,7 @@ public final class BedrockPersonaGeometry {
                     pose(part, pivot[0] - bone.pivot()[0], bone.pivot()[1] - pivot[1], pivot[2] - bone.pivot()[2], cube.rotation());
                     childParts.put("cube_" + index++, part);
                 }
-                final List<ModelPart.Cube> meshFaces = new ArrayList<>(bone.polygons().size());
-                for (final ModelPart.Polygon polygon : bone.polygons()) {
-                    // ModelPart batches quads in cube slots. Replace the placeholder face with the wire polygon.
-                    final ModelPart.Cube face = new ModelPart.Cube(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                        false, 1, 1, EnumSet.of(Direction.NORTH));
-                    face.polygons[0] = polygon;
-                    meshFaces.add(face);
-                }
-                final ModelPart part = new ModelPart(meshFaces, childParts);
+                final ModelPart part = new ModelPart(bakeMesh(bone.polygons()), childParts);
                 final Bone parent = bone.parent() == null ? null : bones.get(bone.parent());
                 final float[] pivot = bone.pivot();
                 pose(part, pivot[0] - (parent == null ? 0 : parent.pivot()[0]),
@@ -463,6 +465,24 @@ public final class BedrockPersonaGeometry {
             }
             return new CreatorModel(new ModelPart(List.of(), roots), parts, slim);
         }
+    }
+
+    // Minecraft allocates one polygon slot per direction. Fill every slot in order,
+    // including the smaller last batch, without adding placeholder faces to the mesh.
+    static List<ModelPart.Cube> bakeMesh(final List<ModelPart.Polygon> polygons) {
+        if (polygons.isEmpty()) return List.of();
+        final Direction[] directions = Direction.values();
+        final List<ModelPart.Cube> batches = new ArrayList<>(Math.ceilDiv(polygons.size(), directions.length));
+        for (int i = 0; i < polygons.size(); i += directions.length) {
+            final int count = Math.min(directions.length, polygons.size() - i);
+            final ModelPart.Cube batch = new ModelPart.Cube(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                false, 1, 1, EnumSet.range(directions[0], directions[count - 1]));
+            for (int j = 0; j < count; j++) {
+                batch.polygons[j] = polygons.get(i + j);
+            }
+            batches.add(batch);
+        }
+        return batches;
     }
 
     private static EnumSet<Direction> faceDirections(final Cube cube) {

@@ -47,6 +47,27 @@ final class JoinRespawnTest {
         assertFalse(player.isDeadOnJoin());
     }
 
+    @Test
+    void onlyOneRequestUntilHealthIsRestored() {
+        health(20F);
+        player.setInitiallySpawned();
+        health(0F);
+        assertTrue(player.beginRespawnRequest());
+        health(0F);
+        assertFalse(player.beginRespawnRequest());
+        health(20F);
+        health(0F);
+        assertTrue(player.beginRespawnRequest());
+    }
+
+    @Test
+    void onlyImplicitDeathTransfersOmitTheLoadingScreenPair() {
+        assertFalse(new ClientPlayerEntity.DimensionChangeInfo(null, true).usesLoadingScreen());
+        assertTrue(new ClientPlayerEntity.DimensionChangeInfo(0L, true).usesLoadingScreen());
+        assertTrue(new ClientPlayerEntity.DimensionChangeInfo(1L, false).usesLoadingScreen());
+        assertTrue(new ClientPlayerEntity.DimensionChangeInfo(null).usesLoadingScreen());
+    }
+
     private void health(float value) {
         player.setHealth(value);
         player.trackJoinHealth(value);
