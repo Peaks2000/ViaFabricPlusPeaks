@@ -23,6 +23,10 @@ package com.viaversion.viafabricplus.injection.mixin.features.v26_2;
 
 import com.viaversion.viafabricplus.injection.access.v26_2.IBlockStatePredictionHandler;
 import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -39,14 +43,20 @@ public abstract class MixinBlockStatePredictionHandler implements IBlockStatePre
     @Unique
     private int viaFabricPlus$lastBlockChange;
 
+    @Unique
+    private BlockPos viaFabricPlus$firstChangedBlock;
+
     @Inject(method = "retainKnownServerState", at = @At("HEAD"))
-    private void recordBlockChange(final CallbackInfo ci) {
-        this.viaFabricPlus$lastBlockChange = this.currentSequence();
+    private void recordBlockChange(final BlockPos pos, final BlockState state, final LocalPlayer player, final CallbackInfo ci) {
+        if (this.viaFabricPlus$lastBlockChange != this.currentSequence() || this.viaFabricPlus$firstChangedBlock == null) {
+            this.viaFabricPlus$lastBlockChange = this.currentSequence();
+            this.viaFabricPlus$firstChangedBlock = pos.immutable();
+        }
     }
 
     @Override
-    public boolean viaFabricPlus$changedBlocks(final int sequence) {
-        return this.viaFabricPlus$lastBlockChange == sequence;
+    public @Nullable BlockPos viaFabricPlus$firstChangedBlock(final int sequence) {
+        return this.viaFabricPlus$lastBlockChange == sequence ? this.viaFabricPlus$firstChangedBlock : null;
     }
 
 }

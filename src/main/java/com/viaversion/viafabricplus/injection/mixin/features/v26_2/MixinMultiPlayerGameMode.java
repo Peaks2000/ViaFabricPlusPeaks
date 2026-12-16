@@ -44,6 +44,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.level.block.Block;
 import net.raphimc.viabedrock.protocol.storage.BlockPlacementPredictionTracker;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
@@ -66,10 +67,21 @@ public abstract class MixinMultiPlayerGameMode {
         final boolean wasUsingItem = player != null && player.isUsingItem();
         final Packet<?> packet = original.call(action, sequence);
         if (packet instanceof ServerboundUseItemOnPacket use && use.hand() == InteractionHand.MAIN_HAND
-            && use.sequence() == sequence && predictions.isPredicting()
-            && !((IBlockStatePredictionHandler) predictions).viaFabricPlus$changedBlocks(sequence)) {
+            && use.sequence() == sequence && predictions.isPredicting()) {
             final var listener = this.minecraft.getConnection();
             if (listener != null && ProtocolTranslator.isBedrock(((IConnection) listener.getConnection()).viaFabricPlus$getTargetVersion())) {
+                final var channel = listener.getConnection().channel;
+                final BlockPos target = ((IBlockStatePredictionHandler) predictions).viaFabricPlus$firstChangedBlock(sequence);
+                if (target != null) {
+                    // Preserve the state Java actually placed, including orientation. The next
+                    // click can use it as support before the first Bedrock update arrives.
+                    if (player != null) {
+                        final int state = Block.getId(player.level().getBlockState(target));
+                        final int[] hint = {sequence, target.getX(), target.getY(), target.getZ(), state};
+                        channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.PLACED_STATE).set(hint));
+                    }
+                    return packet;
+                }
                 // Plantable food can start eating inside Java's block interaction. Bedrock needs
                 // a single item use instead. A successful planting keeps its original block packet.
                 if (player != null && !wasUsingItem && player.isUsingItem() && player.getUsedItemHand() == use.hand()
@@ -78,7 +90,6 @@ public abstract class MixinMultiPlayerGameMode {
                 }
                 // A chest interaction has no placement to wait for. Queue the hint before its
                 // packet on the same channel, without acknowledging any earlier predictions.
-                final var channel = listener.getConnection().channel;
                 channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.UNCHANGED_USE_SEQUENCE).set(sequence));
             }
         }

@@ -46,6 +46,12 @@ public abstract class MixinMinecraft {
     @Unique
     private @Nullable BlockHitResult viaFabricPlus$bridgeHit;
 
+    @Unique
+    private @Nullable BlockHitResult viaFabricPlus$lastHeldBridge;
+
+    @Unique
+    private int viaFabricPlus$lastBridgeTick;
+
     @ModifyExpressionValue(method = "pick(F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;raycastHitResult(FLnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/HitResult;"))
     private HitResult bedrockReachAroundRaycast(HitResult hitResult) {
         this.viaFabricPlus$bridgeHit = null;
@@ -57,7 +63,17 @@ public abstract class MixinMinecraft {
 
         // At a ledge the player's centre can already be over air while their feet still
         // overlap the last block. Use the collision support, including on diagonal edges.
-        final BlockPos support = entity.mainSupportingBlockPos.orElseGet(entity::getOnPosLegacy);
+        BlockPos support = entity.mainSupportingBlockPos.orElseGet(entity::getOnPosLegacy);
+        // The host can reject a placement just before pick(), one tick before the
+        // cached support is recomputed. Only use a solid block still under the feet.
+        final BlockHitResult last = this.viaFabricPlus$lastHeldBridge;
+        if (last != null && entity.level().getBlockState(support).isAir()
+            && entity instanceof LocalPlayer player && player.input.keyPresses.forward()
+            && !player.input.keyPresses.jump() && ((Minecraft) (Object) this).options.keyUse.isDown()
+            && BedrockBridge.overlapsLastSupport(last, support, player.getBoundingBox(), player.getDirection(),
+                player.tickCount - this.viaFabricPlus$lastBridgeTick)) {
+            support = last.getBlockPos();
+        }
         final var state = entity.level().getBlockState(support);
         if (state.isAir() || state.getCollisionShape(entity.level(), support).isEmpty()) return hitResult;
         this.viaFabricPlus$bridgeHit = BedrockBridge.faceHit(support, entity.getDirection());
@@ -67,16 +83,29 @@ public abstract class MixinMinecraft {
     @ModifyExpressionValue(method = "handleKeybinds", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;rightClickDelay:I"))
     private int bedrockHeldBridgeDelay(final int delay) {
         final BlockHitResult hit = this.viaFabricPlus$bridgeHit;
-        if (delay != 1 || hit == null || !ProtocolTranslator.isBedrock()) return delay;
+        if (delay > 1 || !ProtocolTranslator.isBedrock()) return delay;
         final Minecraft game = (Minecraft) (Object) this;
         final LocalPlayer player = game.player;
-        if (player == null || player != this.getCameraEntity() || game.hitResult != hit
-            || !(player.getMainHandItem().getItem() instanceof BlockItem)
-            || !player.level().getBlockState(hit.getBlockPos().relative(hit.getDirection())).isAir()) return delay;
+        if (player == null || player != this.getCameraEntity() || !(player.getMainHandItem().getItem() instanceof BlockItem)) return delay;
+
+        if (hit == null || game.hitResult != hit) {
+            // After a setback the crosshair can land on top of the last bridge block.
+            // Defer only held repeats there. A new click still uses vanilla targeting.
+            if (delay == 0 && !player.input.keyPresses.jump() && game.hitResult instanceof BlockHitResult current
+                && BedrockBridge.crossingLastPlacement(this.viaFabricPlus$lastHeldBridge, current,
+                    player.tickCount - this.viaFabricPlus$lastBridgeTick, player.getDirection(), player.input.keyPresses.forward())) {
+                return 1;
+            }
+            return delay;
+        }
+        if (!player.level().getBlockState(hit.getBlockPos().relative(hit.getDirection())).isAir()) return delay;
 
         // Sprinting can cross a whole block in less than four ticks. Only allow the
         // existing held-use path one tick earlier when approaching an exposed edge.
-        return BedrockBridge.approachingEdge(hit, player.position(), player.getDeltaMovement()) ? 0 : delay;
+        if (delay == 1 && !BedrockBridge.approachingEdge(hit, player.position(), player.getDeltaMovement(), player.isSprinting())) return delay;
+        this.viaFabricPlus$lastHeldBridge = hit;
+        this.viaFabricPlus$lastBridgeTick = player.tickCount;
+        return 0;
     }
 
 }

@@ -21,8 +21,11 @@
 
 package com.viaversion.viafabricplus.injection.access.v26_2;
 
+import net.minecraft.core.BlockPos;
+import org.jetbrains.annotations.Nullable;
+
 public interface IBlockStatePredictionHandler {
 
-    boolean viaFabricPlus$changedBlocks(int sequence);
+    @Nullable BlockPos viaFabricPlus$firstChangedBlock(int sequence);
 
 }

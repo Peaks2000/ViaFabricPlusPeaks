@@ -868,6 +868,67 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void placementHintsOnlyApplyToThePredictedPositionAndSequence() {
+        final var target = new BlockPosition(-12, 80, 37);
+        final int[] hint = {23, -12, 80, 37, 456};
+        assertEquals(456, BlockPlacementPredictionTracker.placedJavaState(hint, 23, target));
+        assertEquals(-1, BlockPlacementPredictionTracker.placedJavaState(hint, 24, target));
+        assertEquals(-1, BlockPlacementPredictionTracker.placedJavaState(hint, 23, new BlockPosition(-12, 81, 37)));
+        assertEquals(-1, BlockPlacementPredictionTracker.placedJavaState(null, 23, target));
+        assertEquals(-1, BlockPlacementPredictionTracker.placedJavaState(new int[4], 23, target));
+    }
+
+    @Test
+    public void rejectedBridgeSupportStopsPredictionWithoutWaitingForTimeout() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var start = new BlockPosition(0, 64, 0);
+        final var target = new BlockPosition(1, 64, 0);
+        tracker.trackPlacement(10, start, target, 712, 0);
+        assertEquals(9, tracker.requestAcknowledgement(10));
+        assertEquals(712, tracker.predictedBlockState(target, 7, 7, 1));
+        assertFalse(tracker.resolveBlockUpdate(start, true));
+        assertTrue(tracker.resolveBlockUpdate(target, true));
+        assertEquals(7, tracker.predictedBlockState(target, 7, 7, 2));
+        assertEquals(10, tracker.pollAcknowledgement());
+        assertFalse(tracker.resolveBlockUpdate(target, true));
+        assertTrue(tracker.expire(100).resyncPositions().isEmpty());
+    }
+
+    @Test
+    public void breakConfirmationDoesNotCancelRebuildingTheSamePosition() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var target = new BlockPosition(1, 64, 0);
+        tracker.trackBreaking(10, target, 0);
+        tracker.trackPlacement(11, new BlockPosition(0, 64, 0), target, 712, 1);
+        assertEquals(9, tracker.requestAcknowledgement(11));
+        assertTrue(tracker.resolveBlockUpdate(target, true));
+        assertEquals(10, tracker.pollAcknowledgement());
+        assertEquals(712, tracker.predictedBlockState(target, 7, 7, 2));
+        assertTrue(tracker.resolveBlockUpdate(target, false));
+        assertEquals(11, tracker.pollAcknowledgement());
+    }
+
+    @Test
+    public void turningALogBridgeKeepsTheStackCountAndEachSupportsOwnAxis() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var stack = new BedrockItem(123, (short) 0, (byte) 32);
+        stack.setNetId(55);
+        final var start = new BlockPosition(0, 64, 0);
+        final var east = new BlockPosition(1, 64, 0);
+        final var south = new BlockPosition(1, 64, 1);
+        final int air = 7, xAxis = -712, zAxis = 714;
+        tracker.trackBridgePlacement(1, start, east, xAxis, 0, 2, stack);
+        final var wire = tracker.trackBridgePlacement(2, east, south, zAxis, 1, 2, stack);
+        assertEquals(31, wire.amount());
+        assertEquals(32, stack.amount());
+        assertEquals(xAxis, tracker.predictedBlockState(east, air, air, 2));
+        assertEquals(zAxis, tracker.predictedBlockState(south, air, air, 2));
+        assertEquals(99, tracker.predictedBlockState(south, 99, air, 2));
+        assertEquals(air, tracker.predictedBlockState(east, air, air, 100));
+        assertEquals(air, tracker.predictedBlockState(south, air, air, 101));
+    }
+
+    @Test
     public void survivalBridgeUsesRemainingCountsWithoutChangingTheAuthoritativeStack() {
         final var tracker = new BlockPlacementPredictionTracker(100);
         final var stack = new BedrockItem(123, (short) 0, (byte) 32);
