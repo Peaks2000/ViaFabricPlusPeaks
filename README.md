@@ -89,6 +89,7 @@ entity interactions, graphics, and more. In short, it recreates the classic Mine
 - Found a Bedrock fork bug? Please report it on the [fork issue tracker](https://github.com/Peaks2000/ViaFabricPlusBedrock/issues)
 - Got questions? Join the [ViaFabricPlusPeaks Discord](https://discord.gg/9caMssM2BK)
 
+
 ## Auto updates
 Very useful since Bedrock and Java versions changes so fast and ViaFabricPlusPeaks needs to update to maintain a stable bedrock experience 
 Use PeaksManager  
@@ -119,6 +120,11 @@ https://github.com/peaks2000/peaksmanager/releases
 
 - [Contribution guide & dev setup](CONTRIBUTING.md)
 - [API docs & integration examples](docs/DEVELOPER_API.md)
+
+
+## useless remarks
+the old claude folder and agents.md are from upstream, put your pichforks down.
+AI pull requests are allowed, as long as you are not "vibe coding" and actually help the model and the code is high quality.
 
 ## Credits
 
