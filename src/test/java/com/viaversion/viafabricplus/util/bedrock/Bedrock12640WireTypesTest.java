@@ -164,6 +164,50 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void waterHitDoesNotReplayTheSameImpulseTwice() {
+        final var before = new Position3f(94.5F, 202.62F, 103.07252F);
+        final var current = new Position3f(94.31718F, 203.33498F, 102.50026F);
+        final var host = new Position3f(94.31798F, 203.33163F, 102.31043F);
+        final var velocity = new Position3f(-0.06434F, 0.2443F, -0.19188F);
+        for (boolean impulse : new boolean[]{false, true}) {
+            final var tracker = new MovementPredictionTracker();
+            tracker.record(187L, before, Position3f.ZERO, true, false, true, 20);
+            if (impulse) {
+                tracker.noteExternalMotion(185L, 187L, true);
+            }
+            tracker.record(189L, current, current.subtract(before), false, false, true, 20);
+            final var result = tracker.replay(187L, host, velocity, false, 189L, current, false, false, false, true);
+            assertEquals(impulse, result.waterImpulse());
+            assertEquals(impulse ? host.z() : host.z() + current.z() - before.z(), result.position().z(), 0.0001F);
+            assertEquals(impulse ? host.y() : current.y(), result.position().y(), 0.0001F);
+            assertEquals(impulse, tracker.takeExternalMotionCorrection(187L, 189L));
+            final var repeat = tracker.replay(187L, host, velocity, false, 189L, result.position(), false, false, false, true);
+            assertFalse(repeat.waterImpulse());
+            assertEquals(result.position(), repeat.position());
+        }
+    }
+
+    @Test
+    public void surfaceImpulseRequiresAlignedMotionWithoutWallOrLanding() {
+        final var before = new Position3f(121.405F, 205.933F, 108.518F);
+        final var current = new Position3f(121.245F, 206.382F, 108.161F);
+        final var host = new Position3f(121.184F, 205.298F, 107.508F);
+        for (int scenario = 0; scenario < 6; scenario++) {
+            final var tracker = new MovementPredictionTracker();
+            tracker.recordWaterContact(722L);
+            assertTrue(tracker.recentlyInWater(725L));
+            assertFalse(tracker.recentlyInWater(726L));
+            tracker.noteExternalMotion(scenario == 4 ? 720L : 722L, 725L, scenario != 5);
+            tracker.record(727L, before, Position3f.ZERO, false, false, false, 20);
+            final var velocity = new Position3f(-0.06F, 0F, scenario == 3 ? 0.107F : -0.107F);
+            final var result = tracker.replay(727L, host, velocity, false, 729L, current, scenario == 1, scenario == 2, false, false);
+            assertEquals(scenario == 0, result.waterImpulse());
+            tracker.reset(725L);
+            assertFalse(tracker.recentlyInWater(725L));
+        }
+    }
+
+    @Test
     public void knockbackVelocityReconcilesOnceWithARecentPostImpulseCorrection() {
         final var tracker = new MovementPredictionTracker();
         tracker.noteExternalMotion(100L, 101L);

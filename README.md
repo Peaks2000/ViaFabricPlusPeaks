@@ -13,6 +13,7 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
     -In server lists added a menu for LAN worlds and XBOX friends
     -Fixed bedrock crafting
     -Fixed creative menu
+    -locator bar
     -Patches bugs from upstream in regards to Realms support
     -Support for bedrock addons and some custom server elements.
     -Supports bedrock skins and even their oddities such as animations in a lightweight manner without messing with Java edition's rendering
