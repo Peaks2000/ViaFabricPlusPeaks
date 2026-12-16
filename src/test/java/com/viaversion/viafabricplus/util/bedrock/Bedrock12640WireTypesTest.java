@@ -12,6 +12,8 @@
 package com.viaversion.viafabricplus.util.bedrock;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.IntTag;
+import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.VillagerData;
@@ -118,6 +120,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 public final class Bedrock12640WireTypesTest {
+
+    @Test
+    public void multiBlockTraitsUseTheNetworkPartCountAndIntegerPaletteStates() {
+        for (int count : new int[]{0, 2, 3, 4, 127}) {
+            final CompoundTag trait = new CompoundTag();
+            trait.putString("name", "minecraft:multi_block");
+            final CompoundTag enabled = new CompoundTag();
+            enabled.putByte("multi_block", (byte) 1);
+            trait.put("enabled_states", enabled);
+            if (count > 0) trait.putByte("part_count", (byte) count);
+            final Map<String, Set<Tag>> properties = new java.util.LinkedHashMap<>();
+            properties.put("custom:variant", Set.of(new IntTag(3)));
+            BlockStateRewriter.addMultiBlockTrait(trait, properties);
+            assertEquals(Set.of(new IntTag(3)), properties.get("custom:variant"));
+            assertEquals(List.of(new IntTag(0), new IntTag(1), new IntTag(2), new IntTag(3))
+                .subList(0, Math.max(2, Math.min(4, count))), List.copyOf(properties.get("minecraft:multi_block_part")));
+        }
+    }
 
     @Test
     public void slowResourcePacksStayAliveWhileChunksArriveAndTimeOutOnStalls() {

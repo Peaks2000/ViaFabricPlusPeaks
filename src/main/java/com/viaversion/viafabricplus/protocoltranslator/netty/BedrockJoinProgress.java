@@ -6,7 +6,10 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPromise;
+import io.netty.handler.timeout.ReadTimeoutHandler;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongConsumer;
 import net.raphimc.viabedrock.protocol.ClientboundBedrockPackets;
 import net.raphimc.viabedrock.protocol.ServerboundBedrockPackets;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.DisconnectFailReason;
@@ -20,6 +23,43 @@ public final class BedrockJoinProgress extends ChannelDuplexHandler {
     private final long started = System.nanoTime();
     private long lastProgress = started;
     private String stage = "transport connected";
+
+    private ScheduledFuture<?> nextSample;
+    private long lastBytes = -1;
+    private long samplingStarted;
+
+    public interface TransferStats {
+        void sampleReceivedBytes(LongConsumer result);
+    }
+
+    // NetherNet reassembles a batch before it fires channelRead. A large StartGame
+    // can take longer than the entire Java read timeout even on a healthy channel.
+    private void sampleTransfer(final ChannelHandlerContext ctx, final TransferStats stats) {
+        if (!ctx.channel().isActive() || ctx.isRemoved()
+            || System.nanoTime() - samplingStarted >= TimeUnit.MINUTES.toNanos(3)) return;
+        try {
+            stats.sampleReceivedBytes(bytes -> ctx.executor().execute(() -> {
+                if (ctx.isRemoved() || !ctx.channel().isActive()) return;
+                if (lastBytes < 0) {
+                    lastBytes = bytes;
+                } else if (bytes - lastBytes >= 16 * 1024) {
+                    // Ignore small control messages and keepalives. Leave the client's
+                    // timeout handler and its configured idle interval in place.
+                    lastBytes = bytes;
+                    final ReadTimeoutHandler timeout = ctx.pipeline().get(ReadTimeoutHandler.class);
+                    if (timeout != null) timeout.resetReadTimeout();
+                }
+                nextSample = ctx.executor().schedule(() -> sampleTransfer(ctx, stats), 2, TimeUnit.SECONDS);
+            }));
+        } catch (RuntimeException unavailable) {
+            LOGGER.debug("NetherNet join statistics unavailable", unavailable);
+        }
+    }
+
+    @Override
+    public void handlerRemoved(final ChannelHandlerContext ctx) {
+        if (nextSample != null) nextSample.cancel(false);
+    }
 
     private void progress(final String stage) {
         this.stage = stage;
@@ -44,6 +84,10 @@ public final class BedrockJoinProgress extends ChannelDuplexHandler {
                 progress("received pack list");
             } else if (id == ClientboundBedrockPackets.RESOURCE_PACK_STACK.getId()) {
                 progress("received pack stack");
+                if (samplingStarted == 0 && ctx.channel() instanceof TransferStats stats) {
+                    samplingStarted = System.nanoTime();
+                    sampleTransfer(ctx, stats);
+                }
             } else if (id == ClientboundBedrockPackets.START_GAME.getId()) {
                 progress("received StartGame");
                 ctx.pipeline().remove(this);
