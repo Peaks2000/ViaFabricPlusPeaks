@@ -499,6 +499,7 @@
     "features.bedrock.inventory.MixinInventoryScreen",
     "features.bedrock.visual.MixinHud",
     "features.bedrock.movement.MixinEntity",
+    "features.bedrock.movement.MixinEntityFluidInteraction",
     "features.bedrock.movement.MixinHoneyBlock",
     "features.bedrock.movement.MixinLivingEntity",
     "features.bedrock.movement.MixinMinecraft",
