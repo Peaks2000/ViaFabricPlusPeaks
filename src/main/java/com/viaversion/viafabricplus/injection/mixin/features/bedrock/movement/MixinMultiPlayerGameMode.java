@@ -67,19 +67,25 @@ public abstract class MixinMultiPlayerGameMode {
         final boolean deferred = this.viaFabricPlus$deferredEdge;
         this.viaFabricPlus$deferredEdge = false;
         final LocalPlayer player = this.minecraft.player;
-        if (deferred || !this.isDestroying || this.destroyProgress <= 0F || this.destroyDelay > 0
-            || player == null || player.getAbilities().instabuild || this.destroyBlockPos.distManhattan(pos) != 1
-            || !ProtocolTranslator.isBedrock() || !this.sameDestroyTarget(this.destroyBlockPos)
-            || player.level().getBlockState(this.destroyBlockPos).isAir()) {
+        if (deferred || !this.isDestroying || this.destroyBlockPos.distManhattan(pos) != 1
+            || !this.viaFabricPlus$canPauseBreak(player)) {
             return;
         }
-        // A one-tick edge crossing while strafing must not abort and restart both blocks.
+        // Briefly crossing a block edge is common while strafing or just before the final hit.
         // Pause without mining either target. A sustained switch proceeds next tick.
         final var keys = player.input.keyPresses;
-        if (keys.left() != keys.right()) {
+        if (keys.left() != keys.right() || this.destroyProgress >= 0.8F) {
             this.viaFabricPlus$deferredEdge = true;
             cir.setReturnValue(false);
         }
+    }
+
+    @Unique
+    private boolean viaFabricPlus$canPauseBreak(final LocalPlayer player) {
+        return this.isDestroying && this.destroyProgress > 0F && this.destroyDelay <= 0
+            && player != null && !player.getAbilities().instabuild && ProtocolTranslator.isBedrock()
+            && this.sameDestroyTarget(this.destroyBlockPos) && player.isWithinBlockInteractionRange(this.destroyBlockPos, 0D)
+            && !player.level().getBlockState(this.destroyBlockPos).isAir();
     }
 
     @Inject(method = "getDestroyStage", at = @At("HEAD"), cancellable = true)
@@ -97,8 +103,23 @@ public abstract class MixinMultiPlayerGameMode {
         }
     }
 
-    @Inject(method = {"stopDestroyBlock", "startDestroyBlock"}, at = @At("HEAD"))
-    private void resetBedrockMining(final CallbackInfo ci) {
+    @Inject(method = "stopDestroyBlock", at = @At("HEAD"), cancellable = true)
+    private void pauseBriefBedrockMiss(final CallbackInfo ci) {
+        // A miss reaches stopDestroyBlock directly. Share the one-tick allowance with
+        // adjacent targets, and always honour a real release or a switch to an entity.
+        if (!this.viaFabricPlus$deferredEdge && this.destroyProgress >= 0.8F
+            && this.minecraft.options.keyAttack.isDown() && this.minecraft.gui.screen() == null
+            && this.minecraft.hitResult != null && this.minecraft.hitResult.getType() == HitResult.Type.MISS
+            && this.viaFabricPlus$canPauseBreak(this.minecraft.player)) {
+            this.viaFabricPlus$deferredEdge = true;
+            ci.cancel();
+            return;
+        }
+        this.viaFabricPlus$clearMiningState();
+    }
+
+    @Inject(method = "startDestroyBlock", at = @At("HEAD"))
+    private void resetBedrockMining(final CallbackInfoReturnable<Boolean> cir) {
         this.viaFabricPlus$clearMiningState();
     }
 
