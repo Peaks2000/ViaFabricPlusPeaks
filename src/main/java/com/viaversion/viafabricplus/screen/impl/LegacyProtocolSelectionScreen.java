@@ -28,6 +28,8 @@ import com.viaversion.viafabricplus.screen.VFPList;
 import com.viaversion.viafabricplus.screen.VFPListEntry;
 import com.viaversion.viafabricplus.screen.VFPScreen;
 import com.viaversion.viafabricplus.screen.impl.protocol.ProtocolCategory;
+import com.viaversion.viafabricplus.screen.impl.protocol.ProtocolChoice;
+import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import java.awt.Color;
@@ -102,9 +104,11 @@ public final class LegacyProtocolSelectionScreen extends VFPScreen {
             }
             final var versions = ProtocolCategory.selectableVersions();
             if (!versions.contains(ProtocolTranslation.AUTO_DETECT_VERSION)) {
-                this.addEntry(new ProtocolSlot(ProtocolTranslation.AUTO_DETECT_VERSION));
+                this.addEntry(new ProtocolSlot(new ProtocolChoice(ProtocolTranslation.AUTO_DETECT_VERSION, null)));
             }
-            versions.stream().map(ProtocolSlot::new).forEach(this::addEntry);
+            final boolean showTransports = !perServer && BedrockSettings.INSTANCE.advancedMode.isActive();
+            versions.stream().flatMap(version -> ProtocolChoice.forVersion(version, showTransports).stream())
+                .map(ProtocolSlot::new).forEach(this::addEntry);
             if (!perServer) {
                 this.initScrollY(globalScrollAmount);
             }
@@ -142,32 +146,34 @@ public final class LegacyProtocolSelectionScreen extends VFPScreen {
 
     private final class ProtocolSlot extends VFPListEntry {
 
-        private final ProtocolVersion version;
+        private final ProtocolChoice choice;
+        private final Component label;
 
-        private ProtocolSlot(final ProtocolVersion version) {
-            this.version = version;
+        private ProtocolSlot(final ProtocolChoice choice) {
+            this.choice = choice;
+            this.label = choice.label();
         }
 
         @Override
         public Component getNarration() {
-            return Component.nullToEmpty(this.version.getName());
+            return this.label;
         }
 
         @Override
         public void mappedMouseClicked(final double mouseX, final double mouseY, final int button) {
             if (selectable.getAsBoolean()) {
-                selectionConsumer.accept(this.version);
+                this.choice.select(selectionConsumer);
             }
         }
 
         @Override
         public void extractContent(final @NonNull GuiGraphicsExtractor graphics, final boolean hovered) {
-            Color color = selectionPredicate.test(this.version) ? Color.GREEN : (perServer ? Color.WHITE : Color.RED);
+            Color color = selectionPredicate.test(this.choice.version()) && this.choice.matchesTransport() ? Color.GREEN : (perServer ? Color.WHITE : Color.RED);
             if (!selectable.getAsBoolean()) {
                 color = color.darker();
             }
             final Font font = Minecraft.getInstance().font;
-            graphics.centeredText(font, this.version.getName(), this.getContentXMiddle(),
+            graphics.centeredText(font, this.label, this.getContentXMiddle(),
                 this.getContentYMiddle() - font.lineHeight / 2, color.getRGB());
         }
 

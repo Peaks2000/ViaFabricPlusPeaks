@@ -128,6 +128,10 @@ public final class BedrockSettings extends SettingGroup {
         return advancedMode.isActive() ? transport.value() : BedrockTransport.AUTO;
     }
 
+    public void setServerTransport(final BedrockTransport option) {
+        transport.setValue(option);
+    }
+
     @Override
     public List<Setting> settings() {
         final List<Setting> entries = super.settings();
@@ -140,7 +144,7 @@ public final class BedrockSettings extends SettingGroup {
 
         private TransportChoice(final BedrockTransport option) {
             super(BedrockSettings.this, Component.translatable("bedrock_settings.viafabricplus.transport_choice", option.component()),
-                () -> transport.setValue(option));
+                () -> setServerTransport(option));
             this.option = option;
         }
 

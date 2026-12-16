@@ -45,6 +45,10 @@ public abstract class AbstractProtocolSelectionScreen extends VFPTabbedScreen<Pr
 
     protected abstract boolean selectable();
 
+    protected boolean showBedrockTransports() {
+        return false;
+    }
+
     @Override
     protected List<ProtocolCategory> tabs() {
         return List.of(ProtocolCategory.values());
@@ -70,12 +74,14 @@ public abstract class AbstractProtocolSelectionScreen extends VFPTabbedScreen<Pr
         final List<VFPListEntry> entries = new ArrayList<>();
         if (tab == ProtocolCategory.MODERN) {
             // Auto Detect is no Minecraft version, it is pinned to the modern tab as it is not limited to a single category
-            entries.add(new ProtocolSlot(ProtocolTranslation.AUTO_DETECT_VERSION, this));
+            entries.add(new ProtocolSlot(new ProtocolChoice(ProtocolTranslation.AUTO_DETECT_VERSION, null), this));
         }
 
         for (final ProtocolVersion version : ProtocolCategory.selectableVersions()) {
             if (version != ProtocolTranslation.AUTO_DETECT_VERSION && ProtocolCategory.of(version) == tab) {
-                entries.add(new ProtocolSlot(version, this));
+                for (final ProtocolChoice choice : ProtocolChoice.forVersion(version, showBedrockTransports())) {
+                    entries.add(new ProtocolSlot(choice, this));
+                }
             }
         }
         return entries;
@@ -84,8 +90,9 @@ public abstract class AbstractProtocolSelectionScreen extends VFPTabbedScreen<Pr
     @Override
     protected List<VFPListEntry> results(final String query) {
         return ProtocolCategory.selectableVersions().stream()
-            .filter(version -> matches(version, query))
-            .<VFPListEntry>map(version -> new ProtocolSlot(version, this))
+            .flatMap(version -> ProtocolChoice.forVersion(version, showBedrockTransports()).stream())
+            .filter(choice -> matches(choice, query))
+            .<VFPListEntry>map(choice -> new ProtocolSlot(choice, this))
             .toList();
     }
 
@@ -102,8 +109,9 @@ public abstract class AbstractProtocolSelectionScreen extends VFPTabbedScreen<Pr
         return ProtocolCategory.MODERN;
     }
 
-    private static boolean matches(final ProtocolVersion version, final String query) {
-        if (version.getName().toLowerCase(Locale.ROOT).contains(query)) {
+    static boolean matches(final ProtocolChoice choice, final String query) {
+        final ProtocolVersion version = choice.version();
+        if (choice.label().getString().toLowerCase(Locale.ROOT).contains(query)) {
             return true;
         }
         // Ranges like 1.7.6-1.7.10 are matched by every version they include as well

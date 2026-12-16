@@ -27,6 +27,7 @@ import com.viaversion.viafabricplus.screen.ScreensImpl;
 import com.viaversion.viafabricplus.screen.impl.protocol.AbstractProtocolSelectionScreen;
 import com.viaversion.viafabricplus.screen.impl.serverlist.BetaCraftServerListScreen;
 import com.viaversion.viafabricplus.screen.impl.serverlist.ClassiCubeServerListScreen;
+import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import net.minecraft.client.Minecraft;
@@ -60,6 +61,11 @@ public final class ViaFabricPlusScreen extends AbstractProtocolSelectionScreen {
         this.addFooter(classiCube, betaCraft, bedrock,
             Button.builder(Component.translatable("base.viafabricplus.settings"), _ -> screens.openSettingsScreen(this)).build(),
             Button.builder(Component.translatable("report.viafabricplus.button"), _ -> screens.reportIssuesScreen().open(this)).build());
+    }
+
+    @Override
+    protected boolean showBedrockTransports() {
+        return BedrockSettings.INSTANCE.advancedMode.isActive();
     }
 
     @Override

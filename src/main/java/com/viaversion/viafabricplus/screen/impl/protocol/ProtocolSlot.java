@@ -45,16 +45,18 @@ public final class ProtocolSlot extends VFPListEntry {
     private static final int SELECTED_BACKGROUND_COLOR = 0x4058A6FF; // ACCENT_COLOR at 25% opacity
     private static final int SUBTITLE_COLOR = 0xFFAAAAAA;
 
-    private final ProtocolVersion protocolVersion;
+    private final ProtocolChoice choice;
+    private final Component label;
     private final AbstractProtocolSelectionScreen screen;
     private final @Nullable ProtocolVersionMetadata metadata;
     private final SpriteId icon;
 
-    public ProtocolSlot(final ProtocolVersion protocolVersion, final AbstractProtocolSelectionScreen screen) {
-        this.protocolVersion = protocolVersion;
+    public ProtocolSlot(final ProtocolChoice choice, final AbstractProtocolSelectionScreen screen) {
+        this.choice = choice;
+        this.label = choice.label();
         this.screen = screen;
-        this.metadata = ProtocolVersionMetadata.of(protocolVersion);
-        this.icon = resolveIcon(protocolVersion);
+        this.metadata = ProtocolVersionMetadata.of(choice.version());
+        this.icon = resolveIcon(choice.version());
     }
 
     private static SpriteId resolveIcon(final ProtocolVersion protocolVersion) {
@@ -68,20 +70,20 @@ public final class ProtocolSlot extends VFPListEntry {
 
     @Override
     public @NonNull Component getNarration() {
-        return Component.nullToEmpty(this.protocolVersion.getName());
+        return this.label;
     }
 
     @Override
     public void mappedMouseClicked() {
         if (this.screen.selectable()) {
-            this.screen.select(this.protocolVersion);
+            this.choice.select(this.screen::select);
         }
     }
 
     @Override
     public void mappedRender(final GuiGraphicsExtractor context, final int entryWidth, final int entryHeight) {
         final boolean selectable = this.screen.selectable();
-        final boolean selected = this.screen.selected(this.protocolVersion);
+        final boolean selected = this.screen.selected(this.choice.version()) && this.choice.matchesTransport();
         if (selected && selectable) {
             context.fill(0, 0, entryWidth, entryHeight, SELECTED_BACKGROUND_COLOR);
         }
@@ -92,8 +94,8 @@ public final class ProtocolSlot extends VFPListEntry {
         final int nameColor = !selectable ? CommonColors.GRAY : selected ? SELECTED_COLOR : -1;
         final int centeredY = entryHeight / 2 - font.lineHeight / 2;
 
-        if (this.metadata == null) {
-            context.text(font, this.protocolVersion.getName(), TEXT_OFFSET, centeredY, nameColor);
+        if (this.metadata == null || this.choice.transport() != null) {
+            context.text(font, this.label, TEXT_OFFSET, centeredY, nameColor);
             return;
         }
 
@@ -104,11 +106,11 @@ public final class ProtocolSlot extends VFPListEntry {
 
         if (this.metadata.title() == null) {
             // Versions without an update name only have a single line of text to center
-            context.text(font, this.protocolVersion.getName(), TEXT_OFFSET, centeredY, nameColor);
+            context.text(font, this.label, TEXT_OFFSET, centeredY, nameColor);
             return;
         }
 
-        context.text(font, this.protocolVersion.getName(), TEXT_OFFSET, entryHeight / 2 - font.lineHeight - 1, nameColor);
+        context.text(font, this.label, TEXT_OFFSET, entryHeight / 2 - font.lineHeight - 1, nameColor);
 
         // Long update names are cut off instead of overlapping the release date
         context.enableScissor(TEXT_OFFSET, 0, releaseDateX - SLOT_MARGIN, entryHeight);
