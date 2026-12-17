@@ -191,6 +191,15 @@ public final class BedrockTerrainTest {
     }
 
     @Test
+    public void waterContactChecksTheInsetFluidProbeAtTheSurfaceBoundary() {
+        final float source = 8F / 9F;
+        final AABB body = new AABB(0, 203.59986, 0, 0.6, 205.39986, 0.6);
+        final double probe = body.deflate(0.001D).minY - 203;
+        assertTrue(BedrockTerrain.jumpingWaterHeight(source, probe, false) < probe);
+        assertEquals(source, BedrockTerrain.jumpingWaterHeight(source, probe - 0.009D, false));
+    }
+
+    @Test
     public void finalSwimmingStrokeKeepsWaterDragAsTheStandingProbeClears() {
         final float source = 8F / 9F;
         assertEquals(source, BedrockTerrain.jumpingWaterHeight(source, 0.63506, true));
