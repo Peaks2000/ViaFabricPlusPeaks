@@ -28,12 +28,10 @@ import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.raphimc.viabedrock.api.BedrockProtocolVersion;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -46,6 +44,9 @@ public abstract class MixinPlayer extends MixinLivingEntity {
 
     @Unique
     private int viaFabricPlus$ticksSinceSwimming;
+
+    @Unique
+    private int viaFabricPlus$surfaceTicks;
 
     public MixinPlayer(final EntityType<?> type, final Level world) {
         super(type, world);
@@ -77,6 +78,18 @@ public abstract class MixinPlayer extends MixinLivingEntity {
     private void preventJumpingWhenStartedSwimming(Vec3 input, CallbackInfo ci) {
         if (!ProtocolTranslator.isBedrock()) {
             return;
+        }
+
+        if ((Object) this instanceof LocalPlayer player) {
+            final boolean stroke = player.isJumping() && BedrockTerrain.forwardStroke(player.input.keyPresses)
+                && !player.onGround() && !player.isPassenger() && !player.getAbilities().flying && !player.isInLava();
+            final int previous = this.viaFabricPlus$surfaceTicks;
+            this.viaFabricPlus$surfaceTicks = BedrockTerrain.surfaceDelay(previous, this.isSwimming(), stroke);
+            if (stroke && previous > 0 && !this.isSwimming() && player.isInWater()) {
+                // Resolve the stroke before travel. Water drag, gravity and the bank impulse still run.
+                final Vec3 motion = player.getDeltaMovement();
+                player.setDeltaMovement(motion.x, 0, motion.z);
+            }
         }
 
         if (this.isSwimming()) {
@@ -112,20 +125,11 @@ public abstract class MixinPlayer extends MixinLivingEntity {
             return true;
         }
 
-        double d = this.getLookAngle().y;
-        // A single upward tick can cross the surface before the guard below runs,
-        // dropping the swimming pose and restarting the jump cycle on approach.
-        if (instance instanceof LocalPlayer && instance.isJumping() && d > 0 && d < 0.55 && instance.getDeltaMovement().y > 0 && instance.isInWater()) {
-            final BlockPos feet = instance.blockPosition();
-            final var water = instance.level().getFluidState(feet);
-            if (water.is(FluidTags.WATER) && water.isSource() && instance.level().getFluidState(feet.above()).isEmpty()) {
-                final double remaining = feet.getY() + water.getHeight(instance.level(), feet) - 0.21D - instance.getY();
-                final Vec3 motion = instance.getDeltaMovement();
-                if (remaining > 0 && motion.y > remaining) {
-                    instance.setDeltaMovement(motion.x, remaining, motion.z);
-                }
-            }
+        // An active forward stroke carries its full vertical impulse across the surface.
+        if (instance instanceof LocalPlayer player && player.isJumping() && BedrockTerrain.forwardStroke(player.input.keyPresses)) {
+            return true;
         }
+        final double d = this.getLookAngle().y;
         // TODO: The value used here (0.55) isn't entirely correct, however in most cases it should be fine.
         if (this.level().getFluidState(BlockPos.containing(this.getX(), this.getY() + 0.4, this.getZ())).isEmpty() && d > 0 && d < 0.55) {
             instance.setDeltaMovement(instance.getDeltaMovement().x(), 0, instance.getDeltaMovement().z());

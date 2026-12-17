@@ -64,11 +64,26 @@ public final class BedrockTerrain {
         };
     }
 
-    public static boolean slidingSprintJump(final Input input, final Vec3 motion) {
-        // After clipping against a ledge, the remaining motion can run across the view direction.
-        // Bedrock kept sprint at 0.023 blocks/tick along the face and stopped at 0.021.
-        return input.forward() && !input.backward() && input.sprint() && input.jump() && !input.shift()
-            && motion.horizontalDistanceSqr() > 0.022D * 0.022D;
+    public static boolean glancingCollision(final Vec3 requested, final Vec3 travel) {
+        // Compare directions in the horizontal plane before friction. A wall that
+        // turns travel by more than 45 degrees stops a held sprint jump.
+        final double dot = requested.x * travel.x + requested.z * travel.z;
+        return dot > 0D && dot * dot >= 0.5D * requested.horizontalDistanceSqr() * travel.horizontalDistanceSqr();
+    }
+
+    public static boolean slidingSprintJump(final Input input, final boolean glancing) {
+        return input.forward() && !input.backward() && input.sprint() && input.jump() && !input.shift() && glancing;
+    }
+
+    public static boolean forwardStroke(final Input input) {
+        return input.forward() && !input.backward() && input.jump() && !input.shift();
+    }
+
+    public static int surfaceDelay(final int remaining, final boolean swimming, final boolean stroking) {
+        // Bedrock spaces the first stroke after leaving the swimming pose by ten ticks.
+        // Airborne ticks count toward the delay, even when no water is in contact.
+        if (!stroking) return 0;
+        return swimming ? 10 : Math.max(0, remaining - 1);
     }
 
     public static boolean approachingBank(final Input input, final double lookY) {

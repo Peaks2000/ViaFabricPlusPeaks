@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
 public final class BedrockTerrainTest {
 
@@ -113,27 +112,63 @@ public final class BedrockTerrainTest {
     @Test
     public void slidingSprintJumpTracksLateralMotionThroughLandingAndTakeoff() {
         final Input held = new Input(true, false, false, false, true, false, true);
-        // Recorded after a glancing collision on the 15-degree climb and a near head-on hit at 10 degrees.
-        assertTrue(BedrockTerrain.slidingSprintJump(held, new Vec3(0, -0.0784, -0.0267)));
-        assertTrue(BedrockTerrain.slidingSprintJump(held, new Vec3(0.0608, 0.3332, 0)));
-        assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0, -0.0784, -0.017)));
-        assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0, 0.3332, 0)));
-        // A shallow four-degree approach still comes to a stop against the next block.
-        assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0, 0.2481, 0.02061)));
-        assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0.022, 0, 0)));
-        assertTrue(BedrockTerrain.slidingSprintJump(held, new Vec3(-0.0227, -0.3739, 0)));
+        // Host traces before drag. A 55-degree approach clips X then slides along Z on landing.
+        assertTrue(BedrockTerrain.slidingSprintJump(held, BedrockTerrain.glancingCollision(
+            new Vec3(0.1775, -0.15234, 0.00276), new Vec3(0.12830, -0.15234, 0.00276))));
+        assertTrue(BedrockTerrain.glancingCollision(new Vec3(0.01461, -0.22769, 0.02338), new Vec3(0, -0.0244, 0.02338)));
+        // A 15-degree slide continues, while a six-degree takeoff with almost the same
+        // lateral speed turns too far. The old fixed speed threshold could not separate them.
+        assertTrue(BedrockTerrain.glancingCollision(new Vec3(0.02461, -0.3739, -0.02495), new Vec3(0, -0.3739, -0.02495)));
+        assertFalse(BedrockTerrain.glancingCollision(new Vec3(0.02534, 0.3332, 0.02471), new Vec3(0, 0.3332, 0.02471)));
+        assertFalse(BedrockTerrain.glancingCollision(new Vec3(0.02509, -0.3739, -0.01673), new Vec3(0, -0.3739, -0.01673)));
+        assertFalse(BedrockTerrain.glancingCollision(new Vec3(0.02542, 0.2481, 0.02061), new Vec3(0, 0.2481, 0.02061)));
+        assertTrue(BedrockTerrain.glancingCollision(new Vec3(0.0608, 0.3332, -0.02), new Vec3(0.0608, 0.3332, 0)));
+        assertFalse(BedrockTerrain.glancingCollision(new Vec3(0.02, 0, 0.03), new Vec3(0.02, 0, 0)));
+    }
+
+    @Test
+    public void slidingSprintJumpRejectsStoppedAndReversedTravel() {
+        final Vec3 approach = new Vec3(0.25, -0.33, 0);
+        assertFalse(BedrockTerrain.glancingCollision(approach, new Vec3(0, -0.33, 0)));
+        assertFalse(BedrockTerrain.glancingCollision(Vec3.ZERO, approach));
+        assertFalse(BedrockTerrain.glancingCollision(approach, approach.scale(-1)));
+        assertTrue(BedrockTerrain.glancingCollision(approach, new Vec3(0.01, 0, 0)));
     }
 
     @Test
     public void slidingSprintJumpRequiresHeldForwardSprintAndJump() {
-        final Vec3 motion = new Vec3(0, 0.2481, 0.0387);
         final Input diagonal = new Input(true, false, true, false, true, false, true);
-        assertTrue(BedrockTerrain.slidingSprintJump(diagonal, motion));
-        assertFalse(BedrockTerrain.slidingSprintJump(BedrockTerrain.withoutJump(diagonal), motion));
-        assertFalse(BedrockTerrain.slidingSprintJump(new Input(true, false, false, false, true, false, false), motion));
-        assertFalse(BedrockTerrain.slidingSprintJump(new Input(false, false, true, false, true, false, true), motion));
-        assertFalse(BedrockTerrain.slidingSprintJump(new Input(true, true, false, false, true, false, true), motion));
-        assertFalse(BedrockTerrain.slidingSprintJump(new Input(true, false, false, false, true, true, true), motion));
+        assertTrue(BedrockTerrain.slidingSprintJump(diagonal, true));
+        assertFalse(BedrockTerrain.slidingSprintJump(diagonal, false));
+        assertFalse(BedrockTerrain.slidingSprintJump(BedrockTerrain.withoutJump(diagonal), true));
+        assertFalse(BedrockTerrain.slidingSprintJump(new Input(true, false, false, false, true, false, false), true));
+        assertFalse(BedrockTerrain.slidingSprintJump(new Input(false, false, true, false, true, false, true), true));
+        assertFalse(BedrockTerrain.slidingSprintJump(new Input(true, true, false, false, true, false, true), true));
+        assertFalse(BedrockTerrain.slidingSprintJump(new Input(true, false, false, false, true, true, true), true));
+    }
+
+    @Test
+    public void surfaceDelayCountsAirTimeAndResetsOnRelease() {
+        int delay = BedrockTerrain.surfaceDelay(0, true, true);
+        for (int tick = 25; tick <= 34; tick++) {
+            assertTrue(delay > 0);
+            delay = BedrockTerrain.surfaceDelay(delay, false, true);
+        }
+        assertEquals(0, delay);
+        assertEquals(0, BedrockTerrain.surfaceDelay(delay, false, true));
+        assertEquals(0, BedrockTerrain.surfaceDelay(9, false, false));
+        assertEquals(0, BedrockTerrain.surfaceDelay(8, true, false));
+        assertEquals(10, BedrockTerrain.surfaceDelay(3, true, true));
+    }
+
+    @Test
+    public void forwardStrokeIncludesAngledExitsAndRespectsSneakAndRelease() {
+        final Input held = new Input(true, false, true, false, true, false, true);
+        assertTrue(BedrockTerrain.forwardStroke(held));
+        assertFalse(BedrockTerrain.forwardStroke(BedrockTerrain.withoutJump(held)));
+        assertFalse(BedrockTerrain.forwardStroke(new Input(true, true, false, false, true, false, true)));
+        assertFalse(BedrockTerrain.forwardStroke(new Input(true, false, false, false, true, true, true)));
+        assertFalse(BedrockTerrain.forwardStroke(new Input(false, false, false, false, true, false, true)));
     }
 
     @Test

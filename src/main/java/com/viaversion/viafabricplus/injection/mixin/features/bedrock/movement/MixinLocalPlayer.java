@@ -29,16 +29,19 @@ import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LocalPlayer.class)
 public abstract class MixinLocalPlayer {
@@ -92,13 +95,57 @@ public abstract class MixinLocalPlayer {
         return input;
     }
 
+    @Unique
+    private boolean viaFabricPlus$swamLastTick;
+
+    @Inject(method = "aiStep", at = @At("RETURN"))
+    private void rememberStroke(final CallbackInfo ci) {
+        final LocalPlayer player = (LocalPlayer) (Object) this;
+        this.viaFabricPlus$swamLastTick = player.isSwimming() && player.isInWater() && ProtocolTranslator.isBedrock();
+    }
+
+    @Unique
+    private boolean viaFabricPlus$surfacing(final LocalPlayer player) {
+        return this.viaFabricPlus$swamLastTick && !player.isInWater() && !player.isInLava() && !player.onGround()
+            && BedrockTerrain.forwardStroke(player.input.keyPresses) && !player.isShiftKeyDown()
+            && !player.isPassenger() && !player.getAbilities().flying && !player.isFallFlying()
+            && player.level().noCollision(player, player.getDimensions(Pose.STANDING).makeBoundingBox(player.position()));
+    }
+
+    @ModifyExpressionValue(method = "isMovingSlowly", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/player/LocalPlayer;isVisuallyCrawling()Z"))
+    private boolean preserveSurfaceInput(final boolean crawling) {
+        // Java displays the swimming pose for one more tick after the feet clear the surface.
+        return crawling && !this.viaFabricPlus$surfacing((LocalPlayer) (Object) this);
+    }
+
+    @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;aiStep()V"))
+    private void finishSurfaceSprint(final CallbackInfo ci) {
+        final LocalPlayer player = (LocalPlayer) (Object) this;
+        // End swim sprint for this air step. Held sprint can start again on the next tick.
+        if (player.isSprinting() && this.viaFabricPlus$surfacing(player)) {
+            player.setSprinting(false);
+        }
+    }
+
+    @Unique
+    private boolean viaFabricPlus$glancingCollision;
+
+    @Inject(method = "isHorizontalCollisionMinor", at = @At("HEAD"))
+    private void rememberWallTravel(final Vec3 travel, final CallbackInfoReturnable<Boolean> cir) {
+        final LocalPlayer player = (LocalPlayer) (Object) this;
+        // Entity.move has resolved the collision but has not yet cleared the blocked velocity.
+        this.viaFabricPlus$glancingCollision = ProtocolTranslator.isBedrock()
+            && BedrockTerrain.glancingCollision(player.getDeltaMovement(), travel);
+    }
+
     @Redirect(method = "shouldStopRunSprinting", at = @At(value = "FIELD",
         target = "Lnet/minecraft/client/player/LocalPlayer;horizontalCollision:Z", opcode = Opcodes.GETFIELD))
     private boolean keepSprintWhileJumpingAlongWalls(final LocalPlayer player) {
         if (player.horizontalCollision && ProtocolTranslator.isBedrock() && player.input.keyPresses.jump()
             && !player.isPassenger() && !player.isInWater() && !player.isInLava() && !player.getAbilities().flying) {
             final Vec3 motion = player.getDeltaMovement();
-            if (BedrockTerrain.slidingSprintJump(player.input.keyPresses, motion) && !player.isFallFlying() && !player.onClimbable()) {
+            if (BedrockTerrain.slidingSprintJump(player.input.keyPresses, this.viaFabricPlus$glancingCollision) && !player.isFallFlying() && !player.onClimbable()) {
                 return false;
             }
             final double yaw = Math.toRadians(player.getYRot());

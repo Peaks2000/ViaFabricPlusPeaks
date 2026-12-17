@@ -43,14 +43,39 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
+
+    // Preserve small lateral velocities between contacts, including at a wet ledge.
+    @ModifyConstant(method = "aiStep", constant = @Constant(doubleValue = 9.0E-6D))
+    private double retainLedgeMomentum(final double cutoff) {
+        if ((Object) this instanceof LocalPlayer player && ProtocolTranslator.isBedrock()
+            && player.horizontalCollision && player.input.keyPresses.forward() && player.input.keyPresses.jump()
+            && !player.isPassenger() && !player.isInLava() && !player.getAbilities().flying
+            && !player.isFallFlying() && !player.onClimbable()) {
+            return 0D;
+        }
+        return cutoff;
+    }
+
+    // Recover the original Y after the vanilla dead zone, before applying the next stroke.
+    @ModifyArg(method = "aiStep", at = @At(value = "INVOKE", ordinal = 0,
+        target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V"), index = 1)
+    private double retainStrokeMomentum(final double vertical) {
+        if (vertical == 0D && (Object) this instanceof LocalPlayer player && player.isInWater() && ProtocolTranslator.isBedrock()
+            && player.input.keyPresses.jump() && !player.isPassenger() && !player.getAbilities().flying) {
+            return player.getDeltaMovement().y;
+        }
+        return vertical;
+    }
 
     @Unique
     private boolean viaFabricPlus$shoreJump;
