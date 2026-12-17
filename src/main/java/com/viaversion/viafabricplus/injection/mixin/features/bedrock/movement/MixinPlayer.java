@@ -31,6 +31,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -81,11 +82,20 @@ public abstract class MixinPlayer extends MixinLivingEntity {
         }
 
         if ((Object) this instanceof LocalPlayer player) {
-            final boolean stroke = player.isJumping() && BedrockTerrain.forwardStroke(player.input.keyPresses)
+            final boolean stroke = player.isJumping() && !player.input.keyPresses.shift()
                 && !player.onGround() && !player.isPassenger() && !player.getAbilities().flying && !player.isInLava();
             final int previous = this.viaFabricPlus$surfaceTicks;
             this.viaFabricPlus$surfaceTicks = BedrockTerrain.surfaceDelay(previous, this.isSwimming(), stroke);
-            if (stroke && previous > 0 && !this.isSwimming() && player.isInWater()) {
+            if (stroke && player.isSwimming() && player.isInWater() && player.getDeltaMovement().y > 0
+                && BedrockTerrain.finishingStroke(player.getY() - player.blockPosition().getY())
+                && player.level().getBlockState(player.blockPosition()).is(Blocks.WATER)
+                && player.level().getFluidState(player.blockPosition()).isSource()
+                && player.level().getFluidState(player.blockPosition().above()).isEmpty()) {
+                // The last stroke still gets water drag, but normal fluid gravity resumes
+                // immediately. Count this tick as the first one out of the swimming pose.
+                player.setSwimming(false);
+                this.viaFabricPlus$surfaceTicks = BedrockTerrain.surfaceDelay(this.viaFabricPlus$surfaceTicks, false, true);
+            } else if (stroke && previous > 0 && !this.isSwimming() && player.isInWater()) {
                 // Resolve the stroke before travel. Water drag, gravity and the bank impulse still run.
                 final Vec3 motion = player.getDeltaMovement();
                 player.setDeltaMovement(motion.x, 0, motion.z);

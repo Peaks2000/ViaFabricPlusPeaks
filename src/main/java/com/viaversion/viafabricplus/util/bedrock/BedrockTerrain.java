@@ -37,8 +37,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class BedrockTerrain {
 
-    // A held swim stroke ends when the probe 0.4 blocks above the feet clears the surface.
+    // At the surface the standing probe clears first. A swimmer can still take
+    // one last stroke at 0.635 blocks, but is airborne at 0.682 in host traces.
     private static final double WATER_CONTACT_HEIGHT = 0.6D;
+    private static final double SWIMMING_CONTACT_HEIGHT = 0.65D;
 
     public interface ShoreJump {
         boolean viaFabricPlus$waitingForShoreJump();
@@ -92,8 +94,16 @@ public final class BedrockTerrain {
     }
 
     public static float jumpingWaterHeight(final float height, final double feetInBlock) {
-        // Preserve the actual depth while submerged, including full blocks below the surface.
-        return height < 1F && feetInBlock > WATER_CONTACT_HEIGHT ? Math.min(height, (float) WATER_CONTACT_HEIGHT) : height;
+        return jumpingWaterHeight(height, feetInBlock, false);
+    }
+
+    public static float jumpingWaterHeight(final float height, final double feetInBlock, final boolean swimming) {
+        final double contact = swimming ? SWIMMING_CONTACT_HEIGHT : WATER_CONTACT_HEIGHT;
+        return height < 1F && feetInBlock > contact ? Math.min(height, (float) contact) : height;
+    }
+
+    public static boolean finishingStroke(final double feet) {
+        return feet > WATER_CONTACT_HEIGHT && feet <= SWIMMING_CONTACT_HEIGHT;
     }
 
     public static boolean reenteringWater(final double previousFeet, final double feetInBlock) {

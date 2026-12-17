@@ -172,7 +172,7 @@ public final class BedrockTerrainTest {
     }
 
     @Test
-    public void steepSurfacingAndStationaryBobbingKeepNormalWaterContact() {
+    public void steepSurfacingAndStationaryBobbingSkipTheBankImpulse() {
         final Input stroke = new Input(true, false, false, false, true, false, false);
         assertTrue(BedrockTerrain.approachingBank(stroke, 0D));
         assertFalse(BedrockTerrain.approachingBank(stroke, Math.sin(Math.toRadians(70))));
@@ -188,6 +188,18 @@ public final class BedrockTerrainTest {
         assertEquals(source, BedrockTerrain.jumpingWaterHeight(source, 0.6D));
         assertTrue(BedrockTerrain.jumpingWaterHeight(source, 0.65668D) < 0.65668D);
         assertEquals(1F, BedrockTerrain.jumpingWaterHeight(1F, 0.725D));
+    }
+
+    @Test
+    public void finalSwimmingStrokeKeepsWaterDragAsTheStandingProbeClears() {
+        final float source = 8F / 9F;
+        assertEquals(source, BedrockTerrain.jumpingWaterHeight(source, 0.63506, true));
+        assertTrue(BedrockTerrain.jumpingWaterHeight(source, 0.63506, false) < 0.63506);
+        assertTrue(BedrockTerrain.jumpingWaterHeight(source, 0.68166, true) < 0.68166);
+        assertEquals(1F, BedrockTerrain.jumpingWaterHeight(1F, 0.835, true));
+        assertFalse(BedrockTerrain.finishingStroke(0.59));
+        assertTrue(BedrockTerrain.finishingStroke(0.63506));
+        assertFalse(BedrockTerrain.finishingStroke(0.68166));
     }
 
     @Test
