@@ -128,7 +128,7 @@ the old claude folder and agents.md are from upstream, put your pichforks down.
 AI pull requests are allowed, as long as you are not "vibe coding" and actually help the model and the code is high quality.
 16/12/26 - I am really proud of 6.8.2m its great!
 LAN World's anticheats bother me, we are starting to nail them, standard servers are so perfect!
-
+17/12/26 - 6.9.1 is a lot better for lan world anticheats!
 
 ## Credits
 
