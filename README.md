@@ -17,6 +17,7 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
     -Fixed bedrock crafting
     -Fixed creative menu
     -locator bar
+    -Privacy mode bypass servers from detecting ViaFabricPlusPeaks
     -Patches bugs from upstream in regards to Realms support
     -Support for bedrock addons and some custom server elements.
     -Supports bedrock skins and even their oddities such as animations in a lightweight manner without messing with Java edition's rendering
@@ -32,6 +33,7 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
     -Added ClassiCube Search bar and ability to join hidden servers thanks to shunnoni (again)
     -overall incredibly playable Bedrock support 
     
+(this list is not updated anymore.)
 All these patches also apply to Servers aswell!
 
 # How to Join a LAN world!
@@ -125,7 +127,7 @@ https://github.com/peaks2000/peaksmanager/releases
 the old claude folder and agents.md are from upstream, put your pichforks down.
 AI pull requests are allowed, as long as you are not "vibe coding" and actually help the model and the code is high quality.
 16/12/26 - I am really proud of 6.8.2m its great!
-
+LAN World's anticheats bother me, we are starting to nail them, standard servers are so perfect!
 
 
 ## Credits

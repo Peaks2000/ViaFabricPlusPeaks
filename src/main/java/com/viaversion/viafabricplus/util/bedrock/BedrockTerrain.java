@@ -37,6 +37,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class BedrockTerrain {
 
+    // A held swim stroke ends when the probe 0.4 blocks above the feet clears the surface.
+    private static final double WATER_CONTACT_HEIGHT = 0.6D;
+
     public interface ShoreJump {
         boolean viaFabricPlus$waitingForShoreJump();
     }
@@ -59,6 +62,26 @@ public final class BedrockTerrain {
                 return state.getBlock() instanceof BaseFireBlock ? Shapes.block() : super.getBlockShape(state, level, pos);
             }
         };
+    }
+
+    public static boolean approachingBank(final Input input, final double lookY) {
+        // Keep steep dives and vertical surfacing on the existing swim path.
+        return input.forward() && input.jump() && Math.abs(lookY) < 0.55D;
+    }
+
+    public static float jumpingWaterHeight(final float height, final double feetInBlock) {
+        // Preserve the actual depth while submerged, including full blocks below the surface.
+        return height < 1F && feetInBlock > WATER_CONTACT_HEIGHT ? Math.min(height, (float) WATER_CONTACT_HEIGHT) : height;
+    }
+
+    public static boolean reenteringWater(final double previousFeet, final double feetInBlock) {
+        return previousFeet > WATER_CONTACT_HEIGHT && previousFeet < 1D
+            && feetInBlock >= 0D && feetInBlock <= WATER_CONTACT_HEIGHT;
+    }
+
+    public static double ladderVerticalLimit(final boolean jumping) {
+        // Jump starts the ascent immediately. Forward alone requires contact first.
+        return jumping ? 0.2F : -0.2F;
     }
 
     public static double flightVerticalMotion(final double velocity, final Input keys) {
