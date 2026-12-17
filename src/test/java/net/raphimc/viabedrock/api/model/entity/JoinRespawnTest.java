@@ -98,6 +98,33 @@ final class JoinRespawnTest {
         assertFalse(player.authInputData().contains(PlayerAuthInputData.HandledTeleport));
     }
 
+    @Test
+    void movesQueuedBeforeTeleportConfirmationDoNotReplayTheTeleportTwice() {
+        player.setInitiallySpawned();
+        final var destination = new Position3f(103.5F, 202.62001F, 111.5F);
+        player.setPosition(destination);
+        final var packet = new PacketWrapperImpl(-1, null, user);
+        player.writePlayerPositionPacketToClient(packet, Relative.NONE, false);
+        final int id = packet.get(Types.VAR_INT, 0);
+
+        // An airborne move sent just before Java processed the teleport arrived
+        // after the host switched to the new floor. The next rewind must use that floor.
+        player.updatePlayerPosition(125.979515, 210.12129, 95.5, (short) 0);
+        assertEquals(destination, player.position());
+        final var local = new PacketWrapperImpl(-1, null, user);
+        player.writePlayerPositionPacketToClient(local, Relative.NONE, true);
+        player.confirmTeleport(local.get(Types.VAR_INT, 0));
+        player.updatePlayerPosition(126, 210, 95.5, 45F, 0F, (short) 0);
+        assertEquals(destination, player.authInputPosition());
+
+        player.confirmTeleport(id);
+        player.updatePlayerPosition(103.75, 201, 111.5, (short) 0);
+        assertEquals(103.75F, player.position().x());
+        assertEquals(destination, player.authInputPosition());
+        player.authInputData().clear();
+        assertEquals(player.position(), player.authInputPosition());
+    }
+
     private void health(float value) {
         player.setHealth(value);
         player.trackJoinHealth(value);
