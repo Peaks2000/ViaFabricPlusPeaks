@@ -24,6 +24,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -107,6 +108,49 @@ public final class BedrockTerrainTest {
         assertEquals(0.225D, BedrockTerrain.flightVerticalMotion(0.225D, Input.EMPTY));
         final Input both = new Input(false, false, false, false, true, true, false);
         assertEquals(-0.1D, BedrockTerrain.flightVerticalMotion(-0.1D, both));
+    }
+
+    @Test
+    public void steepSurfacingAndStationaryBobbingKeepNormalWaterContact() {
+        final Input stroke = new Input(true, false, false, false, true, false, false);
+        assertTrue(BedrockTerrain.approachingBank(stroke, 0D));
+        assertFalse(BedrockTerrain.approachingBank(stroke, Math.sin(Math.toRadians(70))));
+        assertFalse(BedrockTerrain.approachingBank(stroke, -0.9D));
+        assertFalse(BedrockTerrain.approachingBank(BedrockTerrain.withoutJump(stroke), 0D));
+        assertFalse(BedrockTerrain.approachingBank(new Input(false, false, false, false, true, false, false), 0D));
+    }
+
+    @Test
+    public void heldStrokeClearsTheSurfaceWithoutChangingSubmergedDepth() {
+        final float source = 8F / 9F;
+        assertEquals(source, BedrockTerrain.jumpingWaterHeight(source, 0.58528D));
+        assertEquals(source, BedrockTerrain.jumpingWaterHeight(source, 0.6D));
+        assertTrue(BedrockTerrain.jumpingWaterHeight(source, 0.65668D) < 0.65668D);
+        assertEquals(1F, BedrockTerrain.jumpingWaterHeight(1F, 0.725D));
+    }
+
+    @Test
+    public void bankContactRequiresCrossingBackIntoTheSurfaceLayer() {
+        assertTrue(BedrockTerrain.reenteringWater(0.69136D, 0.45299D));
+        assertFalse(BedrockTerrain.reenteringWater(0.85459D, 0.69136D));
+        assertFalse(BedrockTerrain.reenteringWater(0.45299D, 0.493D));
+        assertFalse(BedrockTerrain.reenteringWater(0.45299D, 0.25D));
+        assertFalse(BedrockTerrain.reenteringWater(1.25D, 0.4D));
+    }
+
+    @Test
+    public void descendingLadderMatchesHostDragAndReversesOnJump() {
+        double velocity = 0D;
+        double descent = 0D;
+        for (int tick = 0; tick < 40; tick++) {
+            double step = Math.max(velocity, BedrockTerrain.ladderVerticalLimit(false));
+            descent += step;
+            velocity = (step - 0.08D) * 0.98D;
+        }
+        assertEquals(-7.633632D, descent, 1E-6);
+        assertEquals(-0.2744D, velocity, 1E-6);
+        assertEquals(0.2D, Math.max(velocity, BedrockTerrain.ladderVerticalLimit(true)), 1E-6);
+        assertEquals(0.42D, Math.max(0.42D, BedrockTerrain.ladderVerticalLimit(true)));
     }
 
     @Test

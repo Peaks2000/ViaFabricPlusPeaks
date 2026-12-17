@@ -44,6 +44,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -61,6 +62,29 @@ public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
 
     @Shadow
     private int noJumpDelay;
+
+    @Inject(method = "travelInAir", at = @At("RETURN"))
+    private void stopBedrockDiveAtBank(final Vec3 input, final CallbackInfo ci) {
+        if (!((Object) this instanceof LocalPlayer player) || !player.horizontalCollision || player.onGround()
+            || !player.isJumping() || !player.isSprinting() || player.isPassenger() || player.getAbilities().flying
+            || player.getDeltaMovement().y >= 0 || !ProtocolTranslator.isBedrock()
+            || !BedrockTerrain.approachingBank(player.input.keyPresses, player.getLookAngle().y)) {
+            return;
+        }
+        final var feet = player.blockPosition();
+        // On a sprinting return to the surface, stop the dive at a clear lip.
+        // The next water stroke and vanilla jumpOutOfFluid still provide all upward motion.
+        if (BedrockTerrain.reenteringWater(player.yo - feet.getY(), player.getY() - feet.getY())
+            && player.level().getBlockState(feet).is(Blocks.WATER) && player.level().getFluidState(feet).isSource()
+            && player.level().getFluidState(feet.above()).isEmpty()) {
+            final Vec3 forward = player.getLookAngle().multiply(1, 0, 1).normalize().scale(0.35);
+            if (!player.level().noCollision(player, player.getBoundingBox().move(forward.x, feet.getY() + 1D - player.getY(), forward.z))) {
+                return;
+            }
+            final Vec3 motion = player.getDeltaMovement();
+            player.setDeltaMovement(motion.x, 0, motion.z);
+        }
+    }
 
     @Inject(method = "jumpOutOfFluid", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V"))
     private void spaceBedrockShoreJumps(final double y, final CallbackInfo ci) {
@@ -92,6 +116,17 @@ public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
                 connection.channel.eventLoop().execute(() -> connection.channel.attr(PlayerFluidInput.GROUNDED_JUMP).set(true));
             }
         }
+    }
+
+    @ModifyArg(method = "handleOnClimbable", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(DD)D"), index = 1)
+    private double matchBedrockLadderDescent(final double limit) {
+        // Only the vertical clamp differs. Vanilla still handles sneaking and horizontal contact.
+        if ((Object) this instanceof LocalPlayer player && ProtocolTranslator.isBedrock()
+            && player.getInBlockState().is(Blocks.LADDER) && !player.getAbilities().flying
+            && !player.isPassenger() && !player.isInWater() && !player.isInLava()) {
+            return BedrockTerrain.ladderVerticalLimit(player.isJumping() && !player.isShiftKeyDown() && !player.onGround());
+        }
+        return limit;
     }
 
     @WrapOperation(method = "travelInAir", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V"))
