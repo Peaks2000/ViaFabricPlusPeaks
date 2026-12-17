@@ -18,7 +18,13 @@ import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.VillagerData;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
+import com.viaversion.viaversion.api.minecraft.data.StructuredData;
+import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
+import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
+import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_4;
 import com.viaversion.viaversion.api.minecraft.item.StructuredItem;
+import com.viaversion.viaversion.api.minecraft.item.data.PotionContents;
+import com.viaversion.viaversion.api.minecraft.item.data.PotionEffect;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.libs.fastutil.ints.Int2ObjectOpenHashMap;
 import com.viaversion.viaversion.protocol.packet.PacketWrapperImpl;
@@ -90,6 +96,7 @@ import net.raphimc.viabedrock.protocol.storage.ChunkTracker;
 import net.raphimc.viabedrock.protocol.storage.InventoryRequestTracker;
 import net.raphimc.viabedrock.protocol.storage.InventoryTracker;
 import net.raphimc.viabedrock.protocol.storage.MovementPredictionTracker;
+import net.raphimc.viabedrock.protocol.storage.CreativeContentStorage;
 import net.raphimc.viabedrock.protocol.storage.EntityTracker;
 import net.raphimc.viabedrock.protocol.storage.PlayerChatDuplicateTracker;
 import net.raphimc.viabedrock.protocol.storage.ResourcePackLoadStateTracker;
@@ -1198,6 +1205,89 @@ public final class Bedrock12640WireTypesTest {
         assertEquals(1, placement.direction().verticalId());
         assertEquals(new Position3f(0.25F, 0.875F, 0.5F), placement.click());
         assertNull(BoatPlacement.forSequence(hit, 18));
+    }
+
+    @Test
+    public void dragonPartIdsAreReservedOnlyForAttacksAndExpireWithTheParent() {
+        final var entities = new EntityTracker(null);
+        final var dragon = entities.addEntity(70, 81, "minecraft:ender_dragon", EntityTypes26_4.ENDER_DRAGON);
+        final var pig = entities.addEntity(71, 82, "minecraft:pig", EntityTypes26_4.PIG);
+        assertEquals(dragon.javaId() + 9, pig.javaId());
+        assertSame(dragon, entities.getAttackTarget(dragon.javaId()));
+        for (int part = 1; part <= 8; part++) {
+            assertSame(dragon, entities.getAttackTarget(dragon.javaId() + part));
+            assertNull(entities.getEntityByJid(dragon.javaId() + part));
+        }
+        entities.removeEntity(dragon);
+        for (int part = 0; part <= 8; part++) {
+            assertNull(entities.getAttackTarget(dragon.javaId() + part));
+        }
+        assertSame(pig, entities.getAttackTarget(pig.javaId()));
+    }
+
+    @Test
+    public void crystalClearsOnlyTheBedrockIdleTarget() {
+        assertNull(EntityMetadataRewriter.crystalBeamTarget(new BlockPosition(0, 0, 0)));
+        for (BlockPosition target : List.of(new BlockPosition(0, 128, 0), new BlockPosition(-1, 0, 0), new BlockPosition(0, 0, 8))) {
+            assertEquals(target, EntityMetadataRewriter.crystalBeamTarget(target));
+        }
+    }
+
+    private static StructuredItem potion(final int bottle, final int effect) {
+        final var component = StructuredData.of(StructuredDataKey.POTION_CONTENTS1_21_2,
+            new PotionContents(effect, null, new PotionEffect[0]), 1);
+        return new StructuredItem(bottle, 1, new StructuredDataContainer(new StructuredData<?>[]{component}));
+    }
+
+    @Test
+    public void creativePotionMatchesIndependentlyDecodedEffectsInsteadOfFirstBottle() {
+        final var catalog = new CreativeContentStorage(null);
+        catalog.add(101, new BedrockItem(10, (short) 0, (byte) 1), potion(100, 0));
+        catalog.add(102, new BedrockItem(10, (short) 21, (byte) 1), potion(100, 24));
+        catalog.add(103, new BedrockItem(11, (short) 21, (byte) 1), potion(101, 24));
+        assertEquals(102, catalog.find(potion(100, 24)).networkId());
+        assertEquals(21, catalog.find(potion(100, 24)).bedrockItem().data());
+        assertEquals(103, catalog.find(potion(101, 24)).networkId());
+        assertEquals(101, catalog.find(potion(100, 0)).networkId());
+        assertNull(catalog.find(potion(100, 36)));
+        assertNull(catalog.find(new StructuredItem(100, 1)));
+    }
+
+    @Test
+    public void portalFillConfirmsOneRecentClickOnAnEmptyFrameOnly() {
+        final var empty = BlockState.fromString("minecraft:end_portal_frame[end_portal_eye_bit=0,minecraft:cardinal_direction=west]");
+        assertTrue(BlockStateRewriter.isEmptyPortalFrame(empty));
+        assertFalse(BlockStateRewriter.isEmptyPortalFrame(empty.withProperty("end_portal_eye_bit", "1")));
+        assertFalse(BlockStateRewriter.isEmptyPortalFrame(empty.withIdentifier("stone")));
+        assertFalse(BlockStateRewriter.isEmptyPortalFrame(null));
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var frame = new BlockPosition(-8, -30, 1);
+        tracker.rememberPortalEye(frame, 0);
+        assertFalse(tracker.consumePortalEye(new BlockPosition(-7, -30, 1), 1));
+        assertTrue(tracker.consumePortalEye(frame, 2));
+        assertFalse(tracker.consumePortalEye(frame, 3));
+        tracker.rememberPortalEye(frame, 4);
+        assertFalse(tracker.consumePortalEye(frame, 104));
+        tracker.rememberPortalEye(frame, 105);
+        tracker.clearPredictionsForDimensionChange();
+        assertFalse(tracker.consumePortalEye(frame, 106));
+    }
+
+    @Test
+    public void predictedBreakHasOneEchoPerPacketChannelInEitherOrder() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var frame = new BlockPosition(-8, 64, 3);
+        tracker.rememberInstantBreakSound(frame, 0);
+        assertTrue(tracker.consumeBreakSoundEvent(frame, 1));
+        assertFalse(tracker.consumeBreakSoundEvent(frame, 2));
+        assertTrue(tracker.consumeLocalBreakSound(frame, 3));
+        tracker.trackBreaking(5, frame, 4);
+        assertTrue(tracker.consumeLocalBreakSound(frame, 5));
+        assertTrue(tracker.consumeBreakSoundEvent(frame, 6));
+        tracker.rememberInstantBreakSound(frame, 7);
+        tracker.clearPredictionsForDimensionChange();
+        assertFalse(tracker.consumeBreakSoundEvent(frame, 8));
+        assertFalse(tracker.consumeLocalBreakSound(frame, 8));
     }
 
     @Test
