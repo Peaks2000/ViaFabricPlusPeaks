@@ -43,9 +43,7 @@ public abstract class MixinServerStatusPinger {
     @Inject(method = "pingServer", at = @At("HEAD"), cancellable = true)
     private void pingBedrockServer(final ServerData data, final Runnable onIcon, final Runnable onPong,
                                    final EventLoopGroupHolder group, final CallbackInfo ci) throws IOException {
-        final IServerData entry = (IServerData) data;
-        final var forced = entry.viaFabricPlus$passedDirectConnectScreen() ? null : entry.viaFabricPlus$forcedVersion();
-        final var version = forced != null ? forced : ProtocolTranslator.getTargetVersion();
+        final var version = ((IServerData) data).viaFabricPlus$effectiveVersion(ProtocolTranslator.getTargetVersion());
         if (!ProtocolTranslator.isBedrock(version)) return;
 
         // Keep the normal resolver and the server list worker's failure handling.
