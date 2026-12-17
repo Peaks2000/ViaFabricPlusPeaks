@@ -111,6 +111,29 @@ public final class BedrockTerrainTest {
     }
 
     @Test
+    public void slidingSprintJumpTracksLateralMotionThroughLandingAndTakeoff() {
+        final Input held = new Input(true, false, false, false, true, false, true);
+        // Recorded after a glancing collision on the 15-degree climb and a near head-on hit at 10 degrees.
+        assertTrue(BedrockTerrain.slidingSprintJump(held, new Vec3(0, -0.0784, -0.0267)));
+        assertTrue(BedrockTerrain.slidingSprintJump(held, new Vec3(0.0608, 0.3332, 0)));
+        assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0, -0.0784, -0.017)));
+        assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0, 0.3332, 0)));
+        assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0.02, 0, 0)));
+    }
+
+    @Test
+    public void slidingSprintJumpRequiresHeldForwardSprintAndJump() {
+        final Vec3 motion = new Vec3(0, 0.2481, 0.0387);
+        final Input diagonal = new Input(true, false, true, false, true, false, true);
+        assertTrue(BedrockTerrain.slidingSprintJump(diagonal, motion));
+        assertFalse(BedrockTerrain.slidingSprintJump(BedrockTerrain.withoutJump(diagonal), motion));
+        assertFalse(BedrockTerrain.slidingSprintJump(new Input(true, false, false, false, true, false, false), motion));
+        assertFalse(BedrockTerrain.slidingSprintJump(new Input(false, false, true, false, true, false, true), motion));
+        assertFalse(BedrockTerrain.slidingSprintJump(new Input(true, true, false, false, true, false, true), motion));
+        assertFalse(BedrockTerrain.slidingSprintJump(new Input(true, false, false, false, true, true, true), motion));
+    }
+
+    @Test
     public void steepSurfacingAndStationaryBobbingKeepNormalWaterContact() {
         final Input stroke = new Input(true, false, false, false, true, false, false);
         assertTrue(BedrockTerrain.approachingBank(stroke, 0D));

@@ -64,6 +64,13 @@ public final class BedrockTerrain {
         };
     }
 
+    public static boolean slidingSprintJump(final Input input, final Vec3 motion) {
+        // After clipping against a ledge, the remaining motion can run across the view direction.
+        // Bedrock kept sprint at 0.023 blocks/tick along the face and stopped at 0.017.
+        return input.forward() && !input.backward() && input.sprint() && input.jump() && !input.shift()
+            && motion.horizontalDistanceSqr() > 0.02D * 0.02D;
+    }
+
     public static boolean approachingBank(final Input input, final double lookY) {
         // Keep steep dives and vertical surfacing on the existing swim path.
         return input.forward() && input.jump() && Math.abs(lookY) < 0.55D;

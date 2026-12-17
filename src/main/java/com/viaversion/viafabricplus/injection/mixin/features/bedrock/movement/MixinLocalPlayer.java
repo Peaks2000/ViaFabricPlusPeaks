@@ -98,9 +98,12 @@ public abstract class MixinLocalPlayer {
         if (player.horizontalCollision && ProtocolTranslator.isBedrock() && player.input.keyPresses.jump()
             && !player.isPassenger() && !player.isInWater() && !player.isInLava() && !player.getAbilities().flying) {
             final Vec3 motion = player.getDeltaMovement();
+            if (BedrockTerrain.slidingSprintJump(player.input.keyPresses, motion) && !player.isFallFlying() && !player.onClimbable()) {
+                return false;
+            }
             final double yaw = Math.toRadians(player.getYRot());
             final double forward = motion.z * Math.cos(yaw) - motion.x * Math.sin(yaw);
-            // Collision clipped one axis. Keep sprint only when substantial forward travel remains.
+            // Keep the original forward motion check for other wall jumps.
             if (forward > 0.04D && forward * forward >= motion.horizontalDistanceSqr() * 0.5D) {
                 return false;
             }
