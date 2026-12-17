@@ -16,6 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityFluidInteraction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
@@ -26,13 +27,15 @@ public abstract class MixinEntityFluidInteraction {
     @ModifyExpressionValue(method = "update", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/level/material/FluidState;getHeight(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F"))
     private float matchBedrockWaterSurface(final float height, @Local(argsOnly = true) final Entity entity,
-                                            @Local final FluidState fluid, @Local final BlockPos.MutableBlockPos pos) {
+                                            @Local final AABB probe, @Local final FluidState fluid, @Local final BlockPos.MutableBlockPos pos) {
         if (entity instanceof LocalPlayer player && !player.onGround() && player.input != null
             && !player.isPassenger() && !player.getAbilities().flying && fluid.isSource()
             && height < 1F && fluid.is(FluidTags.WATER) && ProtocolTranslator.isBedrock()
             && !player.input.keyPresses.shift()
             && player.level().getBlockState(pos).is(Blocks.WATER)) {
-            return BedrockTerrain.jumpingWaterHeight(height, player.getY() - pos.getY(), player.isSwimming());
+            // Use the same inset box that EntityFluidInteraction compares with the surface.
+            // Raw feet at 0.59986 would otherwise get an extra stroke through a 0.6 surface.
+            return BedrockTerrain.jumpingWaterHeight(height, probe.minY - pos.getY(), player.isSwimming());
         }
         return height;
     }
