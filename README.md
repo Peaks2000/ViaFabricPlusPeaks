@@ -34,7 +34,7 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
     -Added ClassiCube Search bar and ability to join hidden servers thanks to shunnoni (again)
     -overall incredibly playable Bedrock support 
     
-(this list is not updated anymore.
+(this list is not updated anymore.)
 All these patches also apply to Servers aswell!
 
 # How to Join a LAN world!
