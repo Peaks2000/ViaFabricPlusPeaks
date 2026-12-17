@@ -14,7 +14,6 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
 
 # What changed from ViaFabricPlus
     -In server lists added a menu for LAN worlds and XBOX friends
-    -Adds a join anyway button to bypass Mojang Blacklisted servers
     -Fixed bedrock crafting
     -Fixed creative menu
     -locator bar
