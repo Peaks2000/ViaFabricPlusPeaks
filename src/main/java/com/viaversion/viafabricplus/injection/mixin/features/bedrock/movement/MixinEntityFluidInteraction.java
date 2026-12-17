@@ -30,9 +30,9 @@ public abstract class MixinEntityFluidInteraction {
         if (entity instanceof LocalPlayer player && !player.onGround() && player.input != null
             && !player.isPassenger() && !player.getAbilities().flying && fluid.isSource()
             && height < 1F && fluid.is(FluidTags.WATER) && ProtocolTranslator.isBedrock()
-            && BedrockTerrain.forwardStroke(player.input.keyPresses)
+            && !player.input.keyPresses.shift()
             && player.level().getBlockState(pos).is(Blocks.WATER)) {
-            return BedrockTerrain.jumpingWaterHeight(height, player.getY() - pos.getY());
+            return BedrockTerrain.jumpingWaterHeight(height, player.getY() - pos.getY(), player.isSwimming());
         }
         return height;
     }

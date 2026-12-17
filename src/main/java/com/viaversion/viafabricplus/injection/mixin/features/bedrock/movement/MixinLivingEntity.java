@@ -31,6 +31,7 @@ import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.core.Holder;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -70,8 +71,11 @@ public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
     @ModifyArg(method = "aiStep", at = @At(value = "INVOKE", ordinal = 0,
         target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V"), index = 1)
     private double retainStrokeMomentum(final double vertical) {
-        if (vertical == 0D && (Object) this instanceof LocalPlayer player && player.isInWater() && ProtocolTranslator.isBedrock()
-            && player.input.keyPresses.jump() && !player.isPassenger() && !player.getAbilities().flying) {
+        if (vertical == 0D && (Object) this instanceof LocalPlayer player && ProtocolTranslator.isBedrock()
+            && player.input.keyPresses.jump() && !player.isPassenger() && !player.getAbilities().flying
+            && !player.isInLava() && !player.isFallFlying() && !player.onClimbable()
+            && (player.isInWater() || player.level().getFluidState(player.blockPosition()).is(FluidTags.WATER)
+                || player.level().getFluidState(player.blockPosition().below()).is(FluidTags.WATER))) {
             return player.getDeltaMovement().y;
         }
         return vertical;
