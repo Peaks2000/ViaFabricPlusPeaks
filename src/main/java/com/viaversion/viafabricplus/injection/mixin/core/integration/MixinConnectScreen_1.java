@@ -86,11 +86,7 @@ public abstract class MixinConnectScreen_1 {
         final InetSocketAddress address = (InetSocketAddress) original.call(instance);
         final IServerData mixinServerInfo = (IServerData) this.val$server;
 
-        ProtocolVersion targetVersion = ViaFabricPlus.api().targetVersion();
-        if (mixinServerInfo.viaFabricPlus$forcedVersion() != null && !mixinServerInfo.viaFabricPlus$passedDirectConnectScreen()) {
-            targetVersion = mixinServerInfo.viaFabricPlus$forcedVersion();
-            mixinServerInfo.viaFabricPlus$passDirectConnectScreen(false); // reset state
-        }
+        ProtocolVersion targetVersion = mixinServerInfo.viaFabricPlus$effectiveVersion(ViaFabricPlus.api().targetVersion());
         if (targetVersion == ProtocolTranslation.AUTO_DETECT_VERSION) {
             // If the server got already pinged, try to use that version if it's valid. Otherwise, perform auto-detect
             final boolean serverPinged = this.val$server.state() == ServerData.State.SUCCESSFUL || this.val$server.state() == ServerData.State.INCOMPATIBLE;

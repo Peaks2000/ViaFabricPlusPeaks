@@ -34,6 +34,12 @@ public interface IServerData {
 
     void viaFabricPlus$passDirectConnectScreen(final boolean state);
 
+    /** Saved servers inherit the selected version unless overridden. Direct Connect always uses the selection. */
+    default ProtocolVersion viaFabricPlus$effectiveVersion(final ProtocolVersion selected) {
+        final ProtocolVersion forced = viaFabricPlus$forcedVersion();
+        return forced != null && !viaFabricPlus$passedDirectConnectScreen() ? forced : selected;
+    }
+
     ProtocolVersion viaFabricPlus$translatingVersion();
 
     void viaFabricPlus$setTranslatingVersion(final ProtocolVersion version);
