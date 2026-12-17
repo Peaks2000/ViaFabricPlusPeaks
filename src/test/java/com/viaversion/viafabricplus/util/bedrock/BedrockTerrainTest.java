@@ -118,7 +118,10 @@ public final class BedrockTerrainTest {
         assertTrue(BedrockTerrain.slidingSprintJump(held, new Vec3(0.0608, 0.3332, 0)));
         assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0, -0.0784, -0.017)));
         assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0, 0.3332, 0)));
-        assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0.02, 0, 0)));
+        // A shallow four-degree approach still comes to a stop against the next block.
+        assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0, 0.2481, 0.02061)));
+        assertFalse(BedrockTerrain.slidingSprintJump(held, new Vec3(0.022, 0, 0)));
+        assertTrue(BedrockTerrain.slidingSprintJump(held, new Vec3(-0.0227, -0.3739, 0)));
     }
 
     @Test
