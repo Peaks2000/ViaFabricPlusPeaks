@@ -27,8 +27,7 @@ public abstract class MixinConnectScreen {
                                             final ServerData server, final boolean quickPlay,
                                             final @Nullable TransferState transfer, final CallbackInfo ci) {
         final IServerData data = (IServerData) server;
-        final var forced = data.viaFabricPlus$forcedVersion();
-        final var version = forced != null && !data.viaFabricPlus$passedDirectConnectScreen() ? forced : ViaFabricPlus.api().targetVersion();
+        final var version = data.viaFabricPlus$effectiveVersion(ViaFabricPlus.api().targetVersion());
         if (!CompatibilityViaBedrockRuntime.isBedrock(version)
             || BedrockProtocolCompatibility.isSupported(data.viaFabricPlus$bedrockWireProtocol())
             || !CompatibilityViaBedrockRuntime.isProtectedServer(address.getHost())) {
