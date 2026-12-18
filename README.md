@@ -8,8 +8,9 @@ Warning: ViaFabricPlusPeaks is not made for Geyser, whilst Geyser works (quite w
 
 
 ## The Idea, the comfort and familiarity of your Java Edition client on nearly every version of Minecraft with exact same functionality, all your mod,shaders,resoucepacks and the same look and feel but on a different version of Minecraft behind the scenes
-no 2 mod nonsense here, works the exact same functionality as just 1 mod.
-also no bedrock hud rendering nosnense unlike some forks and will not merge with those changes ever 
+no 2 mod nonsense here, works the exact same functionality as just 1 mod
+
+also no bedrock hud rendering nosnense unlike some forks and will not merge with those changes ever. If you want to emualte bedrock, just play bedrock this forkis to feel like java and the fake UIs add to much room for error as proven by other forks.
 
 ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Bedrock addon is also installed, Fabric loads ViaFabricPlusPeaks in its place and leaves the other JARs on disk.
 
