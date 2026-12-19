@@ -521,7 +521,8 @@
     "features.skin_loading.MixinLivingEntityRenderer",
     "features.v26_3.MixinGui",
     "features.v26_3.MixinMinecraft",
-    "features.v26_3.movement.MixinEntity"
+    "features.v26_3.movement.MixinEntity",
+    "features.v26_4.MixinClientHandshakePacketListenerImpl"
   ],
   "injectors": {
     "defaultRequire": 1

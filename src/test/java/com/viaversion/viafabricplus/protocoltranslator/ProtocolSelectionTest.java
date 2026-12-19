@@ -20,6 +20,16 @@ final class ProtocolSelectionTest {
     private final ProtocolTranslationImpl translation = new ProtocolTranslationImpl();
 
     @Test
+    void onlyTranslated26_4LoginUsesTheServerProtocolForKeyExchange() {
+        assertEquals(778, ProtocolTranslationImpl.loginProtocolVersion(779, ProtocolVersion.v26_4));
+        assertEquals(779, ProtocolTranslationImpl.loginProtocolVersion(779, JAVA));
+        assertEquals(779, ProtocolTranslationImpl.loginProtocolVersion(779, ProtocolVersion.v26_3));
+        assertEquals(779, ProtocolTranslationImpl.loginProtocolVersion(779, BEDROCK));
+        assertEquals(779, ProtocolTranslationImpl.loginProtocolVersion(779, null));
+        assertEquals(777, ProtocolTranslationImpl.loginProtocolVersion(777, ProtocolVersion.v26_4));
+    }
+
+    @Test
     void selectingTheActiveJavaVersionCancelsThePendingBedrockRestore() {
         final List<ProtocolVersion> changes = new ArrayList<>();
         translation.addChangeProtocolVersionListener((_, next) -> changes.add(next));
