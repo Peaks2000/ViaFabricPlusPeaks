@@ -56,6 +56,52 @@ final class BedrockPersonaGeometryTest {
         assertFalse(BedrockPersonaGeometry.usesCustomGeometry(classic));
     }
 
+    @Test void serverMeshWithClassicNameNeedsNeitherPremiumNorPersonaFlags() {
+        final var original = skin(BODY + "," + meshBone("head", 1));
+        for (String id : List.of("geometry.humanoid", "geometry.humanoid.custom", "geometry.humanoid.customSlim")) {
+            final String patch = original.skinResourcePatch().replace("geometry.creator", id);
+            final String data = original.geometryData().replace("geometry.creator", id);
+            final var mesh = new BedrockSkinAppearance(original.skinData(), null, patch, data, "wide", false, false, List.of());
+            final var geometry = BedrockPersonaGeometry.forRendering(mesh, false, false);
+            assertNotNull(geometry);
+            assertEquals(1, geometry.bones().get("head").polygons().size());
+            assertEquals(1, geometry.bones().get("body").cubes().size());
+
+            final var classic = new BedrockSkinAppearance(original.skinData(), null, patch,
+                skin(BODY).geometryData().replace("geometry.creator", id), "wide", false, false, List.of());
+            assertNull(BedrockPersonaGeometry.forRendering(classic, false, false));
+            final var unselected = new BedrockSkinAppearance(original.skinData(), null, patch,
+                original.geometryData(), "wide", false, false, List.of());
+            assertNull(BedrockPersonaGeometry.forRendering(unselected, false, false));
+        }
+    }
+
+    @Test void creatorMeshSurvivesEmptyOptionalArraysAndIndependentAtlasScales() {
+        final String head = meshBone("head", 1).replace("\"poly_mesh\"", "\"cubes\":[],\"texture_meshes\":[],\"poly_mesh\"");
+        final var skin = skin(BODY + "," + head);
+        final var appearance = new BedrockSkinAppearance(skin.skinData(), null, skin.skinResourcePatch(),
+            skin.geometryData().replace("\"texture_width\":64", "\"texture_width\":256"), "wide", true, false, List.of());
+        final var geometry = BedrockPersonaGeometry.parse(appearance);
+        assertNotNull(geometry);
+        assertEquals(1, geometry.bones().get("head").polygons().size());
+        final var cube = geometry.bake(false).root().getChild("body").getChild("cube_0").getRandomCube(RandomSource.create(1));
+        final var front = java.util.Arrays.stream(cube.polygons).filter(p -> p.normal().z() == -1).findFirst().orElseThrow();
+        assertEquals(28F / 256, front.vertices()[0].u());
+        assertEquals(20F / 64, front.vertices()[0].v());
+        assertNull(BedrockPersonaGeometry.parse(skin(head.replace("\"texture_meshes\":[]", "\"texture_meshes\":[{}]"))));
+    }
+
+    @Test void ignoresOnlyTheOutOfAtlasSideOfAServerCostume() {
+        final String side = """
+            {"north":{"uv":[4,8],"uv_size":[4,4]},"south":{"uv":[4,63],"uv_size":[4,4]}}
+            """;
+        final var geometry = BedrockPersonaGeometry.parse(skin(BODY.replace("[16,16]", side)));
+        assertNotNull(geometry);
+        final var cube = geometry.bake(false).root().getChild("body").getChild("cube_0").getRandomCube(RandomSource.create(1));
+        assertEquals(1, cube.polygons.length);
+        assertEquals(-1F, cube.polygons[0].normal().z());
+    }
+
     @Test void rotatesNamedMaterialFacesUsingTheSerializedAtlas() {
         final String bone = "{\"name\":\"body\",\"cubes\":[{\"origin\":[0,0,0],\"size\":[4,4,4],"
             + "\"uv\":{\"north\":{\"uv\":[8,12],\"uv_size\":[4,4],\"material_instance\":\"skin\"%s}}}]}";
