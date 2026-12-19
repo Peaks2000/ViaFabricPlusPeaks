@@ -157,6 +157,20 @@ final class BedrockPersonaGeometryTest {
         assertEquals((4097 + 2048) * 4, vertices[0]);
     }
 
+    @Test void meshWindingFollowsTheNormalAfterChangingCoordinateSystems() {
+        final String triangle = meshBone("head", 1);
+        for (String bone : List.of(triangle, triangle.replace("[1,0,1],[2,0,2]", "[2,0,2],[1,0,1]"))) {
+            final var polygon = BedrockPersonaGeometry.parse(skin(bone)).bones().get("head").polygons().getFirst();
+            final var vertices = polygon.vertices();
+            assertEquals(1, polygon.normal().z());
+            assertEquals(-1, vertices[1].y());
+            assertEquals(0, vertices[1].v());
+            assertEquals(1, vertices[2].x());
+            assertEquals(1, vertices[2].u());
+            assertSame(vertices[2], vertices[3]);
+        }
+    }
+
     @Test void keepsAnEmptyMeshParentButRequiresVisibleGeometry() {
         final String empty = "{\"name\":\"body\",\"poly_mesh\":{\"polys\":[]}}";
         assertNull(BedrockPersonaGeometry.parse(skin(empty)));

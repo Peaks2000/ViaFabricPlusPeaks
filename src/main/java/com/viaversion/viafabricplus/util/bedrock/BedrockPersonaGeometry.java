@@ -319,6 +319,17 @@ public final class BedrockPersonaGeometry {
             normal.set(direction[0], -direction[1], direction[2]);
             require(normal.lengthSquared() >= 0.000001F);
         }
+        // Reflecting Y can reverse the winding relative to the supplied normals.
+        // Java lights the back of translucent faces with the opposite normal.
+        // Compare the diagonals so already-correct winding stays untouched.
+        final ModelPart.Vertex a = vertices[0], b = vertices[1], c = vertices[2], d = vertices[3];
+        final Vector3f facing = new Vector3f(c.x() - a.x(), c.y() - a.y(), c.z() - a.z())
+            .cross(d.x() - b.x(), d.y() - b.y(), d.z() - b.z());
+        if (facing.dot(normal) < 0) {
+            vertices[1] = d;
+            vertices[3] = b;
+            if (corners.length == 3) vertices[2] = b;
+        }
         return new ModelPart.Polygon(vertices, normal.normalize());
     }
 
