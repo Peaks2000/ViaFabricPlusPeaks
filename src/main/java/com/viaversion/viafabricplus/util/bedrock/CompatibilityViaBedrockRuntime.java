@@ -115,6 +115,17 @@ public final class CompatibilityViaBedrockRuntime {
         com.viaversion.viaversion.api.Via.getManager().getProviders().use(providerType, provider);
     }
 
+    static void clearMemoryPackCache() throws ReflectiveOperationException {
+        if (classLoader == null) return;
+        final String base = "net.raphimc.viabedrock.protocol.provider.";
+        final Class<?> memory = classLoader.loadClass(base + "impl.InMemoryResourcePackProvider");
+        final var type = classLoader.loadClass(base + "ResourcePackProvider")
+            .asSubclass(com.viaversion.viaversion.api.platform.providers.Provider.class);
+        if (com.viaversion.viaversion.api.Via.getManager().getProviders().get(type).getClass() == memory) {
+            registerIsolatedProvider("ResourcePackProvider", memory.getName());
+        }
+    }
+
     public static ProtocolVersion compatibilityVersion() {
         if (compatibilityVersion == null) {
             throw new IllegalStateException("Compatibility ViaBedrock runtime has not been initialized");

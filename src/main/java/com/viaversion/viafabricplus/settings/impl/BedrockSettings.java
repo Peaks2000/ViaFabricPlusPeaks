@@ -21,9 +21,11 @@
 
 package com.viaversion.viafabricplus.settings.impl;
 
+import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.api.settings.base.EnumSetting;
 import com.viaversion.viafabricplus.api.settings.base.Setting;
 import com.viaversion.viafabricplus.settings.SettingGroup;
+import com.viaversion.viafabricplus.util.bedrock.BedrockPackCache;
 import com.viaversion.viafabricplus.util.bedrock.BedrockTransport;
 import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
 import com.viaversion.viafabricplus.settings.type.BooleanSetting;
@@ -40,10 +42,10 @@ import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.util.Util;
 import net.raphimc.minecraftauth.MinecraftAuth;
 import net.raphimc.minecraftauth.bedrock.BedrockAuthManager;
 import net.raphimc.minecraftauth.msa.model.MsaDeviceCode;
@@ -73,6 +75,38 @@ public final class BedrockSettings extends SettingGroup {
             }
         }
     };
+    private final ButtonSetting clearServerPacks = new ButtonSetting(this,
+        Component.translatable("bedrock_settings.viafabricplus.clear_server_packs"), BedrockSettings::confirmClearPacks);
+
+    private static void confirmClearPacks() {
+        final Minecraft client = Minecraft.getInstance();
+        final Screen parent = client.gui.screen();
+        final Component title = Component.translatable("bedrock_settings.viafabricplus.clear_server_packs");
+        VFPScreen.setScreen(new ConfirmScreen(confirmed -> {
+            if (!confirmed) {
+                client.gui.setScreen(parent);
+                return;
+            }
+            final Screen progress = new GenericMessageScreen(Component.translatable("bedrock_settings.viafabricplus.clearing_packs"));
+            client.gui.setScreen(progress);
+            BedrockPackCache.clear(client).whenCompleteAsync((result, error) -> {
+                final Component message;
+                if (error != null) {
+                    ViaFabricPlusImpl.impl().logger().warn("Could not clear the Bedrock server resource pack cache", error);
+                    message = Component.translatable("bedrock_settings.viafabricplus.clear_packs_error");
+                } else if (result.failed() > 0) {
+                    message = Component.translatable("bedrock_settings.viafabricplus.packs_partial", result.removed(), result.failed());
+                } else {
+                    message = Component.translatable("bedrock_settings.viafabricplus.packs_cleared", result.removed());
+                }
+                if (client.gui.screen() == progress) {
+                    client.gui.setScreen(new AlertScreen(() -> client.gui.setScreen(parent), title, message));
+                }
+            }, client);
+        }, title, Component.translatable("bedrock_settings.viafabricplus.clear_packs_confirm"),
+            Component.translatable("bedrock_settings.viafabricplus.clear_packs_action"), Component.translatable("gui.cancel")));
+    }
+
     private final ButtonSetting serverProtection = new ButtonSetting(this, Component.translatable("bedrock_settings.viafabricplus.server_protection"), () -> {
         final Screen parent = Minecraft.getInstance().gui.screen();
         if (CompatibilityViaBedrockRuntime.serverProtectionEnabled()) {
