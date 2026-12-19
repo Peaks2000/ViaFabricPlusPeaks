@@ -21,6 +21,7 @@
 
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -35,7 +36,11 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
@@ -54,6 +59,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
+
+    @ModifyExpressionValue(method = "handleRelativeFrictionAndCalculateMovement", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/LivingEntity;getFrictionInfluencedSpeed(F)F"))
+    private float matchBedrockSoulSandAcceleration(final float speed) {
+        if ((Object) this instanceof LocalPlayer player && ProtocolTranslator.isBedrock() && player.onGround()
+            && !player.getAbilities().flying && !player.isPassenger()
+            && player.level().getBlockState(BedrockTerrain.groundBelowCentre(player.position())).is(Blocks.SOUL_SAND)) {
+            final var boots = player.getItemBySlot(EquipmentSlot.FEET);
+            final int soulSpeed = boots.isEmpty() ? 0 : player.level().registryAccess().get(Enchantments.SOUL_SPEED)
+                .map(enchantment -> EnchantmentHelper.getItemEnchantmentLevel(enchantment, boots)).orElse(0);
+            return BedrockTerrain.soulSandAcceleration(speed, soulSpeed, (float) player.getAttributeValue(Attributes.MOVEMENT_EFFICIENCY));
+        }
+        return speed;
+    }
 
     // Preserve small lateral velocities between contacts, including at a wet ledge.
     @ModifyConstant(method = "aiStep", constant = @Constant(doubleValue = 9.0E-6D))

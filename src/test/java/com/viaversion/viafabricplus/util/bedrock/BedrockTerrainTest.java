@@ -110,6 +110,23 @@ public final class BedrockTerrainTest {
     }
 
     @Test
+    public void soulSandSlowsGroundInputWithoutScalingTheSprintJumpImpulse() {
+        final float walk = BedrockTerrain.soulSandAcceleration(0.1F, 0, 0F);
+        final float sprint = BedrockTerrain.soulSandAcceleration(0.13F, 0, 0F);
+        assertEquals(0.053312F, walk * 0.98F, 1.0E-6F);
+        assertEquals(0.2693056F, 0.2F + sprint * 0.98F, 1.0E-6F);
+        assertEquals(0.13F, BedrockTerrain.soulSandAcceleration(0.13F, 0, 1F));
+        assertEquals(0.1615F, BedrockTerrain.soulSandAcceleration(0.1615F, 3, 0F));
+    }
+
+    @Test
+    public void soulSandUsesTheCentreOfTheFeetEvenWhenStoneStillSupportsOneEdge() {
+        assertEquals(new BlockPos(-1, 64, 3), BedrockTerrain.groundBelowCentre(new Vec3(-0.01, 65, 3.5)));
+        assertEquals(new BlockPos(0, 64, 3), BedrockTerrain.groundBelowCentre(new Vec3(0.01, 65, 3.5)));
+        assertEquals(new BlockPos(0, 64, 3), BedrockTerrain.groundBelowCentre(new Vec3(0.5, 64.875, 3.5)));
+    }
+
+    @Test
     public void slidingSprintJumpTracksLateralMotionThroughLandingAndTakeoff() {
         final Input held = new Input(true, false, false, false, true, false, true);
         // Host traces before drag. A 55-degree approach clips X then slides along Z on landing.

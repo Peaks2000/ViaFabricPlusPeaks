@@ -24,6 +24,7 @@ package com.viaversion.viafabricplus.util.bedrock;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
@@ -64,6 +65,21 @@ public final class BedrockTerrain {
                 return state.getBlock() instanceof BaseFireBlock ? Shapes.block() : super.getBlockShape(state, level, pos);
             }
         };
+    }
+
+    public static BlockPos groundBelowCentre(final Vec3 feet) {
+        // At a stone edge the supporting block can still be under the heel.
+        // Bedrock switches acceleration when the centre crosses the block boundary.
+        return BlockPos.containing(feet.x, feet.y - 0.2D, feet.z);
+    }
+
+    public static float soulSandAcceleration(final float speed, final int soulSpeed, final float movementEfficiency) {
+        // The host already includes the Soul Speed bonus in the movement attribute.
+        if (soulSpeed > 0) return speed;
+
+        // Bedrock 1.26.70 moves 0.053312 on the first walking tick instead of 0.098.
+        // Only scale ground input. The sprint impulse and existing velocity carry through.
+        return speed * Mth.lerp(movementEfficiency, 0.544F, 1F);
     }
 
     public static boolean glancingCollision(final Vec3 requested, final Vec3 travel) {
