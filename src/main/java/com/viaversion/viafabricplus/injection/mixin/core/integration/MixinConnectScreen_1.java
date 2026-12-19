@@ -24,7 +24,6 @@ package com.viaversion.viafabricplus.injection.mixin.core.integration;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viafabricplus.util.bedrock.BedrockHttpSignaling;
 import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
@@ -43,7 +42,6 @@ import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
 import com.viaversion.viafabricplus.util.bedrock.BedrockSkinBridge;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import de.florianreuth.classic4j.model.classicube.account.CCAccount;
-import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -81,12 +79,15 @@ public abstract class MixinConnectScreen_1 {
     @Unique
     private boolean viaFabricPlus$useClassiCubeAccount;
 
+    @Unique
+    private ProtocolVersion viaFabricPlus$connectionVersion;
+
     @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Ljava/util/Optional;get()Ljava/lang/Object;", remap = false))
     private Object setServerInfoAndProtocolVersion(Optional<InetSocketAddress> instance, Operation<Object> original) throws Exception {
         final InetSocketAddress address = (InetSocketAddress) original.call(instance);
         final IServerData mixinServerInfo = (IServerData) this.val$server;
 
-        ProtocolVersion targetVersion = mixinServerInfo.viaFabricPlus$effectiveVersion(ViaFabricPlus.api().targetVersion());
+        ProtocolVersion targetVersion = mixinServerInfo.viaFabricPlus$effectiveVersion(ProtocolTranslator.getSelectedVersion());
         if (targetVersion == ProtocolTranslation.AUTO_DETECT_VERSION) {
             // If the server got already pinged, try to use that version if it's valid. Otherwise, perform auto-detect
             final boolean serverPinged = this.val$server.state() == ServerData.State.SUCCESSFUL || this.val$server.state() == ServerData.State.INCOMPATIBLE;
@@ -111,7 +112,7 @@ public abstract class MixinConnectScreen_1 {
         // A forced transport may fail before a channel exists to restore the previous version.
         final URI endpoint = CompatibilityViaBedrockRuntime.isCompatibility(targetVersion) && !(address instanceof NetherNetInetSocketAddress)
             ? BedrockHttpSignaling.serverEndpoint(address, BedrockSettings.INSTANCE.serverTransport()) : null;
-        ViaFabricPlus.api().protocolTranslation().setTargetVersion(targetVersion, true);
+        this.viaFabricPlus$connectionVersion = targetVersion;
         if (ProtocolTranslator.isBedrock(targetVersion)) {
             BedrockSkinBridge.prepareClientSkin();
         }
@@ -128,11 +129,16 @@ public abstract class MixinConnectScreen_1 {
 
     @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;connect(Ljava/net/InetSocketAddress;Lnet/minecraft/server/network/EventLoopGroupHolder;Lnet/minecraft/network/Connection;)Lio/netty/channel/ChannelFuture;"))
     private ChannelFuture resetProtocolVersionAfterDisconnect(InetSocketAddress address, EventLoopGroupHolder eventLoopGroupHolder, Connection connection, Operation<ChannelFuture> original) {
-        final ChannelFuture future = original.call(address, eventLoopGroupHolder, connection);
-        final Channel channel = future.channel();
-        ViaFabricPlusImpl.impl().protocolTranslation().injectionPreviousVersionHandler(channel);
-
-        return future;
+        // Resolution and cancellation can finish without ever creating a channel.
+        final Runnable restore = ViaFabricPlusImpl.impl().protocolTranslation().beginConnection(this.viaFabricPlus$connectionVersion);
+        try {
+            final ChannelFuture future = original.call(address, eventLoopGroupHolder, connection);
+            future.channel().closeFuture().addListener(_ -> restore.run());
+            return future;
+        } catch (Throwable e) {
+            restore.run();
+            throw e;
+        }
     }
 
     @Redirect(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/User;getName()Ljava/lang/String;"))

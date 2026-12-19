@@ -38,6 +38,7 @@ public final class ProtocolTranslator {
     public static final ProtocolVersion AUTO_DETECT_PROTOCOL = ProtocolTranslation.AUTO_DETECT_VERSION;
 
     private ProtocolTranslator() { }
+    public static ProtocolVersion getSelectedVersion() { return ViaFabricPlusImpl.impl().protocolTranslation().selectedVersion(); }
     public static ProtocolVersion getTargetVersion() { return ViaFabricPlus.api().targetVersion(); }
     public static ProtocolVersion getTargetVersion(final Channel channel) { return ViaFabricPlus.api().protocolTranslation().targetVersion(channel); }
     public static void setTargetVersion(final ProtocolVersion version) { ViaFabricPlus.api().setTargetVersion(version); }

@@ -24,8 +24,8 @@ package com.viaversion.viafabricplus.injection.mixin.features.b1_7;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
+import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.injection.access.core.IServerData;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import java.util.List;
@@ -76,10 +76,7 @@ public abstract class MixinServerSelectionList_OnlineServerEntry {
 
     @WrapOperation(method = "pingIfNeeded", at = @At(value = "INVOKE", target = "Ljava/util/concurrent/ThreadPoolExecutor;submit(Ljava/lang/Runnable;)Ljava/util/concurrent/Future;"))
     private Future<?> disableServerPinging(ThreadPoolExecutor instance, Runnable runnable, Operation<Future<?>> original) {
-        ProtocolVersion version = ((IServerData) serverData).viaFabricPlus$forcedVersion();
-        if (version == null) {
-            version = ViaFabricPlus.api().targetVersion();
-        }
+        final ProtocolVersion version = ((IServerData) serverData).viaFabricPlus$effectiveVersion(ProtocolTranslator.getSelectedVersion());
 
         viaFabricPlus$disableServerPinging = ViaFabricPlusImpl.impl().visuals().disableServerPinging().isActive(version);
         if (viaFabricPlus$disableServerPinging) {
