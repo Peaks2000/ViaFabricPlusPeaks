@@ -123,6 +123,14 @@ public final class ProtocolTranslationImpl implements ProtocolTranslation {
         this.changeVersionListeners.add(listener);
     }
 
+    public static int loginProtocolVersion(final int nativeProtocol, final @Nullable ProtocolVersion serverVersion) {
+        // Both peers include the handshake protocol in the 26.4 key exchange.
+        if (nativeProtocol == ProtocolVersion.v26_4_1.getOriginalVersion() && ProtocolVersion.v26_4.equals(serverVersion)) {
+            return serverVersion.getOriginalVersion();
+        }
+        return nativeProtocol;
+    }
+
     @Override
     public @Nullable UserConnection userConnection() {
         final ClientPacketListener handler = Minecraft.getInstance().getConnection();
