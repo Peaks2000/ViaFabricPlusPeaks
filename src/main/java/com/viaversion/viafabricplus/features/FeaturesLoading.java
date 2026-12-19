@@ -35,6 +35,7 @@ import com.viaversion.viafabricplus.features.v1_11_1.Recipes1_11_2;
 import com.viaversion.viafabricplus.features.v1_12_2.RenderableGlyphDiff;
 import com.viaversion.viafabricplus.features.v1_20_5.EnchantmentAttributesEmulation1_20_6;
 import com.viaversion.viafabricplus.features.v1_8.ArmorHudEmulation1_8;
+import com.viaversion.viafabricplus.util.bedrock.ProxySkinPayload;
 import com.viaversion.viafabricplus.util.network.SyncTasks;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import net.minecraft.client.Minecraft;
@@ -49,6 +50,7 @@ public final class FeaturesLoading {
 
     public static void onPreLoading() {
         SyncTasks.init();
+        ProxySkinPayload.init();
         CPEAdditions.init();
 
         ViaFabricPlus.api().protocolTranslation().addChangeProtocolVersionListener((oldVersion, newVersion) -> Minecraft.getInstance().execute(() -> {

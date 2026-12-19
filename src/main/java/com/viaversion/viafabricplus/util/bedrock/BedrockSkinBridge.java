@@ -121,14 +121,28 @@ public final class BedrockSkinBridge {
     }
 
     public static void beginConnection(final UserConnection connection) {
-        if (activeConnection == connection) {
-            return;
+        if (activeConnection == connection) return;
+        activate(connection);
+        preparedClientSkin.thenAccept(clientSkin -> installClientSkin(connection, clientSkin));
+    }
+
+    static void installProxySkin(final UserConnection connection, final UUID player, final BedrockSkinAppearance skin) {
+        // The Java side of a proxy connection owns its own profile and local skin.
+        if (connection != ProtocolTranslator.getPlayNetworkUserConnection()
+            || Minecraft.getInstance().isLocalPlayer(player)
+            || shouldPreferPreparedClientSkin(connection.getProtocolInfo().getUuid(), player)) return;
+        if (activeConnection != connection) {
+            activate(connection);
+            connection.getChannel().closeFuture().addListener(future -> endConnection(connection));
         }
+        installAppearance(connection, player, skin);
+    }
+
+    private static void activate(final UserConnection connection) {
         activeConnection = connection;
         SKIN_TRACE_REMAINING.set(32);
         sentSkinDigest = null;
         Minecraft.getInstance().execute(BedrockSkinBridge::releaseInactiveSkins);
-        preparedClientSkin.thenAccept(clientSkin -> installClientSkin(connection, clientSkin));
     }
 
     public static void endConnection(final UserConnection connection) {
