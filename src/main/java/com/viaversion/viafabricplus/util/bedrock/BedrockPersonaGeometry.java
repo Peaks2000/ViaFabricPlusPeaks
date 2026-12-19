@@ -54,6 +54,19 @@ public final class BedrockPersonaGeometry {
             && !identifier.equalsIgnoreCase("geometry.humanoid");
     }
 
+    static Geometry forRendering(final BedrockSkinAppearance skin, final boolean customGeometry, final boolean trace) {
+        if (customGeometry || skin.premium()) return parse(skin, trace);
+
+        // Servers can send 4D skins under the standard humanoid identifiers without
+        // marking them premium or persona. Avoid parsing the ordinary login skeleton
+        // on crowded servers. Only a visible mesh in the selected model overrides
+        // classic rendering, never a mesh in another slot or an empty placeholder.
+        final String data = skin.geometryData();
+        if (data == null || data.length() > MAX_JSON_LENGTH || !data.contains("\"poly_mesh\"")) return null;
+        final Geometry model = parse(skin, trace);
+        return model != null && model.bones().values().stream().anyMatch(bone -> !bone.polygons().isEmpty()) ? model : null;
+    }
+
     static String traceGeometryIdentifier(final String resourcePatch) {
         final String identifier = geometryIdentifier(resourcePatch, "default");
         return identifier != null && identifier.matches("[a-zA-Z0-9_.:-]{1,100}") ? identifier : "none";
@@ -145,7 +158,7 @@ public final class BedrockPersonaGeometry {
             int polygonCount = 0;
             for (JsonElement element : boneArray) {
                 final JsonObject bone = element.getAsJsonObject();
-                require(!bone.has("texture_meshes"));
+                require(!bone.has("texture_meshes") || bone.getAsJsonArray("texture_meshes").isEmpty());
                 final String name = bone.get("name").getAsString();
                 require(!name.isBlank() && name.length() <= 128 && !bones.containsKey(name));
                 final String parent = bone.has("parent") ? bone.get("parent").getAsString() : null;
@@ -156,7 +169,8 @@ public final class BedrockPersonaGeometry {
                 final List<Cube> cubes = new ArrayList<>();
                 final boolean visible = !bone.has("neverRender") || !bone.get("neverRender").getAsBoolean();
                 if (visible && bone.has("cubes")) {
-                    require(scaledHeight == scaledFrameHeight || fullStripUv);
+                    // UVs use the declared width and height independently. The transmitted
+                    // atlas may have been resized on just one axis by the server.
                     for (JsonElement cubeElement : bone.getAsJsonArray("cubes")) {
                         require(++cubeCount <= MAX_CUBES);
                         final JsonObject cube = cubeElement.getAsJsonObject();
@@ -305,6 +319,17 @@ public final class BedrockPersonaGeometry {
             normal.set(direction[0], -direction[1], direction[2]);
             require(normal.lengthSquared() >= 0.000001F);
         }
+        // Reflecting Y can reverse the winding relative to the supplied normals.
+        // Java lights the back of translucent faces with the opposite normal.
+        // Compare the diagonals so already-correct winding stays untouched.
+        final ModelPart.Vertex a = vertices[0], b = vertices[1], c = vertices[2], d = vertices[3];
+        final Vector3f facing = new Vector3f(c.x() - a.x(), c.y() - a.y(), c.z() - a.z())
+            .cross(d.x() - b.x(), d.y() - b.y(), d.z() - b.z());
+        if (facing.dot(normal) < 0) {
+            vertices[1] = d;
+            vertices[3] = b;
+            if (corners.length == 3) vertices[2] = b;
+        }
         return new ModelPart.Polygon(vertices, normal.normalize());
     }
 
@@ -393,12 +418,14 @@ public final class BedrockPersonaGeometry {
                     extent == null ? defaultHeight : extent.get(1).getAsFloat(), uvRotation(face)));
             }
         }
-        require(!result.isEmpty());
-        for (Face face : result.values()) {
+        // Server costumes sometimes place an unused side beyond the atlas edge.
+        // Never sample those UVs, but keep the other sides of the same cube.
+        result.values().removeIf(face -> {
             require(Float.isFinite(face.u()) && Float.isFinite(face.v()) && Float.isFinite(face.width()) && Float.isFinite(face.height()));
-            require(face.u() >= 0 && face.u() <= width && face.u() + face.width() >= 0 && face.u() + face.width() <= width);
-            require(face.v() >= 0 && face.v() <= height && face.v() + face.height() >= 0 && face.v() + face.height() <= height);
-        }
+            return face.u() < 0 || face.u() > width || face.u() + face.width() < 0 || face.u() + face.width() > width
+                || face.v() < 0 || face.v() > height || face.v() + face.height() < 0 || face.v() + face.height() > height;
+        });
+        require(!result.isEmpty());
         return Map.copyOf(result);
     }
 

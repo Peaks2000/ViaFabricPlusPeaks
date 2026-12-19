@@ -213,9 +213,8 @@ public final class BedrockSkinBridge {
         final boolean slim = isSlim(skin);
         final PlayerModelType model = slim ? PlayerModelType.SLIM : PlayerModelType.WIDE;
         final boolean customGeometry = BedrockPersonaGeometry.usesCustomGeometry(skin);
-        final boolean traceGeometry = trace && (customGeometry || skin.premium() || !skin.animations().isEmpty());
-        final BedrockPersonaGeometry.Geometry geometry = customGeometry || skin.premium()
-            ? BedrockPersonaGeometry.parse(skin, traceGeometry) : null;
+        final BedrockPersonaGeometry.Geometry geometry = BedrockPersonaGeometry.forRendering(skin, customGeometry, trace);
+        final boolean traceGeometry = trace && (customGeometry || geometry != null || skin.premium() || !skin.animations().isEmpty());
         final List<BedrockSkinAnimation.Layer> animations = BedrockSkinAnimation.layers(skin, traceGeometry);
         if (traceGeometry) {
             ViaFabricPlusImpl.impl().logger().info(
