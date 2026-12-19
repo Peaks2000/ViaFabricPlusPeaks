@@ -23,6 +23,7 @@ package com.viaversion.viafabricplus.screen.impl;
 
 import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
+import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.screen.ScreensImpl;
 import com.viaversion.viafabricplus.screen.impl.protocol.AbstractProtocolSelectionScreen;
 import com.viaversion.viafabricplus.screen.impl.serverlist.BetaCraftServerListScreen;
@@ -65,11 +66,13 @@ public final class ViaFabricPlusScreen extends AbstractProtocolSelectionScreen {
     @Override
     protected void select(final ProtocolVersion version) {
         ViaFabricPlus.api().setTargetVersion(version);
+        ViaFabricPlusImpl.impl().settings().save();
     }
 
     @Override
     protected boolean selected(final ProtocolVersion version) {
-        return version.equals(BedrockProtocolCompatibility.selectableVersion(ViaFabricPlus.api().targetVersion()));
+        final ProtocolVersion current = selectable() ? ProtocolTranslator.getSelectedVersion() : ViaFabricPlus.api().targetVersion();
+        return version.equals(BedrockProtocolCompatibility.selectableVersion(current));
     }
 
     @Override

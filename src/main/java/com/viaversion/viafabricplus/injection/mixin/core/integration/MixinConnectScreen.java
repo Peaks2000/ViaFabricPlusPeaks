@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package com.viaversion.viafabricplus.injection.mixin.core.integration;
 
-import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.injection.access.core.IServerData;
+import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
 import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
@@ -27,7 +27,7 @@ public abstract class MixinConnectScreen {
                                             final ServerData server, final boolean quickPlay,
                                             final @Nullable TransferState transfer, final CallbackInfo ci) {
         final IServerData data = (IServerData) server;
-        final var version = data.viaFabricPlus$effectiveVersion(ViaFabricPlus.api().targetVersion());
+        final var version = data.viaFabricPlus$effectiveVersion(ProtocolTranslator.getSelectedVersion());
         if (!CompatibilityViaBedrockRuntime.isBedrock(version)
             || BedrockProtocolCompatibility.isSupported(data.viaFabricPlus$bedrockWireProtocol())
             || !CompatibilityViaBedrockRuntime.isProtectedServer(address.getHost())) {

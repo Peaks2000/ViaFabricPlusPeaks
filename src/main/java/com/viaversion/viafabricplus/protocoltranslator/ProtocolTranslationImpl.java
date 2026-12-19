@@ -65,12 +65,18 @@ public final class ProtocolTranslationImpl implements ProtocolTranslation {
 
     private final List<BiConsumer<ProtocolVersion, ProtocolVersion>> changeVersionListeners = new ArrayList<>();
 
-    private ProtocolVersion targetVersion = NATIVE_VERSION;
-    private ProtocolVersion previousVersion = null;
+    // A forced server, auto-detection or a Bedrock wire route can temporarily change the target.
+    private record Versions(ProtocolVersion selected, ProtocolVersion target) { }
+
+    private volatile Versions versions = new Versions(NATIVE_VERSION, NATIVE_VERSION);
+
+    public ProtocolVersion selectedVersion() {
+        return this.versions.selected();
+    }
 
     @Override
     public ProtocolVersion targetVersion() {
-        return targetVersion;
+        return this.versions.target();
     }
 
     @Override
@@ -84,16 +90,31 @@ public final class ProtocolTranslationImpl implements ProtocolTranslation {
     }
 
     @Override
-    public void setTargetVersion(final ProtocolVersion targetVersion, final boolean revertOnDisconnect) {
-        final ProtocolVersion oldVersion = this.targetVersion;
-        this.targetVersion = targetVersion;
-        if (oldVersion != targetVersion) {
-            if (revertOnDisconnect) {
-                this.previousVersion = oldVersion;
-            }
+    public synchronized void setTargetVersion(final ProtocolVersion targetVersion, final boolean revertOnDisconnect) {
+        applyVersions(new Versions(revertOnDisconnect ? selectedVersion() : targetVersion, targetVersion));
+    }
+
+    private void applyVersions(final Versions next) {
+        final ProtocolVersion oldVersion = targetVersion();
+        // Even re-selecting the active version invalidates any pending disconnect callback.
+        this.versions = next;
+        if (oldVersion != next.target()) {
             for (final BiConsumer<ProtocolVersion, ProtocolVersion> listener : this.changeVersionListeners) {
-                listener.accept(oldVersion, this.targetVersion);
+                listener.accept(oldVersion, next.target());
             }
+        }
+    }
+
+    public synchronized Runnable beginConnection(final ProtocolVersion targetVersion) {
+        final Versions connection = new Versions(selectedVersion(), targetVersion);
+        applyVersions(connection);
+        return () -> restoreSelection(connection);
+    }
+
+    private synchronized void restoreSelection(final Versions connection) {
+        // Compare by identity. A newer connection can have exactly the same pair of versions.
+        if (this.versions == connection) {
+            setTargetVersion(connection.selected());
         }
     }
 
@@ -128,11 +149,9 @@ public final class ProtocolTranslationImpl implements ProtocolTranslation {
     }
 
     public void injectionPreviousVersionHandler(final Channel channel) {
-        if (this.previousVersion != null) {
-            channel.closeFuture().addListener(_ -> {
-                setTargetVersion(this.previousVersion);
-                this.previousVersion = null;
-            });
+        final Versions connection = this.versions;
+        if (connection.target() != connection.selected()) {
+            channel.closeFuture().addListener(_ -> restoreSelection(connection));
         }
     }
 

@@ -26,6 +26,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.viaversion.viafabricplus.injection.access.core.ILocalSampleLogger;
 import com.viaversion.viafabricplus.injection.access.core.IServerData;
+import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import java.net.InetSocketAddress;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
@@ -42,7 +43,8 @@ public abstract class MixinServerStatusPinger {
     private Connection setForcedVersion(InetSocketAddress address, EventLoopGroupHolder eventLoopGroupHolder, LocalSampleLogger localSampleLogger, Operation<Connection> original, @Local(argsOnly = true) ServerData data) {
         final IServerData mixinServerInfo = (IServerData) data;
 
-        if (mixinServerInfo.viaFabricPlus$forcedVersion() != null && !mixinServerInfo.viaFabricPlus$passedDirectConnectScreen()) {
+        final var version = mixinServerInfo.viaFabricPlus$effectiveVersion(ProtocolTranslator.getSelectedVersion());
+        if (version != ProtocolTranslator.getTargetVersion() || mixinServerInfo.viaFabricPlus$forcedVersion() != null) {
             // We use the PerformanceLog field to store the forced version since it's always null when pinging a server
             // So we can create a dummy instance, store the forced version in it and later destroy the instance again
             // To avoid any side effects, we also support cases where a mod is also creating a PerformanceLog instance
@@ -51,8 +53,7 @@ public abstract class MixinServerStatusPinger {
             }
 
             // Attach the forced version to the PerformanceLog instance
-            ((ILocalSampleLogger) localSampleLogger).viaFabricPlus$setForcedVersion(mixinServerInfo.viaFabricPlus$forcedVersion());
-            mixinServerInfo.viaFabricPlus$passDirectConnectScreen(false);
+            ((ILocalSampleLogger) localSampleLogger).viaFabricPlus$setForcedVersion(version);
         }
 
         return original.call(address, eventLoopGroupHolder, localSampleLogger);

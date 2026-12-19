@@ -28,6 +28,7 @@ import com.viaversion.viafabricplus.api.entrypoint.ViaFabricPlusEntrypoint;
 import com.viaversion.viafabricplus.api.settings.Settings;
 import com.viaversion.viafabricplus.api.settings.base.SettingGroup;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslationImpl;
+import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.save.impl.SettingsSave;
 import com.viaversion.viafabricplus.settings.base.SettingGroupImpl;
 import com.viaversion.viafabricplus.settings.impl.AdvancedSettingsImpl;
@@ -65,7 +66,7 @@ public final class SettingsImpl implements Settings {
         Preconditions.checkState(this.selectedProtocolVersion == null, "Settings already initialized!");
         FabricLoader.getInstance().invokeEntrypoints("viafabricplus", ViaFabricPlusEntrypoint.class, ViaFabricPlusEntrypoint::onPreSettingsLoading);
 
-        JsonSave.load(ViaFabricPlus.api().path().resolve("settings.json"), jsonObject -> {
+        JsonSave.read(ViaFabricPlus.api().path().resolve("settings.json"), jsonObject -> {
             // Migrating into the current defaults leaves settings the old format didn't know at their default
             final JsonObject settings = LegacySaveMigrator.isLegacySettings(jsonObject)
                 ? LegacySaveMigrator.migrateSettings(jsonObject, this.snapshot())
@@ -76,9 +77,14 @@ public final class SettingsImpl implements Settings {
                 group.read(settings);
             }
             this.selectedProtocolVersion = settings.get("selected_protocol_version").getAsString();
-        }, this::snapshot);
+        });
+        Runtime.getRuntime().addShutdownHook(new Thread(this::save));
 
         FabricLoader.getInstance().invokeEntrypoints("viafabricplus", ViaFabricPlusEntrypoint.class, ViaFabricPlusEntrypoint::onPostSettingsLoading);
+    }
+
+    public synchronized void save() {
+        JsonSave.write(ViaFabricPlus.api().path().resolve("settings.json"), this::snapshot);
     }
 
     private JsonObject snapshot() {
@@ -86,7 +92,9 @@ public final class SettingsImpl implements Settings {
         for (final SettingGroup group : this.groups) {
             group.write(object);
         }
-        object.addProperty("selected_protocol_version", BedrockProtocolCompatibility.selectableVersion(ViaFabricPlus.api().targetVersion()).getName());
+        final ProtocolVersion selected = this.general.saveSelectedProtocolVersion().isActive()
+            ? ProtocolTranslator.getSelectedVersion() : ProtocolTranslationImpl.NATIVE_VERSION;
+        object.addProperty("selected_protocol_version", BedrockProtocolCompatibility.selectableVersion(selected).getName());
         return object;
     }
 
