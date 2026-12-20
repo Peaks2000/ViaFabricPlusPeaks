@@ -46,6 +46,17 @@ final class ProtocolSelectionTest {
     }
 
     @Test
+    void unresolvedJoinKeepsInputHandlingOnTheSelectedVersion() {
+        translation.setTargetVersion(ProtocolVersion.v1_12_2);
+        final Runnable restore = translation.beginConnection(null);
+        assertSame(ProtocolVersion.v1_12_2, translation.targetVersion());
+        translation.setTargetVersion(null, false);
+        restore.run();
+        assertSame(ProtocolTranslationImpl.NATIVE_VERSION, translation.targetVersion());
+        assertSame(ProtocolTranslationImpl.NATIVE_VERSION, translation.selectedVersion());
+    }
+
+    @Test
     void temporaryBedrockJoinDoesNotChangeTheVersionSavedForRestart() {
         translation.setTargetVersion(JAVA);
         final Runnable disconnect = translation.beginConnection(BEDROCK);

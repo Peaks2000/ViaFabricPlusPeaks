@@ -338,9 +338,11 @@ public final class BedrockWorldDiscoveryTest {
             final var reply = CompletableFuture.runAsync(() -> {
                 try {
                     final DatagramPacket ping = new DatagramPacket(new byte[64], 64);
-                    for (int i = 0; i < 4; i++) {
+                    for (int i = 0; i < 6; i++) {
                         host.receive(ping);
                     }
+                    // A late reply to the very last probe must still reach this scan.
+                    java.util.concurrent.locks.LockSupport.parkNanos(700_000_000L);
                     final byte[] data = rakNetReply();
                     for (int i = 0; i < 2; i++) {
                         host.send(new DatagramPacket(data, data.length, ping.getSocketAddress()));

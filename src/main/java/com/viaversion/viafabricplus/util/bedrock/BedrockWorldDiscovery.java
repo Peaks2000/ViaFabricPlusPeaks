@@ -168,14 +168,14 @@ public final class BedrockWorldDiscovery {
     private static List<BedrockWorld> scanLan(final InetAddress device, final BooleanSupplier current, final int passes) throws InterruptedException {
         final Map<String, BedrockWorld> worlds = new ConcurrentHashMap<>();
         synchronized (LAN_LOCK) {
-            for (int pass = 0; pass < passes && current.getAsBoolean(); pass++) {
-                scanLanPass(device, current, worlds);
+            if (current.getAsBoolean()) {
+                scanLanPasses(device, current, worlds, passes);
             }
         }
         return worlds.values().stream().sorted(Comparator.comparing(BedrockWorld::name, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
-    private static void scanLanPass(final InetAddress device, final BooleanSupplier current, final Map<String, BedrockWorld> worlds) throws InterruptedException {
+    private static void scanLanPasses(final InetAddress device, final BooleanSupplier current, final Map<String, BedrockWorld> worlds, final int passes) throws InterruptedException {
         final AddressAwareNetherNetDiscovery lanDiscovery = new AddressAwareNetherNetDiscovery(ThreadLocalRandom.current().nextLong());
         final java.util.function.BiConsumer<Long, ByteBuf> callback = (networkId, data) -> {
             try {
@@ -194,11 +194,14 @@ public final class BedrockWorldDiscovery {
         try {
             lanDiscovery.bind(new InetSocketAddress(0));
             final List<InetSocketAddress> targets = destinations(device, NETHERNET_DISCOVERY_PORT);
-            discoverRakNetLanWorlds(worlds, device, current, () -> {
-                for (final InetSocketAddress target : targets) {
-                    lanDiscovery.sendDiscoveryRequest(target, callback);
-                }
-            });
+            // A delayed reply from the first pass still targets this port during the second.
+            for (int pass = 0; pass < passes && current.getAsBoolean(); pass++) {
+                discoverRakNetLanWorlds(worlds, device, current, () -> {
+                    for (final InetSocketAddress target : targets) {
+                        lanDiscovery.sendDiscoveryRequest(target, callback);
+                    }
+                });
+            }
         } finally {
             lanDiscovery.close();
         }
@@ -513,13 +516,16 @@ public final class BedrockWorldDiscovery {
             final long start = System.nanoTime();
             final long deadline = start + 2_500_000_000L;
             long nextProbe = start;
+            int probes = 0;
             final byte[] responseData = new byte[65_535];
             while (current.getAsBoolean() && System.nanoTime() < deadline) {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new InterruptedException();
                 }
-                if (System.nanoTime() >= nextProbe) {
-                    nextProbe += 1_000_000_000L;
+                if (probes < 3 && System.nanoTime() >= nextProbe) {
+                    // Keep three probes per pass and leave about one second for the final reply.
+                    probes++;
+                    nextProbe += 750_000_000L;
                     probeNetherNet.run();
                     for (final InetSocketAddress target : targets) {
                         try {

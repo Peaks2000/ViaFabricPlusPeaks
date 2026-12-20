@@ -21,13 +21,20 @@
 
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.util.bedrock.BedrockCollision;
+import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -35,6 +42,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientPacketListener.class)
 public abstract class MixinClientPacketListener {
+
+    @WrapOperation(method = "handleMovePlayer", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;setValuesFromPositionPacket(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;Lnet/minecraft/world/entity/Entity;Z)Z"))
+    private boolean interpolateWaterCorrection(final PositionMoveRotation change, final Set<Relative> relatives,
+                                                final Entity entity, final boolean interpolate, final Operation<Boolean> original,
+                                                final ClientboundPlayerPositionPacket packet) {
+        final Vec3 before = entity.position();
+        final Vec3 previous = entity.oldPosition();
+        final boolean result = original.call(change, relatives, entity, interpolate);
+        // Apply the authoritative position and velocity immediately. Keep the start of
+        // the render tick for small water adjustments instead of snapping both ends.
+        if (entity instanceof LocalPlayer player && player.isInWater() && !player.getAbilities().flying
+            && !player.isPassenger() && ProtocolTranslator.isBedrock()
+            && BedrockTerrain.interpolateWaterCorrection(packet.id(), relatives, before, player.position())) {
+            player.setOldPosAndRot(previous, player.yRotO, player.xRotO);
+        }
+        return result;
+    }
 
     @Inject(method = "handleMovePlayer", at = @At("RETURN"))
     private void reconcileBedrockPosition(final ClientboundPlayerPositionPacket packet, final CallbackInfo ci) {
