@@ -76,7 +76,7 @@ import net.raphimc.viabedrock.protocol.model.EntityAttribute;
 import net.raphimc.viabedrock.protocol.model.FullContainerName;
 import net.raphimc.viabedrock.protocol.model.GameRule;
 import net.raphimc.viabedrock.protocol.model.InventoryStackRequest;
-import net.raphimc.viabedrock.protocol.model.BoatPlacement;
+import net.raphimc.viabedrock.protocol.model.FluidItemHit;
 import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
 import net.raphimc.viabedrock.protocol.model.Position2f;
 import net.raphimc.viabedrock.protocol.model.Position3f;
@@ -1291,12 +1291,51 @@ public final class Bedrock12640WireTypesTest {
 
     @Test
     public void boatPlacementKeepsTheFluidSurfaceHitForItsUseSequence() {
-        final double[] hit = {17, -20_000_001, 63, 20_000_001, 1, 0.25, 0.875, 0.5};
-        final BoatPlacement placement = BoatPlacement.forSequence(hit, 17);
+        final double[] hit = {17, -20_000_001, 63, 20_000_001, 1, 0.25, 0.875, 0.5, 0};
+        final FluidItemHit placement = FluidItemHit.forSequence(hit, 17);
         assertEquals(new BlockPosition(-20_000_001, 63, 20_000_001), placement.position());
         assertEquals(1, placement.direction().verticalId());
         assertEquals(new Position3f(0.25F, 0.875F, 0.5F), placement.click());
-        assertNull(BoatPlacement.forSequence(hit, 18));
+        assertFalse(placement.pickup());
+        assertNull(FluidItemHit.forSequence(hit, 18));
+    }
+
+    @Test
+    public void emptyBucketTargetsTheSourceAndWaitsForTheHost() {
+        final double[] hit = {18, 140, 240, 98, 1, 0.5, 0.875, 0.5, 1};
+        final FluidItemHit pickup = FluidItemHit.forSequence(hit, 18);
+        assertTrue(pickup.pickup());
+        assertNull(FluidItemHit.forSequence(hit, 19));
+        assertNull(FluidItemHit.forSequence(new double[0], 18));
+        final var tracker = new BlockPlacementPredictionTracker();
+        tracker.trackFluidChange(18, pickup.position(), System.nanoTime());
+        assertEquals(17, tracker.requestAcknowledgement(18));
+        assertFalse(tracker.resolveBlockUpdate(new BlockPosition(141, 240, 98), false));
+        assertTrue(tracker.resolveBlockUpdate(new BlockPosition(140, 240, 98), true));
+        assertEquals(18, tracker.pollAcknowledgement());
+    }
+
+    @Test
+    public void hostObsidianReleasesThePourWithoutWaitingForAnotherClick() {
+        final var tracker = new BlockPlacementPredictionTracker();
+        final var target = new BlockPosition(140, 240, 98);
+        tracker.trackFluidChange(21, target, System.nanoTime());
+        assertEquals(20, tracker.requestAcknowledgement(21));
+        assertFalse(tracker.resolveBlockUpdate(new BlockPosition(140, 240, 97), false));
+        assertTrue(tracker.resolveBlockUpdate(target, false));
+        assertEquals(21, tracker.pollAcknowledgement());
+        assertFalse(tracker.resolveBlockUpdate(target, false));
+    }
+
+    @Test
+    public void deniedBucketUseRollsBackOnlyThePredictedSource() {
+        final var tracker = new BlockPlacementPredictionTracker(100L);
+        final var source = new BlockPosition(140, 240, 98);
+        tracker.trackFluidChange(1, source, 10L);
+        assertEquals(-1, tracker.requestAcknowledgement(1));
+        assertTrue(tracker.expire(109L).resyncPositions().isEmpty());
+        assertEquals(List.of(source), tracker.expire(110L).resyncPositions());
+        assertEquals(1, tracker.pollAcknowledgement());
     }
 
     @Test
