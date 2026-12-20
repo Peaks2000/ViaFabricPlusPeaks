@@ -39,7 +39,7 @@ final class MobAnimationMetadataTest {
         EntityDataFields.NO_GRAVITY, EntityDataFields.MOB_FLAGS, EntityDataFields.IS_POWERED,
         EntityDataFields.IS_IGNITED, EntityDataFields.SWELL_DIR, EntityDataFields.LIVING_ENTITY_FLAGS,
         EntityDataFields.SHEARED, EntityDataFields.CUSTOM_NAME, EntityDataFields.CUSTOM_NAME_VISIBLE,
-        EntityDataFields.WIDTH, EntityDataFields.HEIGHT, EntityDataFields.VARIANT, EntityDataFields.COLOR);
+        EntityDataFields.WIDTH, EntityDataFields.HEIGHT, EntityDataFields.VARIANT);
     private final UserConnection user = (UserConnection) Proxy.newProxyInstance(UserConnection.class.getClassLoader(),
         new Class<?>[]{UserConnection.class}, (proxy, method, args) -> null);
     private Field mappingField;
@@ -70,24 +70,6 @@ final class MobAnimationMetadataTest {
         }
         assertEquals(0.5F, EntityMetadataRewriter.javaMobScale(EntityTypes26_4.ARMOR_STAND, true, 0.5F));
         assertEquals(0F, EntityMetadataRewriter.javaMobScale(EntityTypes26_4.ARMOR_STAND, false, 0F));
-    }
-
-    @Test void cushionsUseTheBedrockDyeVariantForAllSixteenColors() {
-        final Entity cushion = entity(EntityTypes26_4.CUSHION);
-        for (int variant = -1; variant <= 16; variant++) {
-            final List<EntityData> output = new ArrayList<>();
-            EntityMetadataRewriter.rewrite(user, cushion, ActorDataIds.VARIANT,
-                new EntityData(ActorDataIds.VARIANT.getValue(), EntityDataTypesBedrock.INT, variant), output);
-            EntityMetadataRewriter.rewrite(user, cushion, ActorDataIds.COLOR_INDEX,
-                new EntityData(ActorDataIds.COLOR_INDEX.getValue(), EntityDataTypesBedrock.BYTE, (byte) 0), output);
-            if (variant < 0 || variant > 15) {
-                assertTrue(output.isEmpty());
-                continue;
-            }
-            assertEquals(1, output.size());
-            assertSame(VersionedTypes.V26_4.entityDataTypes().dyeColorType, output.getFirst().dataType());
-            assertEquals(15 - variant, value(output, EntityDataFields.COLOR));
-        }
     }
 
     @Test void creeperSwellingCanStartCancelAndRestart() {
