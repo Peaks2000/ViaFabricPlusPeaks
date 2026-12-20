@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package com.viaversion.viafabricplus.util.bedrock;
 
+import com.google.gson.JsonObject;
 import com.viaversion.viafabricplus.injection.access.core.IServerData;
 import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
@@ -10,6 +11,7 @@ import net.raphimc.viabedrock.api.BedrockProtocolVersion;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class ServerListAddressTest {
 
@@ -43,5 +45,42 @@ final class ServerListAddressTest {
     void explicitPortsArePreserved() {
         assertEquals("example.org:25565", joinAddress("example.org:25565", BEDROCK, null, false));
         assertEquals("example.org:19142", joinAddress("example.org:19142", BEDROCK, null, false));
+    }
+
+    @Test
+    void addressPropertiesAndIpv6DoNotCountAsExplicitPorts() {
+        assertEquals("[2001:db8::1]:19132", joinAddress("2001:db8::1", BEDROCK, null, false));
+        assertEquals("[::1]:19132", joinAddress("[::1]", BEDROCK, null, false));
+        assertEquals("[::1]:25565", joinAddress("[::1]:25565", BEDROCK, null, false));
+        assertEquals("lobby@example.org:19132?key=a:b", joinAddress("lobby@example.org?key=a:b", BEDROCK, null, false));
+        assertEquals("example.org:abc", joinAddress("example.org:abc", BEDROCK, null, false));
+        assertEquals("[::1]", joinAddress("[::1]", JAVA, null, false));
+    }
+
+    @Test
+    void switchingVersionsAndReloadingThePreferenceDoesNotChangeTheSavedAddress() {
+        SharedConstants.tryDetectVersion();
+        final ServerData data = new ServerData("Example", "example.org", ServerData.Type.OTHER);
+        final IServerData entry = (IServerData) data;
+        final var setting = BedrockSettings.INSTANCE.replaceDefaultPort;
+        final boolean previous = setting.getValue();
+        try {
+            assertTrue(setting.defaultValue());
+            setting.setValue(true);
+            for (final ProtocolVersion selected : new ProtocolVersion[]{BEDROCK, JAVA, BEDROCK, JAVA}) {
+                final String result = BedrockSettings.replaceDefaultPort(data.ip, entry.viaFabricPlus$effectiveVersion(selected));
+                assertEquals(selected == BEDROCK ? "example.org:19132" : "example.org", result);
+            }
+            setting.setValue(false);
+            final JsonObject saved = new JsonObject();
+            setting.write(saved);
+            setting.setValue(true);
+            setting.read(saved);
+            assertEquals("example.org", BedrockSettings.replaceDefaultPort(data.ip, BEDROCK));
+            assertEquals("example.org", BedrockSettings.replaceDefaultPort(data.ip, JAVA));
+            assertEquals("example.org", data.ip);
+        } finally {
+            setting.setValue(previous);
+        }
     }
 }

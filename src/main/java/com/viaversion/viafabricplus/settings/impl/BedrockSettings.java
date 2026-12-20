@@ -21,6 +21,8 @@
 
 package com.viaversion.viafabricplus.settings.impl;
 
+import com.google.common.net.HostAndPort;
+import com.google.common.net.InetAddresses;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.api.settings.base.EnumSetting;
 import com.viaversion.viafabricplus.api.settings.base.Setting;
@@ -258,11 +260,23 @@ public final class BedrockSettings extends SettingGroup {
      * @return The server address with the replaced default port
      */
     public static String replaceDefaultPort(final String address, final ProtocolVersion version) {
-        // If the default port for this entry should be replaced, check if the address already contains a port
-        // We can't just replace vanilla's default port because a bedrock server might be running on the same port
-        if (BedrockSettings.INSTANCE.replaceDefaultPort.getValue() && ProtocolTranslator.isBedrock(version) && !address.contains(":")) {
-            return address + ":" + ProtocolConstants.BEDROCK_DEFAULT_PORT;
-        } else {
+        if (!ProtocolTranslator.isBedrock(version) || !INSTANCE.replaceDefaultPort.getValue()) return address;
+
+        // Match ServerAddress.parseString's [id@]host[:port][?properties] split before vanilla defaults to 25565.
+        final int query = address.lastIndexOf('?');
+        final int end = query < 0 ? address.length() : query;
+        final int at = address.indexOf('@');
+        final int start = at >= 0 && at < end ? at + 1 : 0;
+        final String host = address.substring(start, end);
+        if (host.isBlank()) return address;
+
+        try {
+            final HostAndPort parsed = HostAndPort.fromString(host);
+            if (parsed.hasPort() || parsed.getHost().isEmpty()) return address;
+            if (parsed.getHost().contains(":") && !InetAddresses.isInetAddress(parsed.getHost())) return address;
+            return address.substring(0, start) + parsed.withDefaultPort(ProtocolConstants.BEDROCK_DEFAULT_PORT) + address.substring(end);
+        } catch (final IllegalArgumentException ignored) {
+            // Leave invalid ports and malformed brackets to the vanilla parser.
             return address;
         }
     }
