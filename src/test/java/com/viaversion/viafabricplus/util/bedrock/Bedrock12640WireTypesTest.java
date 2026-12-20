@@ -1229,6 +1229,26 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void onlyEndTheConfirmedBreakOnceAndNeverAfterStartingAnother() {
+        final var tracker = new BlockPlacementPredictionTracker(100L);
+        final var target = new BlockPosition(3, 80, 7);
+        final var other = new BlockPosition(4, 80, 7);
+        tracker.awaitBreakEnd(target, 10L);
+        assertFalse(tracker.consumeBreakEnd(other, 15L));
+        assertTrue(tracker.consumeBreakEnd(target, 20L));
+        assertFalse(tracker.consumeBreakEnd(target, 21L));
+
+        tracker.awaitBreakEnd(target, 30L);
+        tracker.cancelBreakEnd();
+        assertFalse(tracker.consumeBreakEnd(target, 35L));
+        tracker.awaitBreakEnd(target, 40L);
+        tracker.clearPredictionsForDimensionChange();
+        assertFalse(tracker.consumeBreakEnd(target, 45L));
+        tracker.awaitBreakEnd(target, 50L);
+        assertFalse(tracker.consumeBreakEnd(target, 150L));
+    }
+
+    @Test
     public void repeatedMiningSwingsDoNotBecomeBedrockAttackAnimations() {
         assertEquals(new ClientPlayerPackets.SwingHandling(false, false, false),
             ClientPlayerPackets.swingHandling(false, false, true, true));

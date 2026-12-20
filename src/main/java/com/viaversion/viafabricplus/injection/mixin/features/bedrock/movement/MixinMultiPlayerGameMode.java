@@ -79,7 +79,11 @@ public abstract class MixinMultiPlayerGameMode {
         // Briefly crossing a block edge is common while strafing or just before the final hit.
         // Pause without mining either target. A sustained switch proceeds next tick.
         final var keys = player.input.keyPresses;
-        if (keys.left() != keys.right() || this.destroyProgress >= 0.8F) {
+        // When crouched above a seam, even the change in eye height can
+        // move the cursor onto the next top face for one tick.
+        final boolean crouchedAbove = player.isCrouching() && direction == Direction.UP
+            && this.destroyBlockPos.getY() == pos.getY() && pos.getY() + 1D <= player.getY() + 1E-5D;
+        if (crouchedAbove || keys.left() != keys.right() || this.destroyProgress >= 0.8F) {
             this.viaFabricPlus$deferredEdge = true;
             cir.setReturnValue(false);
         }
