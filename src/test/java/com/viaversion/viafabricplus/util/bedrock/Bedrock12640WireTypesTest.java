@@ -2039,15 +2039,15 @@ public final class Bedrock12640WireTypesTest {
 
     @Test
     public void flyingVerticalKeysCarryExplicitAscendAndDescendFlags() {
-        final var ascending = ClientPlayerPackets.verticalMovementInput(true, true, false, false, 0F);
+        final var ascending = ClientPlayerPackets.verticalMovementInput(true, true, false, false, false, 0F);
         assertTrue(ascending.contains(PlayerAuthInputData.Ascend));
         assertTrue(ascending.contains(PlayerAuthInputData.WantUp));
 
-        final var descending = ClientPlayerPackets.verticalMovementInput(true, false, true, false, 0F);
+        final var descending = ClientPlayerPackets.verticalMovementInput(true, false, true, false, false, 0F);
         assertTrue(descending.contains(PlayerAuthInputData.Descend));
         assertTrue(descending.contains(PlayerAuthInputData.WantDown));
 
-        assertFalse(ClientPlayerPackets.verticalMovementInput(false, false, true, false, 0F)
+        assertFalse(ClientPlayerPackets.verticalMovementInput(false, false, true, false, false, 0F)
             .contains(PlayerAuthInputData.Descend));
     }
 
@@ -2081,12 +2081,20 @@ public final class Bedrock12640WireTypesTest {
 
     @Test
     public void ladderMotionCarriesDirectionWithoutSynthesizingRawKeyEdges() {
-        final var ascending = ClientPlayerPackets.verticalMovementInput(false, false, false, true, 0.2F);
+        final var ascending = ClientPlayerPackets.verticalMovementInput(false, false, false, true, true, 0.2F);
         assertTrue(ascending.contains(PlayerAuthInputData.Jumping));
         assertTrue(ascending.contains(PlayerAuthInputData.WantUp));
         assertFalse(ascending.contains(PlayerAuthInputData.JumpCurrentRaw));
 
-        final var descending = ClientPlayerPackets.verticalMovementInput(false, false, false, true, -0.2F);
+        final var release = ClientPlayerPackets.verticalMovementInput(false, false, false, true, false, 0.1176F);
+        assertTrue(release.isEmpty());
+        final var hold = ClientPlayerPackets.verticalMovementInput(false, false, true, true, false, 0.2F);
+        assertTrue(hold.contains(PlayerAuthInputData.Sneaking));
+        assertFalse(hold.contains(PlayerAuthInputData.WantUp));
+        assertTrue(ClientPlayerPackets.verticalMovementInput(false, true, false, true, false, 0.2F)
+            .contains(PlayerAuthInputData.JumpCurrentRaw));
+
+        final var descending = ClientPlayerPackets.verticalMovementInput(false, false, false, true, false, -0.2F);
         assertTrue(descending.contains(PlayerAuthInputData.WantDown));
         assertFalse(descending.contains(PlayerAuthInputData.Sneaking));
     }

@@ -14,6 +14,7 @@ package com.viaversion.viafabricplus.util.bedrock;
 import com.viaversion.viafabricplus.MinecraftTestBootstrap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -33,6 +34,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MinecraftTestBootstrap.class)
 public final class BedrockTerrainTest {
+
+    @Test
+    public void waterInterpolationExcludesTeleportsImpulsesAndLargeCorrections() {
+        final var unchanged = Relative.union(Relative.ROTATION, Relative.DELTA);
+        final Vec3 offset = new Vec3(0.01, -0.05, 0);
+        assertTrue(BedrockTerrain.interpolateWaterCorrection(-2, unchanged, Vec3.ZERO, offset));
+        assertFalse(BedrockTerrain.interpolateWaterCorrection(2, unchanged, Vec3.ZERO, offset));
+        assertFalse(BedrockTerrain.interpolateWaterCorrection(-2, Relative.ROTATION, Vec3.ZERO, offset));
+        assertFalse(BedrockTerrain.interpolateWaterCorrection(-2, unchanged, Vec3.ZERO, offset.scale(2)));
+        assertFalse(BedrockTerrain.interpolateWaterCorrection(-2, unchanged, Vec3.ZERO, Vec3.ZERO));
+    }
 
     @Test
     public void onlySingleArmPanesEndAtTheCentre() {

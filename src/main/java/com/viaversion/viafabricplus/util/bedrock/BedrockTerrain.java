@@ -22,9 +22,11 @@
 package com.viaversion.viafabricplus.util.bedrock;
 
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import java.util.Set;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
@@ -130,6 +132,14 @@ public final class BedrockTerrain {
     public static boolean reenteringWater(final double previousFeet, final double feetInBlock) {
         return previousFeet > WATER_CONTACT_HEIGHT && previousFeet < 1D
             && feetInBlock >= 0D && feetInBlock <= WATER_CONTACT_HEIGHT;
+    }
+
+    public static boolean interpolateWaterCorrection(final int id, final Set<Relative> relatives, final Vec3 before, final Vec3 after) {
+        // Only local resyncs smaller than one model pixel. Exclude server teleports and knockback.
+        final double distance = before.distanceToSqr(after);
+        return id < 0 && distance > 0 && distance <= 1D / 256D
+            && relatives.containsAll(Relative.ROTATION) && relatives.contains(Relative.DELTA_X)
+            && relatives.contains(Relative.DELTA_Y) && relatives.contains(Relative.DELTA_Z);
     }
 
     public static double ladderVerticalLimit(final boolean jumping) {

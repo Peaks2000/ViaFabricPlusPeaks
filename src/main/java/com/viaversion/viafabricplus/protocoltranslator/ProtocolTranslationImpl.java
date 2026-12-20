@@ -66,7 +66,14 @@ public final class ProtocolTranslationImpl implements ProtocolTranslation {
     private final List<BiConsumer<ProtocolVersion, ProtocolVersion>> changeVersionListeners = new ArrayList<>();
 
     // A forced server, auto-detection or a Bedrock wire route can temporarily change the target.
-    private record Versions(ProtocolVersion selected, ProtocolVersion target) { }
+    private record Versions(ProtocolVersion selected, ProtocolVersion target) {
+
+        private Versions {
+            // A cancelled or unresolved join must never expose a null version to input handling.
+            if (selected == null) selected = NATIVE_VERSION;
+            if (target == null) target = selected;
+        }
+    }
 
     private volatile Versions versions = new Versions(NATIVE_VERSION, NATIVE_VERSION);
 
