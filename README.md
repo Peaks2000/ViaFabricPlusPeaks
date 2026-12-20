@@ -26,6 +26,7 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
     -Fixed many many inventory bugs
     -Fixed bedrock entities
     -Working offhand in bedrock servers
+    -Resource pack translation
     -when playing with bedrock players they can see your skin
     -you can also see bedrock players skins including animated ones.
     -revert to classic ViaFabricPlus (version4) UI
