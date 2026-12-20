@@ -31,7 +31,7 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
     -revert to classic ViaFabricPlus (version4) UI
     -tons of movement bugs fixed in bedrock
     -Fixed a bug in ViaFabricPlus forcing a relogin for classicube every time you restart your game thanks to shunnoni 
-    -Added Version detection to Betacraft thanks to SC-MC-Mod-Dev 
+    -Added Version detection to Betacraft thanks to shunnoni
     -Added ClassiCube Search bar and ability to join hidden servers thanks to shunnoni (again)
     -overall incredibly playable Bedrock support 
     
