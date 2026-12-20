@@ -43,6 +43,9 @@ public final class BedrockTerrain {
     private static final double WATER_CONTACT_HEIGHT = 0.6D;
     private static final double SWIMMING_CONTACT_HEIGHT = 0.65D;
 
+    private static final double FULL_INPUT = 0.98F;
+    private static final double FLIGHT_BRAKING = 0.375D;
+
     public interface ShoreJump {
         boolean viaFabricPlus$waitingForShoreJump();
     }
@@ -132,12 +135,26 @@ public final class BedrockTerrain {
         return jumping ? 0.2F : -0.2F;
     }
 
+    // Java's square movement adjustment raises full diagonals back to 1 after the 0.98
+    // multiplier. Bedrock applies it to the normalized direction instead.
+    public static Vec3 horizontalInput(final Vec3 input) {
+        final double lengthSquared = input.horizontalDistanceSqr();
+        if (lengthSquared <= FULL_INPUT * FULL_INPUT) return input;
+        final double scale = FULL_INPUT / Math.sqrt(lengthSquared);
+        return input.multiply(scale, 1D, scale);
+    }
+
+    public static Vec3 brakeFlight(final Vec3 velocity) {
+        return velocity.multiply(FLIGHT_BRAKING, 1D, FLIGHT_BRAKING);
+    }
+
     public static double flightVerticalMotion(final double velocity, final Input keys) {
         if (keys.jump()) return velocity;
         // With standard creative flight Bedrock adds -0.22 per tick, Java already added -0.15.
-        // Releasing descend brakes downward motion before the usual 0.6 flight drag.
         if (keys.shift()) return velocity - 0.07D;
-        return velocity < 0D ? velocity * 0.375D : velocity;
+        // Vertical motion coasts while steering, but brakes when hovering.
+        final boolean steering = keys.forward() != keys.backward() || keys.left() != keys.right();
+        return steering ? velocity : velocity * FLIGHT_BRAKING;
     }
 
     public static boolean waitingForChunk(final LocalPlayer player) {

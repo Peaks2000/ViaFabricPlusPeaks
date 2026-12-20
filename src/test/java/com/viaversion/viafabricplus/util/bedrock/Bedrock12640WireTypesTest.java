@@ -129,6 +129,12 @@ import static org.junit.jupiter.api.Assertions.fail;
 public final class Bedrock12640WireTypesTest {
 
     @Test
+    public void flightSnapshotKeepsPostDragVelocityWhenNoFluidIsPresent() {
+        final var input = PlayerFluidInput.decode(new float[]{0, 0, 0.16725F, 0.050625F, -0.075F, 0, 0, 1});
+        assertEquals(new Position3f(0.16725F, 0.050625F, -0.075F), input.velocity());
+    }
+
+    @Test
     public void multiBlockTraitsUseTheNetworkPartCountAndIntegerPaletteStates() {
         for (int count : new int[]{0, 2, 3, 4, 127}) {
             final CompoundTag trait = new CompoundTag();
