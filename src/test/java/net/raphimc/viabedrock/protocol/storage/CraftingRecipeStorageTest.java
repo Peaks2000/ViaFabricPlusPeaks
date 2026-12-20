@@ -7,6 +7,7 @@ package net.raphimc.viabedrock.protocol.storage;
 import com.viaversion.viaversion.libs.fastutil.ints.Int2ObjectOpenHashMap;
 import com.viaversion.viaversion.protocol.packet.PacketWrapperImpl;
 import io.netty.buffer.Unpooled;
+import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.UnlockedRecipesPacketPayload_PacketType;
 import net.raphimc.viabedrock.protocol.model.BedrockItem;
 import net.raphimc.viabedrock.protocol.types.item.BedrockItemType;
 import org.junit.jupiter.api.Test;
@@ -88,6 +89,97 @@ final class CraftingRecipeStorageTest {
         assertEquals(41, recipes.find(grid, slots, 2).networkId());
         grid[0] = new BedrockItem(17, (short) 0, (byte) 1);
         assertNull(recipes.find(grid, slots, 2));
+    }
+
+    @Test
+    void unlocksUseNamesAcrossCatalogUpdatesAndRespectRemovals() {
+        final var book = recipes.book();
+        book.update(UnlockedRecipesPacketPayload_PacketType.InitiallyUnlockedRecipes, new String[]{"fixture:41"});
+        read(CHERRY);
+        read(ADD);
+        final var iterator = recipes.recipes().iterator();
+        final var cherry = iterator.next();
+        final var oak = iterator.next();
+        assertEquals("crafting_table", cherry.station());
+        assertTrue(book.unlocked(cherry, true));
+        assertFalse(book.unlocked(oak, true));
+        assertTrue(book.unlocked(oak, false));
+        book.update(UnlockedRecipesPacketPayload_PacketType.NewlyUnlockedRecipes, new String[]{"fixture:42"});
+        assertTrue(book.unlocked(oak, true));
+        book.update(UnlockedRecipesPacketPayload_PacketType.RemoveUnlockedRecipes, new String[]{"fixture:41"});
+        assertFalse(book.unlocked(cherry, true));
+        assertTrue(book.unlocked(oak, true));
+        book.update(UnlockedRecipesPacketPayload_PacketType.RemoveAllUnlockedRecipes, new String[0]);
+        assertFalse(book.unlocked(oak, true));
+    }
+
+    @Test
+    void bookPlacesOneOrAllAndCentersSingleIngredientsOnTheTable() {
+        read(ADD);
+        final var recipe = recipes.recipes().iterator().next();
+        final var planner = new RecipePlacement(recipes, item -> 64);
+        final var grid = empty(4);
+        assertEquals(List.of(new RecipePlacement.Move(0, 0, 1, true)), planner.plan(recipe, logs(4), grid, 2, false));
+        grid[0] = logs(2)[0];
+        assertEquals(List.of(new RecipePlacement.Move(0, 0, 1, true)), planner.plan(recipe, logs(4), grid, 2, false));
+        assertEquals(List.of(new RecipePlacement.Move(0, 4, 4, true)), planner.plan(recipe, logs(4), empty(9), 3, true));
+        assertTrue(planner.plan(recipe, empty(36), empty(4), 2, false).isEmpty());
+    }
+
+    @Test
+    void replacementNeedsRoomForTheOldGridAndDoesNotDropItems() {
+        read(ADD);
+        final var recipe = recipes.recipes().iterator().next();
+        final var planner = new RecipePlacement(recipes, item -> 64);
+        final var grid = empty(4);
+        grid[3] = new BedrockItem(-536);
+        assertTrue(planner.plan(recipe, logs(64), grid, 2, false).isEmpty());
+        assertEquals(List.of(new RecipePlacement.Move(1, 3, 1, false), new RecipePlacement.Move(0, 0, 1, true)),
+            planner.plan(recipe, new BedrockItem[]{new BedrockItem(17), BedrockItem.empty()}, grid, 2, false));
+    }
+
+    @Test
+    void shapedRecipesKeepHolesAndDoNotFitInSmallerMenus() {
+        read(ADD);
+        final var ingredient = recipes.recipes().iterator().next().ingredients().get(0);
+        final var emptySlot = new CraftingRecipeStorage.Ingredient(CraftingRecipeStorage.IngredientType.EMPTY, null, 0, 0);
+        final var recipe = new CraftingRecipeStorage.Recipe(11, "test", "crafting_table", 0, 3, 1,
+            List.of(ingredient, emptySlot, ingredient), new BedrockItem(5), true, false);
+        final var planner = new RecipePlacement(recipes, item -> 64);
+        assertTrue(planner.plan(recipe, logs(8), empty(4), 2, false).isEmpty());
+        assertEquals(List.of(new RecipePlacement.Move(0, 3, 4, true), new RecipePlacement.Move(0, 5, 4, true)),
+            planner.plan(recipe, logs(9), empty(9), 3, true));
+    }
+
+    @Test
+    void embeddedMetadataMatchesTheRegisteredNameWithoutLosingVariants() {
+        final var item = CraftingRecipeStorage.IngredientType.ITEM;
+        assertEquals(new CraftingRecipeStorage.Ingredient(item, "minecraft:sand", 0, 1),
+            new CraftingRecipeStorage.Ingredient(item, "minecraft:sand:0", 32767, 1));
+        assertEquals(3, new CraftingRecipeStorage.Ingredient(item, "minecraft:arrow:3", 0, 1).aux());
+        assertEquals(5, new CraftingRecipeStorage.Ingredient(item, "minecraft:arrow:0", 5, 1).aux());
+        assertEquals("pack:tool", new CraftingRecipeStorage.Ingredient(item, "pack:tool", 0, 1).value());
+    }
+
+    @Test
+    void aFurnaceInputDoesNotCreateAHandCraftingOutput() {
+        read(ADD);
+        final String packet = HexFormat.of().formatHex(ADD);
+        read(HexFormat.of().parseHex(packet.replace("0e6372616674696e675f7461626c65", "076675726e616365")));
+        assertEquals("furnace", recipes.recipes().iterator().next().station());
+        final BedrockItem[] grid = empty(4);
+        grid[0] = new BedrockItem(17);
+        assertNull(recipes.find(grid, new int[]{28, 29, 30, 31}, 2));
+    }
+
+    private static BedrockItem[] logs(final int count) {
+        return new BedrockItem[]{new BedrockItem(17, (short) 0, (byte) count)};
+    }
+
+    private static BedrockItem[] empty(final int size) {
+        final BedrockItem[] items = new BedrockItem[size];
+        Arrays.setAll(items, i -> BedrockItem.empty());
+        return items;
     }
 
     private void read(final byte[] data) {
