@@ -21,15 +21,11 @@
 
 package com.viaversion.viafabricplus.features.networking.privacy;
 
-import com.viaversion.viafabricplus.ViaFabricPlus;
-import com.viaversion.viafabricplus.api.ViaFabricPlusAPI;
+import com.viaversion.viafabricplus.MinecraftTestBootstrap;
 import com.viaversion.viafabricplus.settings.impl.PrivacySettings;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import java.lang.reflect.Field;
-import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-import net.minecraft.SharedConstants;
 import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
@@ -48,7 +44,6 @@ import net.minecraft.network.chat.contents.KeybindResolver;
 import net.minecraft.network.chat.contents.objects.AtlasSprite;
 import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityEquipment;
 import net.minecraft.world.entity.player.Inventory;
@@ -61,56 +56,15 @@ import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.entity.SignTextSlot;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import sun.misc.Unsafe;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(MinecraftTestBootstrap.class)
 final class EditableTextPrivacyTest {
-    private static Minecraft originalMinecraft;
-    private static Object originalApi;
     private final Language originalLanguage = Language.getInstance();
-
-    @BeforeAll
-    static void bootstrap() throws Exception {
-        originalMinecraft = Minecraft.getInstance();
-        final var unsafeField = Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        final Unsafe unsafe = (Unsafe) unsafeField.get(null);
-        final var instanceField = Minecraft.class.getDeclaredField("instance");
-        instanceField.setAccessible(true);
-        instanceField.set(null, unsafe.allocateInstance(Minecraft.class));
-        final var apiField = ViaFabricPlus.class.getDeclaredField("api");
-        apiField.setAccessible(true);
-        originalApi = apiField.get(null);
-        if (originalApi == null) {
-            final var api = Proxy.newProxyInstance(
-                ViaFabricPlusAPI.class.getClassLoader(),
-                new Class<?>[]{ViaFabricPlusAPI.class},
-                (proxy, method, args) -> {
-                    if (method.getName().equals("targetVersion")) {
-                        return ProtocolVersion.v26_3;
-                    }
-                    throw new UnsupportedOperationException(method.toString());
-                });
-            apiField.set(null, api);
-        }
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-    }
-
-    @AfterAll
-    static void restoreMinecraft() throws Exception {
-        final var instanceField = Minecraft.class.getDeclaredField("instance");
-        instanceField.setAccessible(true);
-        instanceField.set(null, originalMinecraft);
-        final var apiField = ViaFabricPlus.class.getDeclaredField("api");
-        apiField.setAccessible(true);
-        apiField.set(null, originalApi);
-    }
 
     @AfterEach
     void restoreSettings() {

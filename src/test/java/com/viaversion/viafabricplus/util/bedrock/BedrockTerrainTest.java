@@ -11,10 +11,9 @@
 
 package com.viaversion.viafabricplus.util.bedrock;
 
-import net.minecraft.SharedConstants;
+import com.viaversion.viafabricplus.MinecraftTestBootstrap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
@@ -22,11 +21,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@ExtendWith(MinecraftTestBootstrap.class)
 public final class BedrockTerrainTest {
 
     @Test
@@ -80,8 +81,6 @@ public final class BedrockTerrainTest {
 
     @Test
     public void fistTargetsTheMiddleOfEitherFlameButLeavesOtherOutlinesAlone() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
         final var eye = new Vec3(0.5, 0.5, -2);
         final var end = new Vec3(0.5, 0.5, 2);
         final var ray = BedrockTerrain.fistRay(eye, end, CollisionContext.empty());

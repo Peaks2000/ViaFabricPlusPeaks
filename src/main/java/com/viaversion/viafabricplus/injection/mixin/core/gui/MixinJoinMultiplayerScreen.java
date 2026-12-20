@@ -24,12 +24,17 @@ package com.viaversion.viafabricplus.injection.mixin.core.gui;
 import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.api.settings.impl.Orientation;
+import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.screen.impl.bedrock.BedrockWorldsScreen;
+import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.raphimc.viabedrock.protocol.data.ProtocolConstants;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -63,6 +68,15 @@ public abstract class MixinJoinMultiplayerScreen extends Screen {
     @Unique
     private Button viaFabricPlus$bedrockFriendsButton;
 
+    @Unique
+    private Button viaFabricPlus$portButton;
+
+    @Unique
+    private boolean viaFabricPlus$replacePort;
+
+    @Shadow
+    protected abstract void refreshServerList();
+
     public MixinJoinMultiplayerScreen(Component title) {
         super(title);
     }
@@ -95,6 +109,7 @@ public abstract class MixinJoinMultiplayerScreen extends Screen {
             if (this.viaFabricPlus$button != null) {
                 this.removeWidget(this.viaFabricPlus$button);
                 this.removeWidget(this.viaFabricPlus$bedrockFriendsButton);
+                this.removeWidget(this.viaFabricPlus$portButton);
             }
             return;
         }
@@ -107,15 +122,40 @@ public abstract class MixinJoinMultiplayerScreen extends Screen {
                 .builder(Component.translatable("bedrock_worlds.viafabricplus.friends_shortcut"), _ -> BedrockWorldsScreen.INSTANCE.open(this))
                 .size(VIAFABRICPLUS_CORNER_BUTTON_WIDTH, Button.DEFAULT_HEIGHT)
                 .build();
+            final int port = ProtocolConstants.BEDROCK_DEFAULT_PORT;
+            this.viaFabricPlus$replacePort = BedrockSettings.INSTANCE.replaceDefaultPort.getValue();
+            this.viaFabricPlus$portButton = Button
+                .builder(CommonComponents.optionStatus(Component.translatable("bedrock_settings.viafabricplus.port_short", port), this.viaFabricPlus$replacePort), _ -> {
+                    BedrockSettings.INSTANCE.replaceDefaultPort.setValue(!this.viaFabricPlus$replacePort);
+                    ViaFabricPlusImpl.impl().settings().save();
+                    this.refreshServerList();
+                })
+                .tooltip(Tooltip.create(Component.translatable("bedrock_settings.viafabricplus.port_tooltip", port)))
+                .size(VIAFABRICPLUS_CORNER_BUTTON_WIDTH, Button.DEFAULT_HEIGHT)
+                .build();
+            this.viaFabricPlus$portButton.setVisible(ProtocolTranslator.isBedrock(ProtocolTranslator.getSelectedVersion()));
         }
         if (!this.children().contains(this.viaFabricPlus$button)) {
             this.addRenderableWidget(this.viaFabricPlus$button);
             this.addRenderableWidget(this.viaFabricPlus$bedrockFriendsButton);
+            this.addRenderableWidget(this.viaFabricPlus$portButton);
         }
         orientation.getPositioner().setPosition(this.viaFabricPlus$button, this.width, this.height);
+        this.viaFabricPlus$portButton.setPosition(this.width - this.viaFabricPlus$button.getRight(), this.viaFabricPlus$button.getY());
         final boolean bottomCorner = orientation == Orientation.LEFT_BOTTOM || orientation == Orientation.RIGHT_BOTTOM;
         this.viaFabricPlus$bedrockFriendsButton.setPosition(this.viaFabricPlus$button.getX(),
             this.viaFabricPlus$button.getY() + (bottomCorner ? -VIAFABRICPLUS_CORNER_BUTTON_STEP : VIAFABRICPLUS_CORNER_BUTTON_STEP));
+    }
+
+    // Returning from the version or settings screen can reuse this list and its cached pings.
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void refreshPortSelection(CallbackInfo ci) {
+        if (this.viaFabricPlus$portButton == null) return;
+        final boolean bedrock = ProtocolTranslator.isBedrock(ProtocolTranslator.getSelectedVersion());
+        if (this.viaFabricPlus$portButton.isVisible() != bedrock
+            || (bedrock && this.viaFabricPlus$replacePort != BedrockSettings.INSTANCE.replaceDefaultPort.getValue())) {
+            this.refreshServerList();
+        }
     }
 
 }

@@ -21,34 +21,38 @@
 
 package com.viaversion.viafabricplus.injection.mixin.core.integration;
 
-import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
-import com.viaversion.viafabricplus.util.bedrock.BedrockHttpSignaling;
-import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
-import com.viaversion.viafabricplus.util.bedrock.NetherNetInetSocketAddress;
-import java.net.URI;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.api.protocoltranslator.ProtocolTranslation;
 import com.viaversion.viafabricplus.features.global.ClassiCubeAccount;
 import com.viaversion.viafabricplus.injection.access.core.IServerData;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslationImpl;
+import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.protocoltranslator.impl.provider.vialegacy.ViaFabricPlusClassicMPPassProvider;
 import com.viaversion.viafabricplus.protocoltranslator.util.ProtocolVersionDetector;
 import com.viaversion.viafabricplus.save.SaveManager;
+import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viafabricplus.settings.impl.ClassiCubeSettings;
+import com.viaversion.viafabricplus.util.bedrock.BedrockHttpSignaling;
 import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
 import com.viaversion.viafabricplus.util.bedrock.BedrockSkinBridge;
+import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
+import com.viaversion.viafabricplus.util.bedrock.NetherNetInetSocketAddress;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import de.florianreuth.classic4j.model.classicube.account.CCAccount;
 import io.netty.channel.ChannelFuture;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.util.Optional;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.TransferState;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
@@ -75,6 +79,37 @@ public abstract class MixinConnectScreen_1 {
     @Shadow
     @Final
     ConnectScreen this$0;
+
+    @Shadow
+    @Final
+    TransferState val$transferState;
+
+    // This is a separate, user-selected connection. Never retry a signed offer or
+    // forward transfer state, server properties or a saved entry to another host.
+    @WrapOperation(method = "run", at = @At(value = "INVOKE", ordinal = 1,
+        target = "Lnet/minecraft/client/Minecraft;execute(Ljava/lang/Runnable;)V"))
+    private void offerAlternateHiveAddress(final Minecraft client, final Runnable showError, final Operation<Void> original,
+                                          @Local(ordinal = 0) final Exception failure) {
+        if (this.val$transferState != null || !CompatibilityViaBedrockRuntime.isCompatibility(this.viaFabricPlus$connectionVersion)
+            || !BedrockHttpSignaling.offerHiveAlternate(failure, this.val$hostAndPort.getHost(), this.val$hostAndPort.getPort(),
+                BedrockSettings.INSTANCE.serverTransport())) {
+            original.call(client, showError);
+            return;
+        }
+        original.call(client, (Runnable) () -> {
+            if (client.gui.screen() != this.this$0) return;
+            final String alternate = BedrockHttpSignaling.HIVE_ALTERNATE;
+            client.gui.setScreen(new ConfirmScreen(accept -> {
+                if (!accept) {
+                    client.gui.setScreen(this.this$0.parent);
+                    return;
+                }
+                final ServerData entry = new ServerData("The Hive", alternate, ServerData.Type.OTHER);
+                ((IServerData) entry).viaFabricPlus$forceVersion(BedrockProtocolVersion.BEDROCK_LATEST);
+                ConnectScreen.startConnecting(this.this$0.parent, client, ServerAddress.parseString(alternate), entry, false, null);
+            }, Component.literal("The Hive"), Component.translatable("bedrock_settings.viafabricplus.hive_alternate", alternate)));
+        });
+    }
 
     @Unique
     private boolean viaFabricPlus$useClassiCubeAccount;

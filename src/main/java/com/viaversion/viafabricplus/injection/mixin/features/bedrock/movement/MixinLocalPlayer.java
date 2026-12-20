@@ -22,15 +22,20 @@
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import com.viaversion.viafabricplus.util.bedrock.BedrockBarrierInteraction;
 import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.objectweb.asm.Opcodes;
@@ -57,6 +62,20 @@ public abstract class MixinLocalPlayer {
             return BedrockTerrain.pickWithFist(player, range, tickDelta);
         }
         return original.call(camera, range, tickDelta, fluids);
+    }
+
+    // Bedrock shops can occupy the same space as an invisible barrier. Java's
+    // normal pick breaks a tie in favour of the block, hiding the interaction.
+    @ModifyReturnValue(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At("RETURN"))
+    private static HitResult pickBedrockInteraction(final HitResult original, final Entity camera, final double blockReach,
+                                                     final double entityReach, final float tickDelta) {
+        if (original.getType() != HitResult.Type.BLOCK || !(original instanceof BlockHitResult hit)
+            || !(camera instanceof LocalPlayer player) || !ProtocolTranslator.isBedrock()
+            || !player.level().getBlockState(hit.getBlockPos()).is(Blocks.BARRIER)
+            || player.isSpectator() || player.isHolding(Items.BARRIER)) {
+            return original;
+        }
+        return BedrockBarrierInteraction.pick(player, hit, entityReach, tickDelta);
     }
 
     @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;aiStep()V"))

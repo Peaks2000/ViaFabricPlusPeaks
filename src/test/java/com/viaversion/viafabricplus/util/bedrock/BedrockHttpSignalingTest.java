@@ -1,59 +1,59 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package com.viaversion.viafabricplus.util.bedrock;
 
+import com.sun.net.httpserver.HttpServer;
+import dev.kastle.netty.channel.nethernet.config.NetherChannelOption;
+import io.netty.bootstrap.Bootstrap;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.nio.NioEventLoopGroup;
+import java.io.OutputStream;
 import java.net.ConnectException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
-import java.nio.ByteBuffer;
-import java.util.HexFormat;
-import java.util.concurrent.atomic.AtomicReference;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class BedrockHttpSignalingTest {
-    private static final byte[] COOKIE_REPLY = HexFormat.of().parseHex(
-        "0600ffff00fefefefefdfdfdfd123456780000000000000001010000000004b0");
 
     @Test
-    void requiresExplicitOlderProtocol() {
-        assertTrue(BedrockHttpSignaling.advertisesOlderProtocol("{\"protocol\":944}"));
-        for (String value : new String[]{"2259", "2260", "null", "-1", "0", "944.2", "\"944\"", "true"}) {
-            assertFalse(BedrockHttpSignaling.advertisesOlderProtocol("{\"protocol\":" + value + "}"));
+    void suggestsTheLegacyHiveAddressOnlyForTheKnownRejectedOffer() {
+        final URI hive = URI.create("https://nethernet.playhive.com:19132/v1/join");
+        final var rejection = BedrockHttpSignaling.signalingFailure(hive, 400, "Bad request");
+        assertTrue(rejection.getMessage().contains("hivebedrock.network:19132"));
+        for (BedrockTransport transport : BedrockTransport.values()) {
+            assertEquals(transport == BedrockTransport.AUTO,
+                BedrockHttpSignaling.offerHiveAlternate(rejection, hive.getHost(), 19132, transport));
         }
-        assertFalse(BedrockHttpSignaling.advertisesOlderProtocol("invalid"));
+        assertTrue(BedrockHttpSignaling.offerHiveAlternate(new RuntimeException(rejection), hive.getHost(), 19132, BedrockTransport.AUTO));
+        assertFalse(BedrockHttpSignaling.offerHiveAlternate(rejection, "example.org", 19132, BedrockTransport.AUTO));
+        assertFalse(BedrockHttpSignaling.offerHiveAlternate(rejection, hive.getHost(), 20000, BedrockTransport.AUTO));
+        assertEquals("error", BedrockHttpSignaling.signalingFailure(hive, 403, "error").getMessage());
+        assertEquals("error", BedrockHttpSignaling.signalingFailure(URI.create("https://nethernet.playhive.com:20000/v1/join"), 400, "error").getMessage());
+        assertEquals("error", BedrockHttpSignaling.signalingFailure(URI.create("https://example.org:19132/v1/join"), 400, "error").getMessage());
     }
 
     @Test
-    void validatesRakNetReplyIncludingMagicCookieAndMtu() {
-        assertTrue(BedrockRakNetProbe.validReply(ByteBuffer.wrap(COOKIE_REPLY)));
-        assertTrue(BedrockRakNetProbe.validReply(ByteBuffer.wrap(HexFormat.of().parseHex(
-            "0600ffff00fefefefefdfdfdfd1234567800000000000000010004b0"))));
-        for (int index : new int[]{0, 1, 25, 30}) {
-            final byte[] damaged = COOKIE_REPLY.clone();
-            damaged[index] = 0;
-            if (index == 1) damaged[index] = 1;
-            assertFalse(BedrockRakNetProbe.validReply(ByteBuffer.wrap(damaged)));
-        }
-        assertFalse(BedrockRakNetProbe.validReply(ByteBuffer.wrap(COOKIE_REPLY, 0, 27)));
-    }
-
-    @Test
-    void probesDedicatedServerAndLeavesUnsupportedServersOnTheirExistingTransport() throws Exception {
+    void autoPrefersNetherNetEvenWithStaleProtocolMetadata() throws Exception {
         final AtomicInteger status = new AtomicInteger(200);
         final AtomicReference<String> body = new AtomicReference<>("");
         try (ServerSocket server = new ServerSocket(0, 4, java.net.InetAddress.getLoopbackAddress())) {
-            final Thread responder = Thread.ofPlatform().daemon().start(() -> {
+            Thread.ofPlatform().daemon().start(() -> {
                 while (!server.isClosed()) {
                     try (Socket socket = server.accept()) {
                         socket.setSoTimeout(2_000);
@@ -77,38 +77,60 @@ final class BedrockHttpSignalingTest {
                 }
             });
             final InetSocketAddress address = new InetSocketAddress(server.getInetAddress(), server.getLocalPort());
-            final java.net.URI endpoint = BedrockHttpSignaling.probe(address);
+            final URI endpoint = BedrockHttpSignaling.probe(address);
             assertNotNull(endpoint);
             assertEquals("http", endpoint.getScheme());
             assertEquals("/v1/join", endpoint.getPath());
             try (DatagramSocket udp = new DatagramSocket(address)) {
-                udp.setSoTimeout(2000);
-                final AtomicInteger probes = new AtomicInteger();
-                Thread.ofPlatform().daemon().start(() -> {
-                    while (!udp.isClosed()) {
-                        try {
-                            final DatagramPacket request = new DatagramPacket(new byte[1400], 1400);
-                            udp.receive(request);
-                            if (request.getData()[0] != 5 || request.getData()[17] != 11) continue;
-                            probes.incrementAndGet();
-                            udp.send(new DatagramPacket(COOKIE_REPLY, COOKIE_REPLY.length, request.getSocketAddress()));
-                        } catch (java.io.IOException closed) {
-                            return;
-                        }
-                    }
-                });
+                udp.setSoTimeout(150);
                 body.set("{\"protocol\":2259}");
                 assertEquals(endpoint, BedrockHttpSignaling.serverEndpoint(address, BedrockTransport.AUTO));
                 body.set("{\"protocol\":944}");
                 assertEquals(endpoint, BedrockHttpSignaling.serverEndpoint(address, BedrockTransport.NETHERNET));
                 assertNull(BedrockHttpSignaling.serverEndpoint(address, BedrockTransport.RAKNET));
-                assertNull(BedrockHttpSignaling.serverEndpoint(address, BedrockTransport.AUTO));
-                assertEquals(1, probes.get());
+                assertEquals(endpoint, BedrockHttpSignaling.serverEndpoint(address, BedrockTransport.AUTO));
+                // Auto must not send a second handshake to the same host's RakNet listener.
+                assertThrows(SocketTimeoutException.class, () -> udp.receive(new DatagramPacket(new byte[1500], 1500)));
             }
+            status.set(204);
+            body.set("");
             assertEquals(endpoint, BedrockHttpSignaling.serverEndpoint(address, BedrockTransport.AUTO));
             status.set(404);
             assertThrows(ConnectException.class, () -> BedrockHttpSignaling.serverEndpoint(address, BedrockTransport.NETHERNET));
-            assertNull(BedrockHttpSignaling.probe(address));
+            assertNull(BedrockHttpSignaling.serverEndpoint(address, BedrockTransport.AUTO));
+        }
+    }
+
+    @Test
+    void rejectedOfferPreservesTheHttpErrorAndDoesNotRetry() throws Exception {
+        final HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        final AtomicInteger offers = new AtomicInteger();
+        server.createContext("/v1/join/", exchange -> {
+            try (exchange) {
+                exchange.getRequestBody().transferTo(OutputStream.nullOutputStream());
+                offers.incrementAndGet();
+                exchange.sendResponseHeaders(400, -1);
+            }
+        });
+        server.start();
+        final NioEventLoopGroup group = new NioEventLoopGroup(1);
+        try {
+            final URI endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v1/join");
+            final var identity = BedrockNetherNetIdentity.createSelfSigned("TestPlayer");
+            final var signaling = new BedrockHttpSignaling(endpoint, identity);
+            final var connect = new Bootstrap().group(group)
+                .channelFactory(signaling::newChannel)
+                .handler(new ChannelInboundHandlerAdapter())
+                .option(NetherChannelOption.NETHER_CLIENT_MAX_HANDSHAKE_ATTEMPTS, 0)
+                .connect(server.getAddress());
+            assertTrue(connect.await(15, TimeUnit.SECONDS));
+            final ConnectException failure = assertInstanceOf(ConnectException.class, connect.cause());
+            assertTrue(failure.getMessage().contains("HTTP 400"));
+            assertTrue(connect.channel().closeFuture().await(5, TimeUnit.SECONDS));
+            assertEquals(1, offers.get());
+        } finally {
+            server.stop(0);
+            group.shutdownGracefully(0, 2, TimeUnit.SECONDS).syncUninterruptibly();
         }
     }
 }

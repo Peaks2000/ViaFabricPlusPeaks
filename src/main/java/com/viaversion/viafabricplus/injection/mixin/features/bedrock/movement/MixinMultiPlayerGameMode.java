@@ -5,8 +5,11 @@
  */
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import com.viaversion.viafabricplus.util.bedrock.BedrockAddonBlockRender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -18,6 +21,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BoatItem;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.raphimc.viabedrock.protocol.model.BoatPlacement;
@@ -156,6 +161,18 @@ public abstract class MixinMultiPlayerGameMode {
         final var channel = connection.channel;
         channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.DEFERRED_BREAK_SEQUENCE).set(sequence));
         cir.setReturnValue(true);
+    }
+
+    @WrapOperation(method = "performUseItemOn", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/level/block/state/BlockState;useWithoutItem(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
+    private InteractionResult passThroughBedrockTerrain(final BlockState state, final Level level, final Player player,
+                                                        final BlockHitResult hit, final Operation<InteractionResult> original) {
+        if (BedrockAddonBlockRender.isTerrainCarrier(state)
+            && ProtocolTranslator.isBedrock(((IConnection) this.connection.getConnection()).viaFabricPlus$getTargetVersion())) {
+            // Preserve the Bedrock block transaction and let Java try the held item as usual.
+            return InteractionResult.PASS;
+        }
+        return original.call(state, level, player, hit);
     }
 
     @Inject(method = "lambda$useItem$0", at = @At("RETURN"))
