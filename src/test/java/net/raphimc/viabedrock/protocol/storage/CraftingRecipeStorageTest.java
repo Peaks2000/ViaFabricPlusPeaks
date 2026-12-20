@@ -4,6 +4,8 @@
  */
 package net.raphimc.viabedrock.protocol.storage;
 
+import com.viaversion.nbt.tag.StringTag;
+import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.minecraft.data.StructuredData;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.StructuredItem;
@@ -128,6 +130,21 @@ final class CraftingRecipeStorageTest {
         final var custom = new StructuredItem(5, 4);
         custom.dataContainer().data().put(StructuredDataKey.DAMAGE, StructuredData.of(StructuredDataKey.DAMAGE, 1, 0));
         assertNotEquals(group, book.group(1, 0, custom));
+    }
+
+    @Test
+    void repeatedLocatorMapLoreGroupsByContent() {
+        final var book = recipes.book();
+        final var first = locatorMap("Empty Locator Map");
+        final var second = locatorMap("Empty Locator Map");
+        assertEquals(book.group(1, 3, first), book.group(1, 3, second));
+        assertNotEquals(book.group(1, 3, first), book.group(1, 3, locatorMap("Custom map")));
+    }
+
+    private static StructuredItem locatorMap(final String lore) {
+        final var map = new StructuredItem(7, 1);
+        map.dataContainer().data().put(StructuredDataKey.LORE, StructuredData.of(StructuredDataKey.LORE, new Tag[]{new StringTag(lore)}, 1));
+        return map;
     }
 
     @Test
