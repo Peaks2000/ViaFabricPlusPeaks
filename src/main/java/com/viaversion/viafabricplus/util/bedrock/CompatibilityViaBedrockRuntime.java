@@ -175,7 +175,7 @@ public final class CompatibilityViaBedrockRuntime {
         final String normalized = host.toLowerCase(Locale.ROOT);
         return net.raphimc.viabedrock.api.util.ServerBlacklist.isBlacklisted(normalized)
             || normalized.equals("nethernet.playhive.com") || normalized.endsWith(".nethernet.playhive.com")
-            || normalized.equals("raknet.playhive.com") || normalized.endsWith(".raknet.playhive.com");
+            || normalized.equals("hivebedrock.cloud") || normalized.endsWith(".hivebedrock.cloud");
     }
 
     static int routeProtocolVersion() {

@@ -31,6 +31,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class BedrockHttpSignalingTest {
 
     @Test
+    void suggestsTheLegacyHiveAddressOnlyForTheKnownRejectedOffer() {
+        final URI hive = URI.create("https://nethernet.playhive.com:19132/v1/join");
+        assertTrue(BedrockHttpSignaling.fallbackHint(hive, 400).contains("hivebedrock.network:19132"));
+        assertEquals("", BedrockHttpSignaling.fallbackHint(hive, 403));
+        assertEquals("", BedrockHttpSignaling.fallbackHint(URI.create("https://nethernet.playhive.com:20000/v1/join"), 400));
+        assertEquals("", BedrockHttpSignaling.fallbackHint(URI.create("https://example.org:19132/v1/join"), 400));
+    }
+
+    @Test
     void autoPrefersNetherNetEvenWithStaleProtocolMetadata() throws Exception {
         final AtomicInteger status = new AtomicInteger(200);
         final AtomicReference<String> body = new AtomicReference<>("");

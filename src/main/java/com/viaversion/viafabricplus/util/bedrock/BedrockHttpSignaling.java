@@ -180,11 +180,19 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
                 if (failure != null || response.statusCode() / 100 != 2 || !response.body().startsWith("v=")) {
                     final String reason = failure != null ? "NetherNet HTTP signaling failed: " + failure.getClass().getSimpleName()
                         : "NetherNet HTTP signaling returned HTTP " + response.statusCode() + " without a usable SDP answer";
-                    this.channel.failHandshake(new ConnectException(reason));
+                    this.channel.failHandshake(new ConnectException(reason + fallbackHint(this.endpoint, response == null ? 0 : response.statusCode())));
                 } else if (this.handler != null) {
                     this.handler.onSignal(NetherNetConstants.buildSignalConnectResponse(this.connectionId, response.body()));
                 }
             }));
+    }
+
+    static String fallbackHint(final URI endpoint, final int status) {
+        if (status == 400 && endpoint.getPort() == DEFAULT_DEDICATED_PORT
+            && "nethernet.playhive.com".equalsIgnoreCase(endpoint.getHost())) {
+            return ". Try hivebedrock.network:19132 with Auto-detect or RakNet.";
+        }
+        return "";
     }
 
     @Override
