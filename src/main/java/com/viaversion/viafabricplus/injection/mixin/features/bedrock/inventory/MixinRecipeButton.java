@@ -26,7 +26,12 @@ public abstract class MixinRecipeButton {
         // A ViaProxyPeaks connection uses Java on this side and forwards ViaBedrock's brand.
         final var connection = Minecraft.getInstance().getConnection();
         final String brand = connection != null ? connection.serverBrand() : null;
-        return brand == null || !(brand.startsWith("Bedrock v: ") || brand.startsWith("Bedrock @") && brand.contains(" v: "));
+        if (brand == null) {
+            return true;
+        }
+        final int prefix = brand.startsWith("ViaProxy (") ? brand.indexOf(") -> ") : -1;
+        final String serverBrand = prefix == -1 ? brand : brand.substring(prefix + ") -> ".length());
+        return !(serverBrand.startsWith("Bedrock v: ") || serverBrand.startsWith("Bedrock @") && serverBrand.contains(" v: "));
     }
 
 }
