@@ -168,6 +168,7 @@
   "bedrock_settings.viafabricplus.transport.raknet": "RakNet",
   "bedrock_settings.viafabricplus.transport.nethernet": "NetherNet",
   "bedrock_settings.viafabricplus.server_protection": "Bedrock server protection",
+  "bedrock_settings.viafabricplus.hive_alternate": "The Hive rejected the NetherNet connection (HTTP 400). Try %s instead?",
   "bedrock_settings.viafabricplus.protected_host": "%s may ban players who join with ViaBedrock. Protection stopped this connection.",
   "bedrock_settings.viafabricplus.protection_risk": "Some servers may ban players who join with ViaBedrock.",
   "bedrock_settings.viafabricplus.protection_scope": "This turns off protection for all listed servers until you turn it back on in Bedrock settings.",

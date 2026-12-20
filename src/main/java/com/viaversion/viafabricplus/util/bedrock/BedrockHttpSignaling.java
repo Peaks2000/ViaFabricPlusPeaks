@@ -40,6 +40,7 @@ import javax.net.ssl.SSLException;
 /** The dedicated-server HTTP handshake carries a complete, non-trickled WebRTC offer. */
 public final class BedrockHttpSignaling implements NetherNetClientSignaling {
 
+    public static final String HIVE_ALTERNATE = "hivebedrock.network:19132";
     private static final int DEFAULT_DEDICATED_PORT = 19132;
     private static final int MAX_SERVER_INFO_BYTES = 16_384;
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
@@ -180,19 +181,31 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
                 if (failure != null || response.statusCode() / 100 != 2 || !response.body().startsWith("v=")) {
                     final String reason = failure != null ? "NetherNet HTTP signaling failed: " + failure.getClass().getSimpleName()
                         : "NetherNet HTTP signaling returned HTTP " + response.statusCode() + " without a usable SDP answer";
-                    this.channel.failHandshake(new ConnectException(reason + fallbackHint(this.endpoint, response == null ? 0 : response.statusCode())));
+                    this.channel.failHandshake(signalingFailure(this.endpoint, response == null ? 0 : response.statusCode(), reason));
                 } else if (this.handler != null) {
                     this.handler.onSignal(NetherNetConstants.buildSignalConnectResponse(this.connectionId, response.body()));
                 }
             }));
     }
 
-    static String fallbackHint(final URI endpoint, final int status) {
-        if (status == 400 && endpoint.getPort() == DEFAULT_DEDICATED_PORT
+    static ConnectException signalingFailure(final URI endpoint, final int status, final String reason) {
+        if (status == 400 && "https".equalsIgnoreCase(endpoint.getScheme()) && endpoint.getPort() == DEFAULT_DEDICATED_PORT
             && "nethernet.playhive.com".equalsIgnoreCase(endpoint.getHost())) {
-            return ". Try hivebedrock.network:19132 with Auto-detect or RakNet.";
+            return new HiveOfferRejected(reason + ". Try " + HIVE_ALTERNATE + " with Auto-detect or RakNet.");
         }
-        return "";
+        return new ConnectException(reason);
+    }
+
+    public static boolean offerHiveAlternate(final Throwable failure, final String host, final int port, final BedrockTransport transport) {
+        return (failure instanceof HiveOfferRejected || failure.getCause() instanceof HiveOfferRejected)
+            && transport == BedrockTransport.AUTO && port == DEFAULT_DEDICATED_PORT
+            && "nethernet.playhive.com".equalsIgnoreCase(host);
+    }
+
+    private static final class HiveOfferRejected extends ConnectException {
+        private HiveOfferRejected(final String reason) {
+            super(reason);
+        }
     }
 
     @Override

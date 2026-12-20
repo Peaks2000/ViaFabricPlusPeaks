@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -33,10 +34,18 @@ final class BedrockHttpSignalingTest {
     @Test
     void suggestsTheLegacyHiveAddressOnlyForTheKnownRejectedOffer() {
         final URI hive = URI.create("https://nethernet.playhive.com:19132/v1/join");
-        assertTrue(BedrockHttpSignaling.fallbackHint(hive, 400).contains("hivebedrock.network:19132"));
-        assertEquals("", BedrockHttpSignaling.fallbackHint(hive, 403));
-        assertEquals("", BedrockHttpSignaling.fallbackHint(URI.create("https://nethernet.playhive.com:20000/v1/join"), 400));
-        assertEquals("", BedrockHttpSignaling.fallbackHint(URI.create("https://example.org:19132/v1/join"), 400));
+        final var rejection = BedrockHttpSignaling.signalingFailure(hive, 400, "Bad request");
+        assertTrue(rejection.getMessage().contains("hivebedrock.network:19132"));
+        for (BedrockTransport transport : BedrockTransport.values()) {
+            assertEquals(transport == BedrockTransport.AUTO,
+                BedrockHttpSignaling.offerHiveAlternate(rejection, hive.getHost(), 19132, transport));
+        }
+        assertTrue(BedrockHttpSignaling.offerHiveAlternate(new RuntimeException(rejection), hive.getHost(), 19132, BedrockTransport.AUTO));
+        assertFalse(BedrockHttpSignaling.offerHiveAlternate(rejection, "example.org", 19132, BedrockTransport.AUTO));
+        assertFalse(BedrockHttpSignaling.offerHiveAlternate(rejection, hive.getHost(), 20000, BedrockTransport.AUTO));
+        assertEquals("error", BedrockHttpSignaling.signalingFailure(hive, 403, "error").getMessage());
+        assertEquals("error", BedrockHttpSignaling.signalingFailure(URI.create("https://nethernet.playhive.com:20000/v1/join"), 400, "error").getMessage());
+        assertEquals("error", BedrockHttpSignaling.signalingFailure(URI.create("https://example.org:19132/v1/join"), 400, "error").getMessage());
     }
 
     @Test
