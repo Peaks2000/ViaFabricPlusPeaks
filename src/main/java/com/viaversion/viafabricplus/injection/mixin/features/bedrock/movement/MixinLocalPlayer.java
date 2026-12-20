@@ -178,8 +178,12 @@ public abstract class MixinLocalPlayer {
     }
 
     @Redirect(method = {"shouldStopRunSprinting", "canStartSprinting"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isSprintingPossible(Z)Z"))
-    private boolean allowNonSwimWaterSprinting(LocalPlayer instance, boolean allowedInShallowWater) {
-        return this.isSprintingPossible(allowedInShallowWater || ProtocolTranslator.isBedrock() && (instance.isSwimming() || instance.onGround()));
+    private boolean checkBedrockSprinting(final LocalPlayer instance, final boolean allowedInShallowWater) {
+        if (!ProtocolTranslator.isBedrock()) {
+            return this.isSprintingPossible(allowedInShallowWater);
+        }
+        return !BedrockTerrain.sneakingOnGround(instance)
+            && this.isSprintingPossible(allowedInShallowWater || instance.isSwimming() || instance.onGround());
     }
 
 }

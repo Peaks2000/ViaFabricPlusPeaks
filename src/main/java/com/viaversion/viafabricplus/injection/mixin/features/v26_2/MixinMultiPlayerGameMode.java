@@ -45,6 +45,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.raphimc.viabedrock.protocol.storage.BlockPlacementPredictionTracker;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
@@ -66,6 +67,20 @@ public abstract class MixinMultiPlayerGameMode {
         final LocalPlayer player = this.minecraft.player;
         final boolean wasUsingItem = player != null && player.isUsingItem();
         final Packet<?> packet = original.call(action, sequence);
+        if (packet instanceof ServerboundUseItemPacket use && use.hand() == InteractionHand.MAIN_HAND
+            && use.sequence() == sequence && predictions.isPredicting() && player != null) {
+            final BlockPos target = ((IBlockStatePredictionHandler) predictions).viaFabricPlus$firstChangedBlock(sequence);
+            if (target != null) {
+                final var state = player.level().getBlockState(target);
+                final var listener = this.minecraft.getConnection();
+                if ((state.is(Blocks.WATER) || state.is(Blocks.LAVA)) && listener != null
+                    && ProtocolTranslator.isBedrock(((IConnection) listener.getConnection()).viaFabricPlus$getTargetVersion())) {
+                    final var channel = listener.getConnection().channel;
+                    final int[] hint = {sequence, target.getX(), target.getY(), target.getZ()};
+                    channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.BUCKET_POUR).set(hint));
+                }
+            }
+        }
         if (packet instanceof ServerboundUseItemOnPacket use && use.hand() == InteractionHand.MAIN_HAND
             && use.sequence() == sequence && predictions.isPredicting()) {
             final var listener = this.minecraft.getConnection();

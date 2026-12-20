@@ -30,6 +30,8 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.RandomSupport;
+import net.minecraft.world.level.levelgen.Xoroshiro128PlusPlus;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -135,12 +137,39 @@ public final class BedrockTerrain {
         return jumping ? 0.2F : -0.2F;
     }
 
-    // Java's square movement adjustment raises full diagonals back to 1 after the 0.98
-    // multiplier. Bedrock applies it to the normalized direction instead.
+    public static Vec3 bambooOffset(final BlockPos pos) {
+        // The whole stalk shares a signed 32-bit column seed. Bedrock draws
+        // three offsets even for XZ-only blocks, using 16 steps per axis.
+        final int seed = (int) Mth.getSeed(pos.getX(), 0, pos.getZ());
+        final var random = new Xoroshiro128PlusPlus(RandomSupport.upgradeSeedTo128bit(seed));
+        final float x = bambooAxis(random.nextLong());
+        random.nextLong(); // unused Y
+        return new Vec3(x, 0D, bambooAxis(random.nextLong()));
+    }
+
+    private static float bambooAxis(final long sample) {
+        return -0.25F + (sample >>> 60) * (0.5F / 15F);
+    }
+
+    public static boolean sneakingOnGround(final LocalPlayer player) {
+        // Bedrock slows down on the key press and keeps the last slow step on
+        // release. Java polls the key after updating the crouching pose.
+        return (player.input.keyPresses.shift() || player.isCrouching()) && player.onGround()
+            && !player.getAbilities().flying && !player.isPassenger() && !player.isFallFlying()
+            && !player.isInWater() && !player.isInLava() && !player.onClimbable();
+    }
+
     public static Vec3 horizontalInput(final Vec3 input) {
+        return horizontalInput(input, 1D);
+    }
+
+    // Bedrock scales the whole direction. Java's square adjustment can give a
+    // diagonal the full movement allowance on each axis while sneaking.
+    public static Vec3 horizontalInput(final Vec3 input, final double speedFactor) {
+        final double limit = FULL_INPUT * speedFactor;
         final double lengthSquared = input.horizontalDistanceSqr();
-        if (lengthSquared <= FULL_INPUT * FULL_INPUT) return input;
-        final double scale = FULL_INPUT / Math.sqrt(lengthSquared);
+        if (lengthSquared <= limit * limit) return input;
+        final double scale = limit / Math.sqrt(lengthSquared);
         return input.multiply(scale, 1D, scale);
     }
 

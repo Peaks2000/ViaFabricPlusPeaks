@@ -42,6 +42,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.phys.Vec3;
 import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
 import org.jetbrains.annotations.Nullable;
@@ -76,9 +77,15 @@ public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
 
     @ModifyArg(method = "handleRelativeFrictionAndCalculateMovement", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/entity/LivingEntity;moveRelative(FLnet/minecraft/world/phys/Vec3;)V"), index = 1)
-    private Vec3 matchBedrockDiagonalInput(final Vec3 input) {
-        if (input.x != 0D && input.z != 0D && (Object) this instanceof LocalPlayer player && ProtocolTranslator.isBedrock()
-            && !player.isPassenger() && !player.isInWater() && !player.isInLava() && !player.onClimbable() && !player.isFallFlying()) {
+    private Vec3 matchBedrockHorizontalInput(final Vec3 input) {
+        if ((input.x == 0D && input.z == 0D) || !((Object) this instanceof LocalPlayer player) || !ProtocolTranslator.isBedrock()) {
+            return input;
+        }
+        if (BedrockTerrain.sneakingOnGround(player)) {
+            return BedrockTerrain.horizontalInput(input, player.getAttributeValue(Attributes.SNEAKING_SPEED));
+        }
+        if (input.x != 0D && input.z != 0D && !player.isPassenger() && !player.isInWater() && !player.isInLava()
+            && !player.onClimbable() && !player.isFallFlying()) {
             return BedrockTerrain.horizontalInput(input);
         }
         return input;
@@ -176,9 +183,29 @@ public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
         }
     }
 
+    @WrapOperation(method = "handleRelativeFrictionAndCalculateMovement", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/LivingEntity;handleOnClimbable(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 matchBedrockLadderEntry(final LivingEntity entity, final Vec3 incoming, final Operation<Vec3> original) {
+        final Vec3 movement = original.call(entity, incoming);
+        if (!(entity instanceof LocalPlayer player) || !ProtocolTranslator.isBedrock()
+            || !player.getInBlockState().is(Blocks.LADDER) || player.getAbilities().flying || player.isPassenger()
+            || player.isInWater() || player.isInLava() || player.isShiftKeyDown()) {
+            return movement;
+        }
+        // The host carries momentum into the ladder face. Keep Java's limit
+        // along the wall and let normal collision resolution stop the player.
+        final var facing = player.getInBlockState().getValue(LadderBlock.FACING);
+        final var axis = facing.getAxis();
+        if (incoming.get(axis) * facing.getAxisDirection().getStep() >= 0D) {
+            return movement;
+        }
+        final Vec3 entry = movement.with(axis, incoming.get(axis));
+        return player.onGround() && player.isJumping() && entry.y > 0.2D
+            ? new Vec3(entry.x, 0.2D, entry.z) : entry;
+    }
+
     @ModifyArg(method = "handleOnClimbable", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(DD)D"), index = 1)
     private double matchBedrockLadderDescent(final double limit) {
-        // Only the vertical clamp differs. Vanilla still handles sneaking and horizontal contact.
         if ((Object) this instanceof LocalPlayer player && ProtocolTranslator.isBedrock()
             && player.getInBlockState().is(Blocks.LADDER) && !player.getAbilities().flying
             && !player.isPassenger() && !player.isInWater() && !player.isInLava()) {

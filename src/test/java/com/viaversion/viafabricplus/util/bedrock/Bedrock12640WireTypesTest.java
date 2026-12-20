@@ -36,6 +36,7 @@ import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.phys.Vec3;
 import net.raphimc.viabedrock.api.chunk.BedrockBlockEntity;
+import net.raphimc.viabedrock.api.chunk.datapalette.BedrockBiomeArray;
 import net.raphimc.viabedrock.api.chunk.light.LightEngine;
 import net.raphimc.viabedrock.api.chunk.section.BedrockChunkSectionImpl;
 import net.raphimc.viabedrock.api.model.BlockState;
@@ -75,7 +76,7 @@ import net.raphimc.viabedrock.protocol.model.EntityAttribute;
 import net.raphimc.viabedrock.protocol.model.FullContainerName;
 import net.raphimc.viabedrock.protocol.model.GameRule;
 import net.raphimc.viabedrock.protocol.model.InventoryStackRequest;
-import net.raphimc.viabedrock.protocol.model.BoatPlacement;
+import net.raphimc.viabedrock.protocol.model.FluidItemHit;
 import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
 import net.raphimc.viabedrock.protocol.model.Position2f;
 import net.raphimc.viabedrock.protocol.model.Position3f;
@@ -197,6 +198,71 @@ public final class Bedrock12640WireTypesTest {
             new Position3f(107.00F, 198.62F, 108.5F), new Position3f(107.00F, 200F, 108.5F), authoritative));
         assertFalse(MovementPredictionTracker.isBelowAuthoritativeGround(
             new Position3f(105.25F, 202.60F, 108.5F), new Position3f(105.25F, 202.60F, 108.5F), authoritative));
+    }
+
+    @Test
+    public void flatBiomeTableLeavesTheBorderAndBlockEntitiesAligned() {
+        for (boolean wide : new boolean[]{false, true}) {
+            final ByteBuf data = Unpooled.buffer();
+            try {
+                for (int i = 0; i < 256; i++) {
+                    if (wide) data.writeShortLE(256 + i);
+                    else data.writeByte(i);
+                }
+                data.writeByte(0).writeByte(10);
+                final var table = BedrockBiomeArray.read(data, wide);
+                final var copy = table.copy();
+                table.setIdAt(255, 1);
+                assertEquals(wide ? 511 : 255, copy.idAt(255));
+                assertEquals(0, data.readUnsignedByte());
+                assertEquals(10, data.readUnsignedByte());
+                assertFalse(data.isReadable());
+            } finally {
+                data.release();
+            }
+        }
+    }
+
+    @Test
+    public void sprintJumpReplaysAnAirborneHitOnlyOnce() {
+        final var before = new Position3f(143.26255F, 243.37319F, 98.5F);
+        final var after = new Position3f(143.20013F, 243.72319F, 98.5F);
+        final var host = new Position3f(142.87045F, 243.39001F, 98.5F);
+        final var velocity = new Position3f(-0.056807F, 0.2646F, 0F);
+        for (boolean hit : new boolean[]{false, true}) {
+            final var tracker = new MovementPredictionTracker();
+            tracker.record(494L, before, Position3f.ZERO, false, false, false, 20);
+            if (hit) tracker.noteExternalMotion(493L, 494L);
+            tracker.record(495L, after, after.subtract(before), false, false, false, 20);
+            final var result = tracker.replay(494L, host, velocity, false, 495L, after, false, false, false, false);
+            final var expected = hit ? host : host.add(after.subtract(before));
+            assertEquals(expected.x(), result.position().x(), 0.0001F);
+            assertEquals(expected.y(), result.position().y(), 0.0001F);
+        }
+    }
+
+    @Test
+    public void aLateHitCanInvalidateAPredictedLanding() {
+        final var tracker = new MovementPredictionTracker();
+        final var falling = new Position3f(142.12343F, 242.7413F, 98.5F);
+        final var landed = new Position3f(142.37582F, 242.62F, 98.5F);
+        final var host = new Position3f(141.77151F, 243.34828F, 98.5F);
+        tracker.record(547L, falling, Position3f.ZERO, false, false, false, 20);
+        tracker.record(548L, landed, landed.subtract(falling), true, false, false, 20);
+        tracker.noteExternalMotion(546L, 548L);
+        final var result = tracker.replay(547L, host, new Position3f(-0.09336F, 0.14998F, 0F),
+            false, 548L, landed, true, false, false, false);
+        assertFalse(result.onGround());
+        assertEquals(host, result.position());
+        assertTrue(tracker.takeExternalMotionCorrection(547L, 548L));
+
+        final var next = new Position3f(141.78494F, 243.05923F, 98.5F);
+        tracker.record(553L, host, Position3f.ZERO, false, false, false, 20);
+        tracker.record(554L, next, next.subtract(host), false, false, false, 20);
+        final var followUp = tracker.replay(553L, next, new Position3f(0.0583F, -0.3146F, 0F),
+            false, 554L, next, false, false, false, false);
+        assertEquals(next, followUp.position());
+        assertFalse(tracker.takeExternalMotionCorrection(553L, 554L));
     }
 
     @Test
@@ -1163,6 +1229,26 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void onlyEndTheConfirmedBreakOnceAndNeverAfterStartingAnother() {
+        final var tracker = new BlockPlacementPredictionTracker(100L);
+        final var target = new BlockPosition(3, 80, 7);
+        final var other = new BlockPosition(4, 80, 7);
+        tracker.awaitBreakEnd(target, 10L);
+        assertFalse(tracker.consumeBreakEnd(other, 15L));
+        assertTrue(tracker.consumeBreakEnd(target, 20L));
+        assertFalse(tracker.consumeBreakEnd(target, 21L));
+
+        tracker.awaitBreakEnd(target, 30L);
+        tracker.cancelBreakEnd();
+        assertFalse(tracker.consumeBreakEnd(target, 35L));
+        tracker.awaitBreakEnd(target, 40L);
+        tracker.clearPredictionsForDimensionChange();
+        assertFalse(tracker.consumeBreakEnd(target, 45L));
+        tracker.awaitBreakEnd(target, 50L);
+        assertFalse(tracker.consumeBreakEnd(target, 150L));
+    }
+
+    @Test
     public void repeatedMiningSwingsDoNotBecomeBedrockAttackAnimations() {
         assertEquals(new ClientPlayerPackets.SwingHandling(false, false, false),
             ClientPlayerPackets.swingHandling(false, false, true, true));
@@ -1205,12 +1291,51 @@ public final class Bedrock12640WireTypesTest {
 
     @Test
     public void boatPlacementKeepsTheFluidSurfaceHitForItsUseSequence() {
-        final double[] hit = {17, -20_000_001, 63, 20_000_001, 1, 0.25, 0.875, 0.5};
-        final BoatPlacement placement = BoatPlacement.forSequence(hit, 17);
+        final double[] hit = {17, -20_000_001, 63, 20_000_001, 1, 0.25, 0.875, 0.5, 0};
+        final FluidItemHit placement = FluidItemHit.forSequence(hit, 17);
         assertEquals(new BlockPosition(-20_000_001, 63, 20_000_001), placement.position());
         assertEquals(1, placement.direction().verticalId());
         assertEquals(new Position3f(0.25F, 0.875F, 0.5F), placement.click());
-        assertNull(BoatPlacement.forSequence(hit, 18));
+        assertFalse(placement.pickup());
+        assertNull(FluidItemHit.forSequence(hit, 18));
+    }
+
+    @Test
+    public void emptyBucketTargetsTheSourceAndWaitsForTheHost() {
+        final double[] hit = {18, 140, 240, 98, 1, 0.5, 0.875, 0.5, 1};
+        final FluidItemHit pickup = FluidItemHit.forSequence(hit, 18);
+        assertTrue(pickup.pickup());
+        assertNull(FluidItemHit.forSequence(hit, 19));
+        assertNull(FluidItemHit.forSequence(new double[0], 18));
+        final var tracker = new BlockPlacementPredictionTracker();
+        tracker.trackFluidChange(18, pickup.position(), System.nanoTime());
+        assertEquals(17, tracker.requestAcknowledgement(18));
+        assertFalse(tracker.resolveBlockUpdate(new BlockPosition(141, 240, 98), false));
+        assertTrue(tracker.resolveBlockUpdate(new BlockPosition(140, 240, 98), true));
+        assertEquals(18, tracker.pollAcknowledgement());
+    }
+
+    @Test
+    public void hostObsidianReleasesThePourWithoutWaitingForAnotherClick() {
+        final var tracker = new BlockPlacementPredictionTracker();
+        final var target = new BlockPosition(140, 240, 98);
+        tracker.trackFluidChange(21, target, System.nanoTime());
+        assertEquals(20, tracker.requestAcknowledgement(21));
+        assertFalse(tracker.resolveBlockUpdate(new BlockPosition(140, 240, 97), false));
+        assertTrue(tracker.resolveBlockUpdate(target, false));
+        assertEquals(21, tracker.pollAcknowledgement());
+        assertFalse(tracker.resolveBlockUpdate(target, false));
+    }
+
+    @Test
+    public void deniedBucketUseRollsBackOnlyThePredictedSource() {
+        final var tracker = new BlockPlacementPredictionTracker(100L);
+        final var source = new BlockPosition(140, 240, 98);
+        tracker.trackFluidChange(1, source, 10L);
+        assertEquals(-1, tracker.requestAcknowledgement(1));
+        assertTrue(tracker.expire(109L).resyncPositions().isEmpty());
+        assertEquals(List.of(source), tracker.expire(110L).resyncPositions());
+        assertEquals(1, tracker.pollAcknowledgement());
     }
 
     @Test

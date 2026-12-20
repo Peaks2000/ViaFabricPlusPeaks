@@ -21,11 +21,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BoatItem;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.raphimc.viabedrock.protocol.model.BoatPlacement;
+import net.raphimc.viabedrock.protocol.model.FluidItemHit;
 import net.raphimc.viabedrock.protocol.storage.BlockPlacementPredictionTracker;
 import org.apache.commons.lang3.mutable.MutableObject;
 import org.spongepowered.asm.mixin.Final;
@@ -79,7 +81,11 @@ public abstract class MixinMultiPlayerGameMode {
         // Briefly crossing a block edge is common while strafing or just before the final hit.
         // Pause without mining either target. A sustained switch proceeds next tick.
         final var keys = player.input.keyPresses;
-        if (keys.left() != keys.right() || this.destroyProgress >= 0.8F) {
+        // When crouched above a seam, even the change in eye height can
+        // move the cursor onto the next top face for one tick.
+        final boolean crouchedAbove = player.isCrouching() && direction == Direction.UP
+            && this.destroyBlockPos.getY() == pos.getY() && pos.getY() + 1D <= player.getY() + 1E-5D;
+        if (crouchedAbove || keys.left() != keys.right() || this.destroyProgress >= 0.8F) {
             this.viaFabricPlus$deferredEdge = true;
             cir.setReturnValue(false);
         }
@@ -175,39 +181,67 @@ public abstract class MixinMultiPlayerGameMode {
         return original.call(state, level, player, hit);
     }
 
-    @Inject(method = "lambda$useItem$0", at = @At("RETURN"))
-    private void captureBoatPlacement(final InteractionHand hand, final Player player,
-                                      final MutableObject<InteractionResult> result, final int sequence,
-                                      final CallbackInfoReturnable<Packet<?>> cir) {
-        if (!result.getValue().consumesAction() || !this.viaFabricPlus$isBedrockBoat(player, hand)) {
-            return;
-        }
-        if (player.pick(player.blockInteractionRange(), 1F, true) instanceof BlockHitResult hit
-            && hit.getType() == HitResult.Type.BLOCK) {
-            final var pos = hit.getBlockPos();
-            final var click = hit.getLocation();
-            final double[] snapshot = {sequence, pos.getX(), pos.getY(), pos.getZ(), hit.getDirection().get3DDataValue(),
-                click.x() - pos.getX(), click.y() - pos.getY(), click.z() - pos.getZ()};
-            final var channel = this.connection.getConnection().channel;
-            channel.eventLoop().execute(() -> channel.attr(BoatPlacement.HIT).set(snapshot));
-        }
-    }
-
-    @Inject(method = "lambda$useItemOn$0", at = @At("RETURN"))
-    private void skipBoatUseOnFallback(final MutableObject<InteractionResult> result, final LocalPlayer player,
-                                       final InteractionHand hand, final BlockHitResult hit, final int sequence,
-                                       final CallbackInfoReturnable<Packet<?>> cir) {
-        if (result.getValue() == InteractionResult.PASS && this.viaFabricPlus$isBedrockBoat(player, hand)) {
-            // Java may click the solid block behind water before BoatItem's fluid-aware use.
-            final var channel = this.connection.getConnection().channel;
-            channel.eventLoop().execute(() -> channel.attr(BoatPlacement.SKIP_USE_ON).set(sequence));
+    // BucketItem removes the source during Java prediction. Capture its hit before that happens.
+    @Inject(method = "lambda$useItem$0", at = @At("HEAD"))
+    private void captureBucketPickup(final InteractionHand hand, final Player player,
+                                     final MutableObject<InteractionResult> result, final int sequence,
+                                     final CallbackInfoReturnable<Packet<?>> cir) {
+        if (hand == InteractionHand.MAIN_HAND && player.getItemInHand(hand).is(Items.BUCKET)
+            && ProtocolTranslator.isBedrock(((IConnection) this.connection.getConnection()).viaFabricPlus$getTargetVersion())) {
+            final BlockHitResult hit = this.viaFabricPlus$bucketSource(player);
+            if (hit != null) {
+                this.viaFabricPlus$rememberHit(hit, sequence, true);
+            }
         }
     }
 
     @Unique
-    private boolean viaFabricPlus$isBedrockBoat(final Player player, final InteractionHand hand) {
-        return hand == InteractionHand.MAIN_HAND && player.getItemInHand(hand).getItem() instanceof BoatItem
-            && ProtocolTranslator.isBedrock(((IConnection) this.connection.getConnection()).viaFabricPlus$getTargetVersion());
+    private BlockHitResult viaFabricPlus$bucketSource(final Player player) {
+        final var start = player.getEyePosition();
+        final var end = start.add(player.getViewVector(1F).scale(player.blockInteractionRange()));
+        final var hit = player.level().clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.SOURCE_ONLY, player));
+        return hit.getType() == HitResult.Type.BLOCK && player.level().getFluidState(hit.getBlockPos()).isSource() ? hit : null;
+    }
+
+    @Inject(method = "lambda$useItem$0", at = @At("RETURN"))
+    private void captureBoatPlacement(final InteractionHand hand, final Player player,
+                                      final MutableObject<InteractionResult> result, final int sequence,
+                                      final CallbackInfoReturnable<Packet<?>> cir) {
+        if (!result.getValue().consumesAction() || hand != InteractionHand.MAIN_HAND
+            || !(player.getItemInHand(hand).getItem() instanceof BoatItem)
+            || !ProtocolTranslator.isBedrock(((IConnection) this.connection.getConnection()).viaFabricPlus$getTargetVersion())) {
+            return;
+        }
+        if (player.pick(player.blockInteractionRange(), 1F, true) instanceof BlockHitResult hit
+            && hit.getType() == HitResult.Type.BLOCK) {
+            this.viaFabricPlus$rememberHit(hit, sequence, false);
+        }
+    }
+
+    @Unique
+    private void viaFabricPlus$rememberHit(final BlockHitResult hit, final int sequence, final boolean pickup) {
+        final var pos = hit.getBlockPos();
+        final var click = hit.getLocation();
+        final double[] snapshot = {sequence, pos.getX(), pos.getY(), pos.getZ(), hit.getDirection().get3DDataValue(),
+            click.x() - pos.getX(), click.y() - pos.getY(), click.z() - pos.getZ(), pickup ? 1 : 0};
+        final var channel = this.connection.getConnection().channel;
+        channel.eventLoop().execute(() -> channel.attr(FluidItemHit.HIT).set(snapshot));
+    }
+
+    @Inject(method = "lambda$useItemOn$0", at = @At("RETURN"))
+    private void skipFluidUseOnFallback(final MutableObject<InteractionResult> result, final LocalPlayer player,
+                                       final InteractionHand hand, final BlockHitResult hit, final int sequence,
+                                       final CallbackInfoReturnable<Packet<?>> cir) {
+        if (result.getValue() != InteractionResult.PASS || hand != InteractionHand.MAIN_HAND
+            || !ProtocolTranslator.isBedrock(((IConnection) this.connection.getConnection()).viaFabricPlus$getTargetVersion())) {
+            return;
+        }
+        // Java may click a solid block behind water before trying the fluid-aware item use.
+        if (player.getItemInHand(hand).getItem() instanceof BoatItem
+            || player.getItemInHand(hand).is(Items.BUCKET) && this.viaFabricPlus$bucketSource(player) != null) {
+            final var channel = this.connection.getConnection().channel;
+            channel.eventLoop().execute(() -> channel.attr(FluidItemHit.SKIP_USE_ON).set(sequence));
+        }
     }
 
 }
