@@ -46,6 +46,39 @@ final class JoinRespawnTest {
     }
 
     @Test
+    void onlyTheLocalPlayersWinScreenCompletesBedrockCreditsOnce() {
+        health(20F);
+        player.setInitiallySpawned();
+        assertFalse(player.startEndCredits(2L));
+        assertFalse(player.finishEndCredits());
+        assertTrue(player.startEndCredits(1L));
+        assertFalse(player.startEndCredits(1L));
+        assertTrue(player.finishEndCredits());
+        health(20F);
+        assertFalse(player.finishEndCredits());
+        assertFalse(player.beginRespawnRequest());
+        assertFalse(player.startEndCredits(1L));
+        player.setDimensionChangeInfo(new ClientPlayerEntity.DimensionChangeInfo(2L));
+        assertTrue(player.beginRespawnRequest());
+    }
+
+    @Test
+    void deathAndDimensionChangesClearUnfinishedCredits() {
+        health(20F);
+        player.setInitiallySpawned();
+        assertTrue(player.startEndCredits(1L));
+        player.setDimensionChangeInfo(new ClientPlayerEntity.DimensionChangeInfo(1L));
+        assertFalse(player.finishEndCredits());
+        player.setDimensionChangeInfo(null);
+        assertTrue(player.startEndCredits(1L));
+        health(0F);
+        assertFalse(player.finishEndCredits());
+        assertFalse(player.startEndCredits(1L));
+        assertTrue(player.beginRespawnRequest());
+        assertFalse(player.beginRespawnRequest());
+    }
+
+    @Test
     void normalDeathDoesNotTriggerJoinRecovery() {
         health(20F);
         player.setInitiallySpawned();
