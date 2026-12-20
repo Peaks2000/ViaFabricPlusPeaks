@@ -4,6 +4,9 @@
  */
 package net.raphimc.viabedrock.protocol.storage;
 
+import com.viaversion.viaversion.api.minecraft.data.StructuredData;
+import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
+import com.viaversion.viaversion.api.minecraft.item.StructuredItem;
 import com.viaversion.viaversion.libs.fastutil.ints.Int2ObjectOpenHashMap;
 import com.viaversion.viaversion.protocol.packet.PacketWrapperImpl;
 import io.netty.buffer.Unpooled;
@@ -111,6 +114,46 @@ final class CraftingRecipeStorageTest {
         assertTrue(book.unlocked(oak, true));
         book.update(UnlockedRecipesPacketPayload_PacketType.RemoveAllUnlockedRecipes, new String[0]);
         assertFalse(book.unlocked(oak, true));
+    }
+
+    @Test
+    void sameOutputSharesOneButtonWithoutCombiningDifferentStationsOrStacks() {
+        final var book = recipes.book();
+        final int group = book.group(1, 0, new StructuredItem(5, 4));
+        assertEquals(group, book.group(1, 0, new StructuredItem(5, 4)));
+        assertNotEquals(group, book.group(1, 0, new StructuredItem(6, 4)));
+        assertNotEquals(group, book.group(1, 0, new StructuredItem(5, 1)));
+        assertNotEquals(group, book.group(2, 0, new StructuredItem(5, 4)));
+        assertNotEquals(group, book.group(1, 3, new StructuredItem(5, 4)));
+        final var custom = new StructuredItem(5, 4);
+        custom.dataContainer().data().put(StructuredDataKey.DAMAGE, StructuredData.of(StructuredDataKey.DAMAGE, 1, 0));
+        assertNotEquals(group, book.group(1, 0, custom));
+    }
+
+    @Test
+    void comparesTranslatedSlotsByContentAcrossNetworkIds() {
+        read(CHERRY);
+        read(ADD);
+        final var iterator = recipes.recipes().iterator();
+        final var first = iterator.next();
+        final var second = iterator.next();
+        final var layout = new BedrockRecipeBook.Layout(7, first, List.of(new int[]{1, 2}));
+        final var alias = new BedrockRecipeBook.Layout(7, second, List.of(new int[]{1, 2}));
+        assertEquals(layout, alias);
+        assertEquals(layout.hashCode(), alias.hashCode());
+        assertNotEquals(layout, new BedrockRecipeBook.Layout(7, second, List.of(new int[]{1})));
+        assertNotEquals(layout, new BedrockRecipeBook.Layout(8, second, List.of(new int[]{1, 2})));
+    }
+
+    @Test
+    void layoutsKeepGridShapePositionsAndEmptySlots() {
+        final List<int[]> slots = List.of(new int[]{1}, new int[0], new int[]{2});
+        final var row = new CraftingRecipeStorage.Recipe(1, "row", "crafting_table", 0, 3, 1, List.of(), new BedrockItem(5), true, false);
+        final var column = new CraftingRecipeStorage.Recipe(2, "column", "crafting_table", 0, 1, 3, List.of(), new BedrockItem(5), true, false);
+        final var layout = new BedrockRecipeBook.Layout(1, row, slots);
+        assertNotEquals(layout, new BedrockRecipeBook.Layout(1, column, slots));
+        assertNotEquals(layout, new BedrockRecipeBook.Layout(1, row, List.of(new int[0], new int[]{1}, new int[]{2})));
+        assertNotEquals(layout, new BedrockRecipeBook.Layout(1, row, List.of(new int[]{2}, new int[0], new int[]{1})));
     }
 
     @Test
