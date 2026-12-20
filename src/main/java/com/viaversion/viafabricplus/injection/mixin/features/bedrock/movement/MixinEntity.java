@@ -25,7 +25,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -40,6 +42,19 @@ public abstract class MixinEntity {
 
     @Shadow
     protected Vec3 stuckSpeedMultiplier;
+
+    // Overlapping an interpolated player or mob in Java produces a second lateral impulse.
+    // Bedrock sends the host's velocity separately, including actual knockback.
+    @WrapOperation(method = "push(Lnet/minecraft/world/entity/Entity;)V", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/Entity;push(DDD)V"))
+    private void bedrockEntityContact(final Entity target, final double x, final double y, final double z,
+                                    final Operation<Void> original, final Entity other) {
+        final Entity contact = target == other ? (Entity) (Object) this : other;
+        if (target instanceof LocalPlayer && (contact instanceof Mob || contact instanceof RemotePlayer) && ProtocolTranslator.isBedrock()) {
+            return;
+        }
+        original.call(target, x, y, z);
+    }
 
     @WrapOperation(method = "getBlockSpeedFactor", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;getSpeedFactor()F"))
     private float keepBedrockSoulSandMomentum(final Block block, final Operation<Float> original) {

@@ -22,8 +22,8 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class MiningSwingTest {
-    @Test void miningAndAttackSwingSourcesStayDistinctOnTheWire() throws Exception {
-        for (ActorSwingSource source : List.of(ActorSwingSource.Mine, ActorSwingSource.Attack)) {
+    @Test void placementMiningAndAttackSwingSourcesStayDistinctOnTheWire() throws Exception {
+        for (ActorSwingSource source : List.of(ActorSwingSource.Build, ActorSwingSource.Mine, ActorSwingSource.Attack)) {
             final var packet = new PacketWrapperImpl(-1, null, null);
             PlayerActionPacketFactory.writeSwing(packet, 42L, source);
             final var buffer = Unpooled.buffer();

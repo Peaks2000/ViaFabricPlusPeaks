@@ -16,10 +16,14 @@ import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.UUID;
 import net.raphimc.viabedrock.protocol.data.enums.Direction;
+import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.PlayerActionType;
+import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.PlayerAuthInputData;
 import net.raphimc.viabedrock.protocol.model.PlayerAbilities;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class MiningAnimationTest {
@@ -42,5 +46,35 @@ final class MiningAnimationTest {
         player.setBlockBreakingInfo(null);
         player.age = 24;
         assertFalse(player.repeatMiningSwing());
+    }
+
+    @Test
+    void releasedTapDoesNotStartMiningOnTheHost() {
+        final var pos = new BlockPosition(0, 64, 0);
+        player.setBlockBreakingInfo(new ClientPlayerEntity.BlockBreakingInfo(pos, Direction.UP));
+        player.addAuthInputBlockAction(new ClientPlayerEntity.AuthInputBlockAction(PlayerActionType.StartDestroyBlock, pos, 1));
+        player.addAuthInputBlockAction(new ClientPlayerEntity.AuthInputBlockAction(PlayerActionType.CrackBlock, pos, 1));
+        player.abortBlockBreaking(pos);
+
+        assertNull(player.blockBreakingInfo());
+        assertTrue(player.authInputBlockActions().isEmpty());
+        assertFalse(player.authInputData().contains(PlayerAuthInputData.PerformBlockActions));
+    }
+
+    @Test
+    void releasingASentTargetKeepsTheAbortAcrossAFastTargetChange() {
+        final var first = new BlockPosition(0, 64, 0);
+        final var second = new BlockPosition(1, 64, 0);
+        player.setBlockBreakingInfo(new ClientPlayerEntity.BlockBreakingInfo(first, Direction.UP));
+        player.addAuthInputBlockAction(new ClientPlayerEntity.AuthInputBlockAction(PlayerActionType.ContinueDestroyBlock, first, 1));
+        player.abortBlockBreaking(first);
+        player.setBlockBreakingInfo(new ClientPlayerEntity.BlockBreakingInfo(second, Direction.UP));
+        player.addAuthInputBlockAction(new ClientPlayerEntity.AuthInputBlockAction(PlayerActionType.StartDestroyBlock, second, 1));
+        player.abortBlockBreaking(second);
+
+        assertEquals(1, player.authInputBlockActions().size());
+        assertEquals(PlayerActionType.AbortDestroyBlock, player.authInputBlockActions().getFirst().action());
+        assertEquals(first, player.authInputBlockActions().getFirst().position());
+        assertTrue(player.authInputData().contains(PlayerAuthInputData.PerformBlockActions));
     }
 }

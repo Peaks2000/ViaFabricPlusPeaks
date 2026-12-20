@@ -46,6 +46,28 @@ public final class BedrockBridge {
             && bounds.maxZ > support.getZ() && bounds.minZ < support.getZ() + 1;
     }
 
+    public static Direction exposedSide(final BlockPos support, final Direction facing, final Vec3 feet, final Vec3 movement) {
+        // While walking diagonally the centre can leave the side of the bridge
+        // before reaching its front. Use the edge actually being crossed.
+        if (facing.getAxis() == Direction.Axis.X) {
+            if (feet.z < support.getZ() && movement.z < 0) return Direction.NORTH;
+            if (feet.z >= support.getZ() + 1 && movement.z > 0) return Direction.SOUTH;
+        } else {
+            if (feet.x < support.getX() && movement.x < 0) return Direction.WEST;
+            if (feet.x >= support.getX() + 1 && movement.x > 0) return Direction.EAST;
+        }
+        return facing;
+    }
+
+    public static @Nullable BlockPos jumpSupport(final BlockHitResult last, final AABB feet, final Direction forward, final int ticks) {
+        if (ticks < 0 || ticks > 5 || last.getDirection() != forward) return null;
+        final BlockPos block = last.getBlockPos().relative(forward);
+        final double height = feet.minY - (block.getY() + 1D);
+        if (height < 0 || height > 1.26D || feet.maxX <= block.getX() || feet.minX >= block.getX() + 1
+            || feet.maxZ <= block.getZ() || feet.minZ >= block.getZ() + 1) return null;
+        return block;
+    }
+
     public static boolean crossingLastPlacement(final @Nullable BlockHitResult last, final BlockHitResult current,
                                                 final int ticks, final Direction forward, final boolean movingForward) {
         return movingForward && last != null && ticks >= 0 && ticks <= 8 && last.getDirection() == forward
