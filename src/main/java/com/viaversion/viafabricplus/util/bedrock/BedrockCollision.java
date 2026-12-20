@@ -22,7 +22,6 @@
 package com.viaversion.viafabricplus.util.bedrock;
 
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -48,24 +47,6 @@ public final class BedrockCollision {
         if (!west && !east && north != south) return north ? NORTH : SOUTH;
         if (!north && !south && west != east) return west ? WEST : EAST;
         return original;
-    }
-
-    public static double replayedFeet(final LocalPlayer player, final double x, final double y, final double z) {
-        final double fall = y - player.getY();
-        if (fall >= 0D || fall < -1D) return y;
-        final AABB start = player.getBoundingBox().move(x - player.getX(), 0D, z - player.getZ());
-        final AABB end = start.move(0D, fall, 0D);
-        final double allowed = clipFall(start, fall, player.level().getBlockCollisions(player, end));
-        if (allowed == fall || !player.level().noCollision(player, start.move(0D, allowed, 0D))) return y;
-        return player.getY() + allowed;
-    }
-
-    static double clipFall(final AABB start, final double fall, final Iterable<VoxelShape> blocks) {
-        double allowed = fall;
-        for (final VoxelShape block : blocks) {
-            allowed = block.collide(Direction.Axis.Y, start, allowed);
-        }
-        return allowed;
     }
 
     public static void alignToBlockFaces(final LocalPlayer player) {

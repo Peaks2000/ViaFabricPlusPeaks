@@ -22,7 +22,6 @@
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.viaversion.viafabricplus.injection.mixin.features.v1_13_2.movement.MixinLivingEntity;
@@ -53,31 +52,6 @@ public abstract class MixinPlayer extends MixinLivingEntity {
 
     public MixinPlayer(final EntityType<?> type, final Level world) {
         super(type, world);
-    }
-
-    // The Bedrock host applies knockback to the target and continues simulating
-    // the attacker's normal input. Java also slows the attacker on a sprint hit.
-    @WrapWithCondition(method = "causeExtraKnockback", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/world/entity/player/Player;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
-    private boolean applyJavaAttackFriction(final Player attacker, final Vec3 velocity) {
-        return !(attacker instanceof LocalPlayer) || !ProtocolTranslator.isBedrock();
-    }
-
-    @WrapWithCondition(method = "causeExtraKnockback", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/world/entity/player/Player;setSprinting(Z)V"))
-    private boolean applyJavaAttackSprintChange(final Player attacker, final boolean sprinting) {
-        return !(attacker instanceof LocalPlayer) || !ProtocolTranslator.isBedrock();
-    }
-
-    @ModifyReturnValue(method = "maybeBackOffFromEdge", at = @At("RETURN"))
-    private Vec3 stopAtBedrockLedge(final Vec3 allowed, final Vec3 requested) {
-        if ((allowed.x != requested.x || allowed.z != requested.z) && (Object) this instanceof LocalPlayer player
-            && ProtocolTranslator.isBedrock() && BedrockTerrain.sneakingOnGround(player)) {
-            // After a crouched step is shortened at an edge Bedrock starts that
-            // axis from rest, even if a new block supports the following step.
-            player.setDeltaMovement(BedrockTerrain.ledgeVelocity(requested, allowed, player.getDeltaMovement()));
-        }
-        return allowed;
     }
 
     @Inject(method = "travel", at = @At("HEAD"), cancellable = true)

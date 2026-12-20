@@ -21,16 +21,13 @@
 
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.util.bedrock.BedrockCollision;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
-import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
-import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -38,23 +35,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientPacketListener.class)
 public abstract class MixinClientPacketListener {
-
-    @ModifyExpressionValue(method = "handleMovePlayer", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/network/protocol/game/ClientboundPlayerPositionPacket;change()Lnet/minecraft/world/entity/PositionMoveRotation;"))
-    private PositionMoveRotation resolveBedrockReplay(final PositionMoveRotation change, final ClientboundPlayerPositionPacket packet) {
-        // Only a local position replay that preserves vertical velocity can carry
-        // the last falling step into the floor. Teleports and new impulses are absolute.
-        if (packet.id() >= 0 || packet.relatives().contains(Relative.Y) || !packet.relatives().contains(Relative.DELTA_Y)
-            || !ProtocolTranslator.isBedrock()) return change;
-        final LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || player.noPhysics || player.getAbilities().flying || player.getDeltaMovement().y >= 0D) return change;
-        final var pos = change.position();
-        final double x = packet.relatives().contains(Relative.X) ? player.getX() + pos.x : pos.x;
-        final double z = packet.relatives().contains(Relative.Z) ? player.getZ() + pos.z : pos.z;
-        final double y = BedrockCollision.replayedFeet(player, x, pos.y, z);
-        if (y == pos.y) return change;
-        return new PositionMoveRotation(new Vec3(pos.x, y, pos.z), change.deltaMovement(), change.yRot(), change.xRot());
-    }
 
     @Inject(method = "handleMovePlayer", at = @At("RETURN"))
     private void reconcileBedrockPosition(final ClientboundPlayerPositionPacket packet, final CallbackInfo ci) {

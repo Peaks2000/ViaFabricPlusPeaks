@@ -28,7 +28,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -369,57 +368,4 @@ public final class BedrockTerrainTest {
         }
     }
 
-
-    @Test
-    public void twistingVinesClimbImmediatelyThenReleaseToGravity() {
-        assertEquals(0.2D, BedrockTerrain.vineStep(0.42D, true, true), 1E-6);
-        assertEquals(0.2D, BedrockTerrain.vineStep(0.1176D, true, false), 1E-6);
-        assertEquals(0.1176D, BedrockTerrain.vineStep(0.1176D, false, false));
-        assertEquals(-0.2D, BedrockTerrain.vineStep(-0.2D, false, false));
-        assertEquals(0.35D, BedrockTerrain.vineStep(0.35D, true, false));
-    }
-
-    @Test
-    public void shortDownwardReplayLandsOnTheActualCollisionSurface() {
-        final var start = new AABB(0.2, 1.12688, 0.2, 0.8, 2.92688, 0.8);
-        final var floor = java.util.List.of(Shapes.block());
-        assertEquals(-0.12688D, BedrockCollision.clipFall(start, -0.408D, floor), 1E-6);
-        assertEquals(-0.408D, BedrockCollision.clipFall(start.move(1D, 0D, 0D), -0.408D, floor));
-        assertEquals(-0.408D, BedrockCollision.clipFall(start, -0.408D, java.util.List.of(Shapes.empty())));
-        final var slab = Shapes.box(0, 0, 0, 1, 0.5, 1);
-        assertEquals(-0.62688D, BedrockCollision.clipFall(start, -0.8D, java.util.List.of(slab)), 1E-6);
-    }
-
-    @Test
-    public void stoppingAtALedgeOnlyClearsMomentumAcrossTheEdge() {
-        final var step = new Vec3(0.06476, 0, -0.03);
-        final var velocity = new Vec3(0.03536, -0.0784, -0.016);
-        assertEquals(new Vec3(0, velocity.y, velocity.z), BedrockTerrain.ledgeVelocity(step, new Vec3(0.01476, 0, step.z), velocity));
-        assertEquals(new Vec3(velocity.x, velocity.y, 0), BedrockTerrain.ledgeVelocity(step, new Vec3(step.x, 0, 0), velocity));
-        assertEquals(velocity, BedrockTerrain.ledgeVelocity(step, step, velocity));
-    }
-
-    @Test
-    public void aJumpOnlyContinuesOverTheMostRecentBridgeBlock() {
-        final BlockPos start = new BlockPos(2, 64, 0);
-        final var last = BedrockBridge.faceHit(start, Direction.SOUTH);
-        final var feet = new AABB(2.2, 66.252, 1.99, 2.8, 68.052, 2.59);
-        assertEquals(start.south(), BedrockBridge.jumpSupport(last, feet, Direction.SOUTH, 3));
-        assertNull(BedrockBridge.jumpSupport(last, feet.move(0, 0, 0.1), Direction.SOUTH, 3));
-        assertNull(BedrockBridge.jumpSupport(last, feet.move(0, 0.1, 0), Direction.SOUTH, 3));
-        assertNull(BedrockBridge.jumpSupport(last, feet.move(0, -1.3, 0), Direction.SOUTH, 3));
-        assertNull(BedrockBridge.jumpSupport(last, feet, Direction.SOUTH, 6));
-        assertNull(BedrockBridge.jumpSupport(last, feet, Direction.WEST, 3));
-    }
-
-    @Test
-    public void diagonalBridgingFollowsTheCrossedEdge() {
-        final var support = new BlockPos(112, 240, 102);
-        final var feet = new Vec3(112.46, 241, 103.07);
-        final var movement = new Vec3(0.15, 0, 0.027);
-        assertEquals(Direction.SOUTH, BedrockBridge.exposedSide(support, Direction.EAST, feet, movement));
-        assertEquals(Direction.EAST, BedrockBridge.exposedSide(support, Direction.EAST, feet, Vec3.ZERO));
-        assertEquals(Direction.EAST, BedrockBridge.exposedSide(support, Direction.EAST, feet.add(0, 0, -0.1), movement));
-        assertEquals(Direction.WEST, BedrockBridge.exposedSide(support, Direction.NORTH, feet.add(-0.5, 0, -0.5), movement.scale(-1)));
-    }
 }

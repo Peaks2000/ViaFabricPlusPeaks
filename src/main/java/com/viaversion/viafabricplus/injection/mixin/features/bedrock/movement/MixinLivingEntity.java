@@ -31,7 +31,6 @@ import com.viaversion.viafabricplus.util.bedrock.BedrockRemotePlayerRespawn;
 import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffect;
@@ -186,28 +185,16 @@ public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
 
     @WrapOperation(method = "handleRelativeFrictionAndCalculateMovement", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/entity/LivingEntity;handleOnClimbable(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"))
-    private Vec3 matchBedrockClimbEntry(final LivingEntity entity, final Vec3 incoming, final Operation<Vec3> original) {
+    private Vec3 matchBedrockLadderEntry(final LivingEntity entity, final Vec3 incoming, final Operation<Vec3> original) {
         final Vec3 movement = original.call(entity, incoming);
         if (!(entity instanceof LocalPlayer player) || !ProtocolTranslator.isBedrock()
-            || player.getAbilities().flying || player.isPassenger()
+            || !player.getInBlockState().is(Blocks.LADDER) || player.getAbilities().flying || player.isPassenger()
             || player.isInWater() || player.isInLava() || player.isShiftKeyDown()) {
-            return movement;
-        }
-        final var state = player.getInBlockState();
-        // At the tip, float rounding can leave Bedrock one climb step below Java.
-        final boolean leavingTip = movement.y > 0 && player.isJumping() && !player.onGround()
-            && player.getY() - player.getBlockY() < 0.001D
-            && player.level().getBlockState(player.blockPosition().below()).is(Blocks.TWISTING_VINES);
-        if (state.is(Blocks.TWISTING_VINES_PLANT) || state.is(Blocks.TWISTING_VINES) || leavingTip) {
-            // Bedrock applies the climb step before moving, including the first jump from the ground.
-            return movement.with(Direction.Axis.Y, BedrockTerrain.vineStep(movement.y, player.isJumping(), player.onGround()));
-        }
-        if (!state.is(Blocks.LADDER)) {
             return movement;
         }
         // The host carries momentum into the ladder face. Keep Java's limit
         // along the wall and let normal collision resolution stop the player.
-        final var facing = state.getValue(LadderBlock.FACING);
+        final var facing = player.getInBlockState().getValue(LadderBlock.FACING);
         final var axis = facing.getAxis();
         if (incoming.get(axis) * facing.getAxisDirection().getStep() >= 0D) {
             return movement;
@@ -218,13 +205,11 @@ public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
     }
 
     @ModifyArg(method = "handleOnClimbable", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(DD)D"), index = 1)
-    private double matchBedrockClimbDescent(final double limit) {
+    private double matchBedrockLadderDescent(final double limit) {
         if ((Object) this instanceof LocalPlayer player && ProtocolTranslator.isBedrock()
-            && !player.getAbilities().flying && !player.isPassenger() && !player.isInWater() && !player.isInLava()) {
-            final var state = player.getInBlockState();
-            if (state.is(Blocks.LADDER) || state.is(Blocks.TWISTING_VINES_PLANT) || state.is(Blocks.TWISTING_VINES)) {
-                return BedrockTerrain.ladderVerticalLimit(player.isJumping() && !player.isShiftKeyDown() && !player.onGround());
-            }
+            && player.getInBlockState().is(Blocks.LADDER) && !player.getAbilities().flying
+            && !player.isPassenger() && !player.isInWater() && !player.isInLava()) {
+            return BedrockTerrain.ladderVerticalLimit(player.isJumping() && !player.isShiftKeyDown() && !player.onGround());
         }
         return limit;
     }

@@ -57,26 +57,8 @@ public abstract class MixinMinecraft {
         this.viaFabricPlus$bridgeHit = null;
         if (hitResult.getType() != HitResult.Type.MISS || !ProtocolTranslator.isBedrock()) return hitResult;
         final Entity entity = this.getCameraEntity();
-        if (entity == null || !entity.isAlive() || entity.isPassenger() || entity.getXRot() < 45) {
+        if (entity == null || !entity.isAlive() || !entity.onGround() || entity.isPassenger() || entity.getXRot() < 45) {
             return hitResult;
-        }
-
-        final BlockHitResult last = this.viaFabricPlus$lastHeldBridge;
-        if (!entity.onGround()) {
-            // Continue a held bridge over the last placed block during a normal jump.
-            // Never extend from a missing support or over a gap.
-            if (last == null || !(entity instanceof LocalPlayer player) || player.getAbilities().flying
-                || player.isFallFlying() || player.isInWater() || player.isInLava()
-                || !player.input.keyPresses.forward() || !player.input.keyPresses.jump()
-                || !((Minecraft) (Object) this).options.keyUse.isDown()
-                || !(player.getMainHandItem().getItem() instanceof BlockItem)) return hitResult;
-            final BlockPos below = BedrockBridge.jumpSupport(last, player.getBoundingBox(), player.getDirection(),
-                player.tickCount - this.viaFabricPlus$lastBridgeTick);
-            if (below == null || !player.level().getBlockState(below).isCollisionShapeFullBlock(player.level(), below)
-                || !player.level().getBlockState(below.relative(player.getDirection())).isAir()
-                || !player.isWithinBlockInteractionRange(below, 0D)) return hitResult;
-            this.viaFabricPlus$bridgeHit = BedrockBridge.faceHit(below, player.getDirection());
-            return this.viaFabricPlus$bridgeHit;
         }
 
         // At a ledge the player's centre can already be over air while their feet still
@@ -84,6 +66,7 @@ public abstract class MixinMinecraft {
         BlockPos support = entity.mainSupportingBlockPos.orElseGet(entity::getOnPosLegacy);
         // The host can reject a placement just before pick(), one tick before the
         // cached support is recomputed. Only use a solid block still under the feet.
+        final BlockHitResult last = this.viaFabricPlus$lastHeldBridge;
         if (last != null && entity.level().getBlockState(support).isAir()
             && entity instanceof LocalPlayer player && player.input.keyPresses.forward()
             && !player.input.keyPresses.jump() && ((Minecraft) (Object) this).options.keyUse.isDown()
@@ -93,11 +76,7 @@ public abstract class MixinMinecraft {
         }
         final var state = entity.level().getBlockState(support);
         if (state.isAir() || state.getCollisionShape(entity.level(), support).isEmpty()) return hitResult;
-        final var side = entity instanceof LocalPlayer player && player.input.keyPresses.forward()
-            && ((Minecraft) (Object) this).options.keyUse.isDown() && player.getMainHandItem().getItem() instanceof BlockItem
-            ? BedrockBridge.exposedSide(support, player.getDirection(), player.position(), player.getDeltaMovement())
-            : entity.getDirection();
-        this.viaFabricPlus$bridgeHit = BedrockBridge.faceHit(support, side);
+        this.viaFabricPlus$bridgeHit = BedrockBridge.faceHit(support, entity.getDirection());
         return this.viaFabricPlus$bridgeHit;
     }
 
