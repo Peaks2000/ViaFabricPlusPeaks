@@ -36,6 +36,7 @@ import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.phys.Vec3;
 import net.raphimc.viabedrock.api.chunk.BedrockBlockEntity;
+import net.raphimc.viabedrock.api.chunk.datapalette.BedrockBiomeArray;
 import net.raphimc.viabedrock.api.chunk.light.LightEngine;
 import net.raphimc.viabedrock.api.chunk.section.BedrockChunkSectionImpl;
 import net.raphimc.viabedrock.api.model.BlockState;
@@ -197,6 +198,71 @@ public final class Bedrock12640WireTypesTest {
             new Position3f(107.00F, 198.62F, 108.5F), new Position3f(107.00F, 200F, 108.5F), authoritative));
         assertFalse(MovementPredictionTracker.isBelowAuthoritativeGround(
             new Position3f(105.25F, 202.60F, 108.5F), new Position3f(105.25F, 202.60F, 108.5F), authoritative));
+    }
+
+    @Test
+    public void flatBiomeTableLeavesTheBorderAndBlockEntitiesAligned() {
+        for (boolean wide : new boolean[]{false, true}) {
+            final ByteBuf data = Unpooled.buffer();
+            try {
+                for (int i = 0; i < 256; i++) {
+                    if (wide) data.writeShortLE(256 + i);
+                    else data.writeByte(i);
+                }
+                data.writeByte(0).writeByte(10);
+                final var table = BedrockBiomeArray.read(data, wide);
+                final var copy = table.copy();
+                table.setIdAt(255, 1);
+                assertEquals(wide ? 511 : 255, copy.idAt(255));
+                assertEquals(0, data.readUnsignedByte());
+                assertEquals(10, data.readUnsignedByte());
+                assertFalse(data.isReadable());
+            } finally {
+                data.release();
+            }
+        }
+    }
+
+    @Test
+    public void sprintJumpReplaysAnAirborneHitOnlyOnce() {
+        final var before = new Position3f(143.26255F, 243.37319F, 98.5F);
+        final var after = new Position3f(143.20013F, 243.72319F, 98.5F);
+        final var host = new Position3f(142.87045F, 243.39001F, 98.5F);
+        final var velocity = new Position3f(-0.056807F, 0.2646F, 0F);
+        for (boolean hit : new boolean[]{false, true}) {
+            final var tracker = new MovementPredictionTracker();
+            tracker.record(494L, before, Position3f.ZERO, false, false, false, 20);
+            if (hit) tracker.noteExternalMotion(493L, 494L);
+            tracker.record(495L, after, after.subtract(before), false, false, false, 20);
+            final var result = tracker.replay(494L, host, velocity, false, 495L, after, false, false, false, false);
+            final var expected = hit ? host : host.add(after.subtract(before));
+            assertEquals(expected.x(), result.position().x(), 0.0001F);
+            assertEquals(expected.y(), result.position().y(), 0.0001F);
+        }
+    }
+
+    @Test
+    public void aLateHitCanInvalidateAPredictedLanding() {
+        final var tracker = new MovementPredictionTracker();
+        final var falling = new Position3f(142.12343F, 242.7413F, 98.5F);
+        final var landed = new Position3f(142.37582F, 242.62F, 98.5F);
+        final var host = new Position3f(141.77151F, 243.34828F, 98.5F);
+        tracker.record(547L, falling, Position3f.ZERO, false, false, false, 20);
+        tracker.record(548L, landed, landed.subtract(falling), true, false, false, 20);
+        tracker.noteExternalMotion(546L, 548L);
+        final var result = tracker.replay(547L, host, new Position3f(-0.09336F, 0.14998F, 0F),
+            false, 548L, landed, true, false, false, false);
+        assertFalse(result.onGround());
+        assertEquals(host, result.position());
+        assertTrue(tracker.takeExternalMotionCorrection(547L, 548L));
+
+        final var next = new Position3f(141.78494F, 243.05923F, 98.5F);
+        tracker.record(553L, host, Position3f.ZERO, false, false, false, 20);
+        tracker.record(554L, next, next.subtract(host), false, false, false, 20);
+        final var followUp = tracker.replay(553L, next, new Position3f(0.0583F, -0.3146F, 0F),
+            false, 554L, next, false, false, false, false);
+        assertEquals(next, followUp.position());
+        assertFalse(tracker.takeExternalMotionCorrection(553L, 554L));
     }
 
     @Test

@@ -16,19 +16,71 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MinecraftTestBootstrap.class)
 public final class BedrockTerrainTest {
+
+    @Test
+    public void onlySingleArmPanesEndAtTheCentre() {
+        for (var block : new Block[]{Blocks.IRON_BARS, Blocks.GLASS_PANE}) {
+            final var post = block.defaultBlockState();
+            final var original = Shapes.block();
+            assertSame(original, BedrockCollision.paneCollision(post, original));
+            for (var direction : Direction.Plane.HORIZONTAL) {
+                final var end = post.setValue(CrossCollisionBlock.PROPERTY_BY_DIRECTION.get(direction), true);
+                final var shape = BedrockCollision.paneCollision(end, original);
+                final var axis = direction.getAxis();
+                assertEquals(direction.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0.5D : 0D, shape.min(axis));
+                assertEquals(direction.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1D : 0.5D, shape.max(axis));
+                final var panel = end.setValue(CrossCollisionBlock.PROPERTY_BY_DIRECTION.get(direction.getOpposite()), true);
+                assertSame(original, BedrockCollision.paneCollision(panel, original));
+            }
+        }
+    }
+
+    @Test
+    public void blockContactResolvesOnlyFloatRoundingWithinTheSameWirePosition() {
+        final double radius = 0.6F / 2D;
+        for (double face : new double[]{303D, 303.4375D, 303.5D, 303.8125D}) {
+            final double center = (float) (face - radius);
+            assertTrue(center + radius > face);
+            final double shift = BedrockCollision.faceAdjustment(center, center - radius, center + radius, face, face + 1D);
+            assertEquals(face, center + shift + radius, 1E-10D);
+            assertEquals((float) center, (float) (center + shift));
+            assertEquals(-shift, BedrockCollision.faceAdjustment(-center, -center - radius, -center + radius, -face - 1D, -face));
+        }
+        assertEquals(0D, BedrockCollision.faceAdjustment(302.701D, 302.401D, 303.001D, 303D, 304D));
+        assertEquals(0D, BedrockCollision.faceAdjustment(302.6D, 302.3D, 302.9D, 303D, 304D));
+        assertEquals(0D, BedrockCollision.faceAdjustment(303D, 302.7D, 303.3D, 303D, 304D));
+    }
+
+    @Test
+    public void bambooUsesTheBedrockColumnOffsetAtEveryHeight() {
+        final var base = new BlockPos(143, 241, 98);
+        final Vec3 offset = BedrockTerrain.bambooOffset(base);
+        assertEquals(offset, BedrockTerrain.bambooOffset(base.above(3)));
+        assertEquals(0D, offset.y());
+        // Contact points measured by approaching the same thick stalk from each side.
+        assertEquals(143.18333D, base.getX() + offset.x + 8D / 16D - 0.3D, 0.00002D);
+        assertEquals(143.97084D, base.getX() + offset.x + 11D / 16D + 0.3D, 0.00002D);
+        assertEquals(98.28333D, base.getZ() + offset.z + 8D / 16D - 0.3D, 0.00002D);
+        assertEquals(99.07084D, base.getZ() + offset.z + 11D / 16D + 0.3D, 0.00002D);
+        assertEquals(-0.25D, BedrockTerrain.bambooOffset(base.east()).x);
+    }
 
     @Test
     public void rejectedSupportFallbackEndsWhenTheFeetLeaveTheLedge() {
@@ -84,7 +136,7 @@ public final class BedrockTerrainTest {
         final var eye = new Vec3(0.5, 0.5, -2);
         final var end = new Vec3(0.5, 0.5, 2);
         final var ray = BedrockTerrain.fistRay(eye, end, CollisionContext.empty());
-        for (final var block : new net.minecraft.world.level.block.Block[]{Blocks.FIRE, Blocks.SOUL_FIRE}) {
+        for (final var block : new Block[]{Blocks.FIRE, Blocks.SOUL_FIRE}) {
             final var shape = ray.getBlockShape(block.defaultBlockState(), EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
             assertEquals(BlockPos.ZERO, shape.clip(eye, end, BlockPos.ZERO).getBlockPos());
         }
@@ -92,6 +144,21 @@ public final class BedrockTerrainTest {
         final var slab = Blocks.STONE_SLAB.defaultBlockState();
         assertEquals(slab.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO),
             ray.getBlockShape(slab, EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
+    }
+
+    @Test
+    public void sneakSpeedAppliesOnTheFirstStepAndAcrossBothAxes() {
+        for (final double speed : new double[]{0.3D, 0.45D, 0.6D, 0.75D}) {
+            final double limit = 0.98F * speed;
+            final Vec3 firstStep = BedrockTerrain.horizontalInput(new Vec3(0D, 0D, 0.98F), speed);
+            assertEquals(limit, firstStep.z, 1E-6);
+            final Vec3 diagonal = BedrockTerrain.horizontalInput(new Vec3(-limit, 0.2D, limit), speed);
+            assertEquals(firstStep.z, diagonal.horizontalDistance(), 1E-6);
+            assertEquals(-diagonal.x, diagonal.z);
+            assertEquals(0.2D, diagonal.y);
+            final Vec3 slower = new Vec3(0.1D, 0D, -0.1D);
+            assertEquals(slower, BedrockTerrain.horizontalInput(slower, speed));
+        }
     }
 
     @Test
