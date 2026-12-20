@@ -132,6 +132,17 @@ public final class BedrockTerrain {
             && feetInBlock >= 0D && feetInBlock <= WATER_CONTACT_HEIGHT;
     }
 
+    public static Vec3 ledgeVelocity(final Vec3 requested, final Vec3 allowed, final Vec3 velocity) {
+        return new Vec3(requested.x == allowed.x ? velocity.x : 0D, velocity.y, requested.z == allowed.z ? velocity.z : 0D);
+    }
+
+    public static double vineStep(final double vertical, final boolean jumping, final boolean grounded) {
+        if (jumping && (grounded || vertical <= 0.2F)) {
+            return 0.2F;
+        }
+        return vertical;
+    }
+
     public static double ladderVerticalLimit(final boolean jumping) {
         // Jump starts the ascent immediately. Forward alone requires contact first.
         return jumping ? 0.2F : -0.2F;
