@@ -38,6 +38,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.network.HandlerNames;
@@ -167,8 +168,14 @@ public final class CompatibilityViaBedrockRuntime {
     }
 
     static boolean isProtectedServer(final String hostname, final boolean enabled) {
+        if (!enabled) return false;
         final String host = hostname.endsWith(".") ? hostname.substring(0, hostname.length() - 1) : hostname;
-        return enabled && net.raphimc.viabedrock.api.util.ServerBlacklist.isBlacklisted(host);
+        // The current Hive entry and its regional endpoints use a different domain from the
+        // legacy RakNet names in ViaBedrock. Prompt before sending a signed NetherNet offer.
+        final String normalized = host.toLowerCase(Locale.ROOT);
+        return net.raphimc.viabedrock.api.util.ServerBlacklist.isBlacklisted(normalized)
+            || normalized.equals("nethernet.playhive.com") || normalized.endsWith(".nethernet.playhive.com")
+            || normalized.equals("raknet.playhive.com") || normalized.endsWith(".raknet.playhive.com");
     }
 
     static int routeProtocolVersion() {

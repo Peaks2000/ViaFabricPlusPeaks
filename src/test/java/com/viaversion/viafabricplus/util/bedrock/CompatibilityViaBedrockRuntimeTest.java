@@ -28,10 +28,14 @@ public final class CompatibilityViaBedrockRuntimeTest {
 
     @Test
     void checksServerPolicyBeforeOfferingAnIdentity() {
-        for (String host : List.of("geo.hivebedrock.network", "GEO.HIVEBEDROCK.NETWORK.", "donutsmp.net")) {
+        for (String host : List.of("geo.hivebedrock.network", "GEO.HIVEBEDROCK.NETWORK.", "donutsmp.net",
+            "nethernet.playhive.com", "EU.NETHERNET.PLAYHIVE.COM.", "na.nethernet.playhive.com",
+            "raknet.playhive.com", "eu.raknet.playhive.com")) {
             assertTrue(CompatibilityViaBedrockRuntime.isProtectedServer(host, true));
             assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer(host, false));
         }
+        assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer("nethernet.playhive.com.example.org", true));
+        assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer("notnethernet.playhive.com", true));
         assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer("example.org", true));
         assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer("192.0.2.10", true));
     }
