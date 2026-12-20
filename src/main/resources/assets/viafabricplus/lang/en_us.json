@@ -208,6 +208,8 @@
   "bedrock_realms.viafabricplus.expired": "The Realm is expired",
   "bedrock_realms.viafabricplus.incompatible": "The Realms Minecraft version is either too old or too new",
   "bedrock_realms.viafabricplus.unsupported_protocol": "Realms via the %s protocol is not supported. You can't join this realm.",
+  "bedrock_worlds.viafabricplus.downloading_packs": "Downloading resource packs… %s%% (%s/%s)",
+  "bedrock_worlds.viafabricplus.preparing_packs": "Preparing resource packs…",
   "bedrock_worlds.viafabricplus.loading": "Looking for Xbox friend and LAN worlds...",
   "bedrock_worlds.viafabricplus.friends_shortcut": "Bedrock Friends",
   "bedrock_worlds.viafabricplus.no_worlds": "No joinable Xbox friend or LAN worlds found :(",
