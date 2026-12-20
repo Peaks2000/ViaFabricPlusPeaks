@@ -96,6 +96,38 @@ public final class BedrockTerrainTest {
     }
 
     @Test
+    public void diagonalSprintLeavesTheFullBlockOnTheSameTickAsBedrock() {
+        final var input = BedrockTerrain.horizontalInput(new Vec3(Math.sqrt(0.5), 0D, Math.sqrt(0.5)));
+        assertEquals(0.98D, input.horizontalDistance(), 1E-6);
+        assertEquals(input.x, input.z);
+        // A full block ends at x=106. The last 0.3 blocks still support the player's feet.
+        double x = 103.517D;
+        double speed = 0D;
+        for (int tick = 1; tick <= 12; tick++) {
+            speed += 0.13D * input.horizontalDistance() * Math.cos(Math.toRadians(7));
+            x += speed;
+            speed *= 0.546D;
+            assertEquals(tick == 12, x > 106.3D);
+        }
+        for (final var reduced : new Vec3[]{Vec3.ZERO, new Vec3(0D, 0D, 0.98F), new Vec3(0.2D, 0D, 0.2D)}) {
+            assertEquals(reduced, BedrockTerrain.horizontalInput(reduced));
+        }
+    }
+
+    @Test
+    public void creativeHoverBrakesWithoutCancellingMomentum() {
+        final var velocity = new Vec3(0.446D, 0.225D, -0.2D);
+        final var braked = BedrockTerrain.brakeFlight(velocity);
+        assertEquals(0.16725D, braked.x, 1E-6);
+        assertEquals(velocity.y, braked.y);
+        assertEquals(-0.075D, braked.z, 1E-6);
+        assertEquals(0.084375D, BedrockTerrain.flightVerticalMotion(velocity.y, Input.EMPTY), 1E-6);
+        final Input forward = new Input(true, false, false, false, false, false, false);
+        assertEquals(velocity.y, BedrockTerrain.flightVerticalMotion(velocity.y, forward));
+        assertEquals(-0.33D, BedrockTerrain.flightVerticalMotion(-0.33D, forward));
+    }
+
+    @Test
     public void creativeDescentMatchesHostDragWithoutSlowingAscent() {
         final Input descend = new Input(true, false, false, false, false, true, false);
         double velocity = 0D;
@@ -104,7 +136,6 @@ public final class BedrockTerrainTest {
         }
         assertEquals(-0.33D, velocity, 1E-6);
         assertEquals(-0.07425D, BedrockTerrain.flightVerticalMotion(velocity, Input.EMPTY) * 0.6D, 1E-6);
-        assertEquals(0.225D, BedrockTerrain.flightVerticalMotion(0.225D, Input.EMPTY));
         final Input both = new Input(false, false, false, false, true, true, false);
         assertEquals(-0.1D, BedrockTerrain.flightVerticalMotion(-0.1D, both));
     }

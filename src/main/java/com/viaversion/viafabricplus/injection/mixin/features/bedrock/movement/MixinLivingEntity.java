@@ -74,6 +74,16 @@ public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
         return speed;
     }
 
+    @ModifyArg(method = "handleRelativeFrictionAndCalculateMovement", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/LivingEntity;moveRelative(FLnet/minecraft/world/phys/Vec3;)V"), index = 1)
+    private Vec3 matchBedrockDiagonalInput(final Vec3 input) {
+        if (input.x != 0D && input.z != 0D && (Object) this instanceof LocalPlayer player && ProtocolTranslator.isBedrock()
+            && !player.isPassenger() && !player.isInWater() && !player.isInLava() && !player.onClimbable() && !player.isFallFlying()) {
+            return BedrockTerrain.horizontalInput(input);
+        }
+        return input;
+    }
+
     // Preserve small lateral velocities between contacts, including at a wet ledge.
     @ModifyConstant(method = "aiStep", constant = @Constant(doubleValue = 9.0E-6D))
     private double retainLedgeMomentum(final double cutoff) {

@@ -21,6 +21,7 @@
 
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.viaversion.viafabricplus.injection.mixin.features.v1_13_2.movement.MixinLivingEntity;
@@ -124,6 +125,28 @@ public abstract class MixinPlayer extends MixinLivingEntity {
         return this.level().noCollision(this, this.getBoundingBox().move(forward.x, 0.6, forward.z));
     }
 
+    @Unique
+    private boolean viaFabricPlus$startedTickOnFoot;
+
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void rememberFlightState(final CallbackInfo ci) {
+        this.viaFabricPlus$startedTickOnFoot = (Object) this instanceof LocalPlayer player && !player.getAbilities().flying;
+    }
+
+    // The host accepts the climb input immediately, but finishes the takeoff
+    // tick with ordinary air acceleration and gravity. Keep the ability itself intact.
+    @ModifyExpressionValue(method = {"travel", "getFlyingSpeed"}, at = @At(value = "FIELD",
+        target = "Lnet/minecraft/world/entity/player/Abilities;flying:Z"))
+    private boolean matchBedrockTakeoff(final boolean flying) {
+        if (flying && this.viaFabricPlus$startedTickOnFoot && (Object) this instanceof LocalPlayer player
+            && player.input.keyPresses.jump() && !player.isPassenger() && player.isCreative()
+            && !player.isInWater() && !player.isInLava() && player.getAbilities().getFlyingSpeed() == 0.05F
+            && ProtocolTranslator.isBedrock()) {
+            return false;
+        }
+        return flying;
+    }
+
     @Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;isSwimming()Z"))
     private boolean preventSwimmingResurface(Player instance) {
         if (!ProtocolTranslator.isBedrock() || !instance.isSwimming()) {
@@ -150,9 +173,14 @@ public abstract class MixinPlayer extends MixinLivingEntity {
     }
 
     @Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
-    private void removeFlySlipperiness(Player instance, Vec3 vec3d, @Local(argsOnly = true) Vec3 input) {
+    private void brakeBedrockFlight(Player instance, Vec3 vec3d, @Local(argsOnly = true) Vec3 input) {
         if (ProtocolTranslator.isBedrock() && input.horizontalDistanceSqr() == 0) {
-            instance.setDeltaMovement(new Vec3(0, vec3d.y, 0));
+            if (instance instanceof LocalPlayer && instance.isCreative() && !instance.isInWater() && !instance.isInLava()
+                && instance.getAbilities().getFlyingSpeed() == 0.05F) {
+                instance.setDeltaMovement(BedrockTerrain.brakeFlight(vec3d));
+            } else {
+                instance.setDeltaMovement(new Vec3(0, vec3d.y, 0));
+            }
         } else {
             instance.setDeltaMovement(vec3d);
         }
