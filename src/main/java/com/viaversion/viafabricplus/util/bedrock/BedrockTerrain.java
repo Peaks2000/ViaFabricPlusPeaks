@@ -129,6 +129,12 @@ public final class BedrockTerrain {
         return input.forward() && !input.backward() && input.sprint() && input.jump() && !input.shift() && glancing;
     }
 
+    public static boolean canJumpClearOfOverlap(final Input input, final int elapsedTicks) {
+        // Allow one landing, the grounded tick, and three ticks to clear a full block.
+        return elapsedTicks >= 0 && elapsedTicks < 5 && input.forward() && !input.backward()
+            && input.sprint() && input.jump() && !input.shift();
+    }
+
     public static boolean forwardStroke(final Input input) {
         return input.forward() && !input.backward() && input.jump() && !input.shift();
     }

@@ -313,6 +313,18 @@ public final class BedrockTerrainTest {
     }
 
     @Test
+    public void footOverlapGraceEndsAfterOneClimbOrOnInputRelease() {
+        final Input held = new Input(true, false, false, false, true, false, true);
+        assertTrue(BedrockTerrain.canJumpClearOfOverlap(held, 0));
+        assertTrue(BedrockTerrain.canJumpClearOfOverlap(held, 4));
+        assertFalse(BedrockTerrain.canJumpClearOfOverlap(held, 5));
+        assertFalse(BedrockTerrain.canJumpClearOfOverlap(BedrockTerrain.withoutJump(held), 1));
+        assertFalse(BedrockTerrain.canJumpClearOfOverlap(new Input(true, false, false, false, true, false, false), 1));
+        assertFalse(BedrockTerrain.canJumpClearOfOverlap(new Input(true, false, false, false, true, true, true), 1));
+        assertFalse(BedrockTerrain.canJumpClearOfOverlap(new Input(false, true, false, false, true, false, true), 1));
+    }
+
+    @Test
     public void slidingSprintJumpRejectsStoppedAndReversedTravel() {
         final Vec3 approach = new Vec3(0.25, -0.33, 0);
         assertFalse(BedrockTerrain.glancingCollision(approach, new Vec3(0, -0.33, 0)));
