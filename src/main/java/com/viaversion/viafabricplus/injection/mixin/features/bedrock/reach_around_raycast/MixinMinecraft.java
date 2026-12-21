@@ -76,6 +76,9 @@ public abstract class MixinMinecraft {
 
         final var predictions = game.level.getBlockStatePredictionHandler();
         final BlockPos target = ((IBlockStatePredictionHandler) predictions).viaFabricPlus$firstChangedBlock(predictions.currentSequence());
+        // On rejection a tower falls back to host confirmation on the next
+        // jump. Do not let the bridge rollback latch block every subsequent try.
+        if (target != null && ((IBlockStatePredictionHandler) predictions).viaFabricPlus$tower().pendingAt(target)) return;
         if (target != null && target.equals(hit.getBlockPos().relative(hit.getDirection()))
             && game.level.getBlockState(target).is(item.getBlock())) {
             this.viaFabricPlus$heldSupport = target;

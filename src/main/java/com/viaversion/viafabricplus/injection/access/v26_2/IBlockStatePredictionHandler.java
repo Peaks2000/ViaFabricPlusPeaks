@@ -21,10 +21,13 @@
 
 package com.viaversion.viafabricplus.injection.access.v26_2;
 
+import com.viaversion.viafabricplus.util.bedrock.BedrockBridge;
 import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.Nullable;
 
 public interface IBlockStatePredictionHandler {
+
+    BedrockBridge.Tower viaFabricPlus$tower();
 
     @Nullable BlockPos viaFabricPlus$firstChangedBlock(int sequence);
 

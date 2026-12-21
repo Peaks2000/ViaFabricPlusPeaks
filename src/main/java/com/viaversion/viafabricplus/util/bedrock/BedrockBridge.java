@@ -33,6 +33,49 @@ public final class BedrockBridge {
     private BedrockBridge() {
     }
 
+    public static AABB sneakSupportProbe(final AABB probe) {
+        // At an edge the host stopped at 0.27234 overhang and rejected
+        // 0.28710. Keep 0.02 of the heel supported, including on release.
+        return probe.deflate(0.02D, 0D, 0.02D);
+    }
+
+    // Scoped to one level's prediction handler. The first placement waits for
+    // the host. After that, allow one normal Java prediction at a time.
+    public static final class Tower {
+        private BlockPos target;
+        private int tick;
+        private int sequence;
+        private boolean confirmed;
+
+        public void placed(final BlockPos target, final int tick, final int sequence) {
+            this.target = target.immutable();
+            this.tick = tick;
+            this.sequence = sequence;
+            this.confirmed = false;
+        }
+
+        public void acknowledged(final int through) {
+            if (this.sequence > 0 && through >= this.sequence) this.sequence = 0;
+        }
+
+        public @Nullable BlockPos awaitingFloor(final int now) {
+            if (!this.confirmed && (now < this.tick || now - this.tick > 10) && this.sequence == 0) this.target = null;
+            return this.confirmed || this.sequence > 0 ? null : this.target;
+        }
+
+        public void confirm() {
+            this.confirmed = this.target != null && this.sequence == 0;
+        }
+
+        public boolean canPredict(final BlockPos support, final int now) {
+            return this.confirmed && support.equals(this.target) && now > this.tick && now - this.tick <= 16;
+        }
+
+        public boolean pendingAt(final BlockPos support) {
+            return this.sequence > 0 && support.equals(this.target);
+        }
+    }
+
     public static BlockHitResult faceHit(final BlockPos support, final Direction side) {
         return new BlockHitResult(Vec3.atCenterOf(support).relative(side, 0.5D), side, support, false);
     }
