@@ -25,6 +25,7 @@ import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import java.util.Set;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.player.Input;
@@ -35,6 +36,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.RandomSupport;
 import net.minecraft.world.level.levelgen.Xoroshiro128PlusPlus;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -72,6 +74,22 @@ public final class BedrockTerrain {
                 return state.getBlock() instanceof BaseFireBlock ? Shapes.block() : super.getBlockShape(state, level, pos);
             }
         };
+    }
+
+    public static int rainSurface(final int height, final int firstSkyCell) {
+        // An open column uses Integer.MIN_VALUE. Compare before subtracting.
+        return firstSkyCell > height ? firstSkyCell - 1 : height;
+    }
+
+    public static boolean crossedMiningSeam(final BlockPos target, final BlockHitResult hit) {
+        final BlockPos next = hit.getBlockPos();
+        if (hit.getType() != HitResult.Type.BLOCK || target.distManhattan(next) != 1 || target.getY() != next.getY()) {
+            return false;
+        }
+        // Only a lateral seam on the same plane, never the block behind the target.
+        final Direction.Axis axis = next.getX() != target.getX() ? Direction.Axis.X : Direction.Axis.Z;
+        final int edge = Math.max(target.get(axis), next.get(axis));
+        return hit.getDirection().getAxis() != axis && Math.abs(hit.getLocation().get(axis) - edge) <= 0.25D;
     }
 
     public static BlockPos groundBelowCentre(final Vec3 feet) {
@@ -161,10 +179,10 @@ public final class BedrockTerrain {
         return -0.25F + (sample >>> 60) * (0.5F / 15F);
     }
 
-    public static boolean sneakingOnGround(final LocalPlayer player) {
-        // Bedrock slows down on the key press and keeps the last slow step on
+    public static boolean slowingForSneak(final LocalPlayer player) {
+        // Bedrock slows down on the key press, even mid-jump, and keeps the last slow step on
         // release. Java polls the key after updating the crouching pose.
-        return (player.input.keyPresses.shift() || player.isCrouching()) && player.onGround()
+        return (player.input.keyPresses.shift() || player.isCrouching())
             && !player.getAbilities().flying && !player.isPassenger() && !player.isFallFlying()
             && !player.isInWater() && !player.isInLava() && !player.onClimbable();
     }
