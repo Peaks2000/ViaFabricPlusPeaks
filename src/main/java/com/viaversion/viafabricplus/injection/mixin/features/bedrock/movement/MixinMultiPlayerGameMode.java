@@ -68,6 +68,9 @@ public abstract class MixinMultiPlayerGameMode {
     protected abstract boolean sameDestroyTarget(BlockPos pos);
 
     @Unique
+    private boolean viaFabricPlus$miningUnderside;
+
+    @Unique
     private int viaFabricPlus$deferredTicks;
 
     @Unique
@@ -92,6 +95,16 @@ public abstract class MixinMultiPlayerGameMode {
             // without sending START. Re-enter vanilla start with the current hit.
             cir.setReturnValue(player.tickCount != this.viaFabricPlus$fastClickTick
                 && ((MultiPlayerGameMode) (Object) this).startDestroyBlock(pos, direction));
+            return;
+        }
+        // The eye drops as crouch begins. A diagonal ray can briefly cross
+        // both horizontal boundaries of a bottom face in a single frame.
+        if (deferred == 0 && this.viaFabricPlus$miningUnderside && player != null && player.isCrouching()
+            && this.minecraft.options.keyAttack.isDown() && this.minecraft.gui.screen() == null
+            && this.minecraft.hitResult instanceof BlockHitResult edge && pos.equals(edge.getBlockPos())
+            && this.viaFabricPlus$canPauseBreak(player) && BedrockTerrain.crossedUndersideEdge(this.destroyBlockPos, edge)) {
+            this.viaFabricPlus$deferredTicks = 1;
+            cir.setReturnValue(false);
             return;
         }
         if (!this.isDestroying || this.destroyBlockPos.distManhattan(pos) != 1
@@ -148,7 +161,8 @@ public abstract class MixinMultiPlayerGameMode {
     private void pauseBriefBedrockMiss(final CallbackInfo ci) {
         // A miss reaches stopDestroyBlock directly. Do not extend an existing
         // pause. Always honour a real release or a switch to an entity.
-        if (this.viaFabricPlus$deferredTicks == 0 && this.destroyProgress >= 0.8F
+        if (this.viaFabricPlus$deferredTicks == 0 && (this.destroyProgress >= 0.8F
+            || this.viaFabricPlus$miningUnderside && this.minecraft.player != null && this.minecraft.player.isCrouching())
             && this.minecraft.options.keyAttack.isDown() && this.minecraft.gui.screen() == null
             && this.minecraft.hitResult != null && this.minecraft.hitResult.getType() == HitResult.Type.MISS
             && this.viaFabricPlus$canPauseBreak(this.minecraft.player)) {
@@ -165,6 +179,7 @@ public abstract class MixinMultiPlayerGameMode {
         final boolean continuing = player != null && pos.equals(this.viaFabricPlus$fastClickTarget)
             && player.tickCount - this.viaFabricPlus$fastClickTick == 1;
         this.viaFabricPlus$clearMiningState();
+        this.viaFabricPlus$miningUnderside = direction == Direction.DOWN && ProtocolTranslator.isBedrock();
         if (!continuing && !this.isDestroying && player != null && !player.getAbilities().instabuild && ProtocolTranslator.isBedrock()) {
             // On two-tick blocks the host can finish before an immediate release
             // arrives. Require held input next tick, never queue a delayed attack.
@@ -179,6 +194,7 @@ public abstract class MixinMultiPlayerGameMode {
 
     @Unique
     private void viaFabricPlus$clearMiningState() {
+        this.viaFabricPlus$miningUnderside = false;
         this.viaFabricPlus$fastClickTarget = null;
         this.viaFabricPlus$deferredTicks = 0;
     }

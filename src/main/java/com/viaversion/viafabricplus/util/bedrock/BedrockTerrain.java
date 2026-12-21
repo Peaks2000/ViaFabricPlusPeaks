@@ -92,6 +92,18 @@ public final class BedrockTerrain {
             || bounds.maxZ <= pos.getZ() || bounds.minZ >= pos.getZ() + 1;
     }
 
+    public static boolean crossedUndersideEdge(final BlockPos target, final BlockHitResult hit) {
+        if (hit.getType() != HitResult.Type.BLOCK || hit.getDirection() != Direction.DOWN) return false;
+        final BlockPos next = hit.getBlockPos();
+        if (next.equals(target) || target.getY() != next.getY()
+            || Math.abs(next.getX() - target.getX()) > 1 || Math.abs(next.getZ() - target.getZ()) > 1) return false;
+        // Restrict this to the same underside plane and a narrow strip around the old face.
+        final Vec3 point = hit.getLocation();
+        return Math.abs(point.y - target.getY()) < 1E-5D
+            && Math.abs(point.x - target.getX() - 0.5D) <= 0.625D
+            && Math.abs(point.z - target.getZ() - 0.5D) <= 0.625D;
+    }
+
     public static boolean crossedMiningSeam(final BlockPos target, final BlockHitResult hit) {
         final BlockPos next = hit.getBlockPos();
         if (hit.getType() != HitResult.Type.BLOCK || target.distManhattan(next) != 1 || target.getY() != next.getY()) {
@@ -160,6 +172,12 @@ public final class BedrockTerrain {
         return height < 1F && feetInBlock > contact ? Math.min(height, (float) contact) : height;
     }
 
+    public static boolean surfaceContact(final boolean source, final double height, final double feet, final double probe) {
+        // Only bridge a gap between strokes on source water. A sprint jump over
+        // a thin current must reach its actual surface before counting as wet.
+        return feet <= height + (source ? probe : 0D);
+    }
+
     public static boolean finishingStroke(final double feet) {
         return feet > WATER_CONTACT_HEIGHT && feet <= SWIMMING_CONTACT_HEIGHT;
     }
@@ -167,6 +185,10 @@ public final class BedrockTerrain {
     public static boolean reenteringWater(final double previousFeet, final double feetInBlock) {
         return previousFeet > WATER_CONTACT_HEIGHT && previousFeet < 1D
             && feetInBlock >= 0D && feetInBlock <= WATER_CONTACT_HEIGHT;
+    }
+
+    public static boolean isLocalReplay(final int id, final Set<Relative> relatives) {
+        return id < 0 && relatives.containsAll(Relative.ROTATION) && relatives.contains(Relative.DELTA_Y);
     }
 
     public static boolean interpolateWaterCorrection(final int id, final Set<Relative> relatives, final Vec3 before, final Vec3 after) {
