@@ -1207,6 +1207,29 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void dimensionChangeRestartsBlockSequencesAndMatchesBothBreakEchoesOnce() {
+        final var tracker = new BlockPlacementPredictionTracker(100L);
+        final var position = new BlockPosition(1, 72, -2);
+        for (int trip = 0; trip < 2; trip++) {
+            assertEquals(100, tracker.requestAcknowledgement(100));
+            tracker.trackCompletedBreak(101, position, 10L);
+            assertEquals(-1, tracker.requestAcknowledgement(105));
+            tracker.clearPredictionsForDimensionChange();
+            assertTrue(tracker.expire(200L).resyncPositions().isEmpty());
+            assertEquals(-1, tracker.pollAcknowledgement());
+            assertFalse(tracker.consumeLocalBreakSound(position, 201L));
+            tracker.trackCompletedBreak(1, position, 202L);
+            assertEquals(-1, tracker.requestAcknowledgement(1));
+            assertTrue(tracker.confirm(position, true));
+            assertEquals(1, tracker.pollAcknowledgement());
+            assertTrue(tracker.consumeLocalBreakSound(position, 203L));
+            assertTrue(tracker.consumeBreakSoundEvent(position, 203L));
+            assertFalse(tracker.consumeLocalBreakSound(position, 204L));
+            assertFalse(tracker.consumeBreakSoundEvent(position, 204L));
+        }
+    }
+
+    @Test
     public void localBreakEffectIsMatchedOnceEvenAfterAcknowledgement() {
         final var position = new BlockPosition(1, 61, -2);
         final var other = new BlockPosition(2, 61, -2);

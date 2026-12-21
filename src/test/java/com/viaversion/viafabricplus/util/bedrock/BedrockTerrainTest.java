@@ -37,6 +37,37 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class BedrockTerrainTest {
 
     @Test
+    public void towerWallContactRequiresAnAdjacentFaceInTheTakeoffColumn() {
+        final BlockPos floor = new BlockPos(-4, 70, 8);
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            final var wall = floor.above(2).relative(direction);
+            final var hit = BedrockBridge.faceHit(wall, direction.getOpposite());
+            final Vec3 feet = Vec3.atBottomCenterOf(floor.above()).relative(direction, 0.2D);
+            final AABB body = new AABB(feet.x - 0.3D, feet.y, feet.z - 0.3D, feet.x + 0.3D, feet.y + 1.8D, feet.z + 0.3D);
+            assertTrue(BedrockBridge.wallAboveFloor(hit, floor, body));
+            assertFalse(BedrockBridge.wallAboveFloor(hit, floor, body.move(-direction.getStepX() * 0.1D, 0, -direction.getStepZ() * 0.1D)));
+            assertFalse(BedrockBridge.wallAboveFloor(hit, floor.relative(direction), body));
+            assertFalse(BedrockBridge.wallAboveFloor(BedrockBridge.faceHit(wall, Direction.UP), floor, body));
+            assertFalse(BedrockBridge.wallAboveFloor(BedrockBridge.faceHit(wall.above(2), direction.getOpposite()), floor, body));
+            assertTrue(BedrockBridge.aboveTakeoff(floor, feet.add(0, 1.25, 0), 6, 78F));
+            assertFalse(BedrockBridge.aboveTakeoff(floor, feet, 13, 90F));
+            assertFalse(BedrockBridge.aboveTakeoff(floor, feet, 0, 61F));
+            assertFalse(BedrockBridge.aboveTakeoff(floor, feet.add(1, 0, 0), 5, 88F));
+            assertFalse(BedrockBridge.aboveTakeoff(floor, feet.add(0, 1.5, 0), 7, 88F));
+        }
+    }
+
+    @Test
+    public void towerCellAcceptsReplaceablePlantsButNotVinesOrFluids() {
+        for (Block block : new Block[]{Blocks.AIR, Blocks.CRIMSON_ROOTS, Blocks.WARPED_ROOTS, Blocks.NETHER_SPROUTS, Blocks.SHORT_GRASS}) {
+            assertTrue(BedrockBridge.towerCell(block.defaultBlockState()), block.toString());
+        }
+        for (Block block : new Block[]{Blocks.TWISTING_VINES, Blocks.WATER, Blocks.LAVA, Blocks.CHEST, Blocks.STONE}) {
+            assertFalse(BedrockBridge.towerCell(block.defaultBlockState()));
+        }
+    }
+
+    @Test
     public void crouchedForwardMotionStopsAtTheRecordedHostEdge() {
         // At tick 59 the player's centre is 0.242825 past the last full block.
         // Vanilla shuffles by 0.01475772 until it has less than a pixel of support.
