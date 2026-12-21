@@ -23,6 +23,10 @@ package com.viaversion.viafabricplus.util.bedrock;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -39,18 +43,57 @@ public final class BedrockBridge {
         return probe.deflate(0.02D, 0D, 0.02D);
     }
 
-    // Scoped to one level's prediction handler. The first placement waits for
-    // the host. After that, allow one normal Java prediction at a time.
+    public static boolean plainTowerBlock(final Block block) {
+        return block.getClass() == Block.class || block.getClass() == RotatedPillarBlock.class || block == Blocks.NETHERRACK;
+    }
+
+    // Bedrock deny blocks map to polished andesite. The mapping is lossy,
+    // so a matching column only disables speculation. Always send the use.
+    public static boolean mayHaveDenyBlock(final BlockGetter level, final BlockPos support) {
+        final BlockPos.MutableBlockPos probe = support.mutable();
+        for (int y = support.getY(); y >= level.getMinY(); y--) {
+            if (level.getBlockState(probe.setY(y)).is(Blocks.POLISHED_ANDESITE)) return true;
+        }
+        return false;
+    }
+
+    // Scoped to one level's prediction handler. Allow at most one unconfirmed
+    // placement. A rollback must not restart speculation on every held jump.
     public static final class Tower {
         private BlockPos target;
+        // Unlike the landing window, remember a failed attempt until a
+        // different placement or a real floor breaks the retry loop.
+        private BlockPos unconfirmedAttempt;
         private int tick;
         private int sequence;
+        private boolean predicted;
         private boolean confirmed;
+
+        public boolean canStartPrediction(final BlockPos above) {
+            return this.sequence == 0 && !above.equals(this.unconfirmedAttempt);
+        }
+
+        // A rollback can arrive after the next jump has already started.
+        // Even above the usual placement height, keep retries host-only.
+        public boolean retryAbove(final BlockPos above, final Vec3 feet) {
+            return above.equals(this.unconfirmedAttempt) && feet.y >= above.getY() + 1D
+                && feet.y <= above.getY() + 2.26D && above.equals(BlockPos.containing(feet.x, above.getY(), feet.z));
+        }
+
+        public boolean crossesRejectedSupport(final Vec3 before, final Vec3 delta, final int now) {
+            if (this.unconfirmedAttempt == null || this.sequence != 0 || now < this.tick || now - this.tick > 16
+                || delta.horizontalDistanceSqr() >= 1E-6D || delta.y < -2.26D) return false;
+            final double end = before.y + delta.y;
+            return before.y >= this.unconfirmedAttempt.getY() && end < this.unconfirmedAttempt.getY()
+                && this.unconfirmedAttempt.below().equals(BlockPos.containing(before.add(delta)));
+        }
 
         public void placed(final BlockPos target, final int tick, final int sequence) {
             this.target = target.immutable();
+            this.unconfirmedAttempt = this.target;
             this.tick = tick;
             this.sequence = sequence;
+            this.predicted = sequence > 0;
             this.confirmed = false;
         }
 
@@ -61,13 +104,16 @@ public final class BedrockBridge {
         public @Nullable BlockPos awaitingFloor(final int now, final BlockPos feet) {
             // If the old floor caught the player, a full jump back onto it
             // takes twelve ticks. Keep the extra two only in the target cell.
-            final int timeout = feet.equals(this.target) ? 12 : 10;
+            // An acknowledged prediction may already be supporting the
+            // player. Check its final state throughout the repeat window.
+            final int timeout = this.predicted ? 16 : feet.equals(this.target) ? 12 : 10;
             if (!this.confirmed && (now < this.tick || now - this.tick > timeout) && this.sequence == 0) this.target = null;
             return this.confirmed || this.sequence > 0 ? null : this.target;
         }
 
         public void confirm() {
             this.confirmed = this.target != null && this.sequence == 0;
+            if (this.confirmed) this.unconfirmedAttempt = null;
         }
 
         // A delayed first floor can arrive after landing on the old floor,

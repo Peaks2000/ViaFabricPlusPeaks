@@ -21,6 +21,8 @@
 
 package com.viaversion.viafabricplus.util.bedrock;
 
+import com.viaversion.viafabricplus.injection.access.v26_2.IBlockStatePredictionHandler;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
@@ -57,9 +59,15 @@ public final class BedrockCollision {
     public static void resolveReplay(final LocalPlayer player, final Vec3 before) {
         final Vec3 requested = player.position().subtract(before);
         if (player.noPhysics || player.getAbilities().flying || player.isFallFlying()
-            || requested.lengthSqr() > 1D || requested.lengthSqr() == 0D) return;
+            || requested.lengthSqr() == 0D) return;
 
         final var level = player.level();
+        if (requested.lengthSqr() > 1D) {
+            // Removing a predicted floor mid-jump can replay a downward
+            // correction into the real block underneath. Clip to that face.
+            final var tower = ((IBlockStatePredictionHandler) ((ClientLevel) level).getBlockStatePredictionHandler()).viaFabricPlus$tower();
+            if (!tower.crossesRejectedSupport(before, requested, player.tickCount)) return;
+        }
         final AABB end = player.getBoundingBox();
         if (level.noBlockCollision(player, end)) return;
         final AABB start = end.move(requested.reverse());
