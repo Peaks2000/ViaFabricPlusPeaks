@@ -253,7 +253,7 @@ public final class BedrockSettings extends SettingGroup {
     }
 
     /**
-     * Replaces the default port when parsing a server address if the default port should be replaced
+     * Uses the Bedrock default for an address whose omitted port would default to Java port 25565.
      *
      * @param address The original address of the server
      * @param version The protocol version
@@ -272,8 +272,11 @@ public final class BedrockSettings extends SettingGroup {
 
         try {
             final HostAndPort parsed = HostAndPort.fromString(host);
-            if (parsed.hasPort() || parsed.getHost().isEmpty()) return address;
-            if (parsed.getHost().contains(":") && !InetAddresses.isInetAddress(parsed.getHost())) return address;
+            final String hostname = parsed.getHost();
+            if (parsed.hasPort() || hostname.isEmpty()) return address;
+            // Guava treats an empty port after a colon as absent. Only an omitted port qualifies.
+            if (host.endsWith(":") && !host.equals(hostname)) return address;
+            if (hostname.contains(":") && !InetAddresses.isInetAddress(hostname)) return address;
             return address.substring(0, start) + parsed.withDefaultPort(ProtocolConstants.BEDROCK_DEFAULT_PORT) + address.substring(end);
         } catch (final IllegalArgumentException ignored) {
             // Leave invalid ports and malformed brackets to the vanilla parser.

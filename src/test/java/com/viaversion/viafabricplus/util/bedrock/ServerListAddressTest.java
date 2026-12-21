@@ -43,15 +43,27 @@ final class ServerListAddressTest {
 
     @Test
     void explicitPortsArePreserved() {
-        assertEquals("example.org:25565", joinAddress("example.org:25565", BEDROCK, null, false));
-        assertEquals("example.org:19142", joinAddress("example.org:19142", BEDROCK, null, false));
+        for (final boolean direct : new boolean[]{false, true}) {
+            for (final String address : new String[]{
+                "example.org:25565", "example.org:19142", "example.org:19132",
+                "[::1]:25565", "lobby@example.org:25565?key=a:b",
+            }) {
+                assertEquals(address, joinAddress(address, BEDROCK, null, direct));
+            }
+        }
+    }
+
+    @Test
+    void malformedPortSuffixesStayUntouched() {
+        assertEquals("example.org:", joinAddress("example.org:", BEDROCK, null, false));
+        assertEquals("[::1]:", joinAddress("[::1]:", BEDROCK, null, false));
     }
 
     @Test
     void addressPropertiesAndIpv6DoNotCountAsExplicitPorts() {
         assertEquals("[2001:db8::1]:19132", joinAddress("2001:db8::1", BEDROCK, null, false));
         assertEquals("[::1]:19132", joinAddress("[::1]", BEDROCK, null, false));
-        assertEquals("[::1]:25565", joinAddress("[::1]:25565", BEDROCK, null, false));
+        assertEquals("[2001:db8::]:19132", joinAddress("2001:db8::", BEDROCK, null, false));
         assertEquals("lobby@example.org:19132?key=a:b", joinAddress("lobby@example.org?key=a:b", BEDROCK, null, false));
         assertEquals("example.org:abc", joinAddress("example.org:abc", BEDROCK, null, false));
         assertEquals("[::1]", joinAddress("[::1]", JAVA, null, false));
