@@ -21,8 +21,11 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BoatItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -70,11 +73,30 @@ public abstract class MixinMultiPlayerGameMode {
     @Unique
     private BlockPos viaFabricPlus$finishingBreak;
 
+    @Unique
+    private BlockPos viaFabricPlus$towerSupport;
+
+    @Unique
+    private int viaFabricPlus$towerTick;
+
+    @Unique
+    private int viaFabricPlus$fastClickTick;
+
+    @Unique
+    private BlockPos viaFabricPlus$fastClickTarget;
+
     @Inject(method = "continueDestroyBlock", at = @At("HEAD"), cancellable = true)
     private void debounceBedrockMiningEdge(final BlockPos pos, final Direction direction, final CallbackInfoReturnable<Boolean> cir) {
         final int deferred = this.viaFabricPlus$deferredTicks;
         this.viaFabricPlus$deferredTicks = 0;
         final LocalPlayer player = this.minecraft.player;
+        if (player != null && this.viaFabricPlus$fastClickTarget != null) {
+            // continueDestroyBlock alone can reuse a stale target after ABORT
+            // without sending START. Re-enter vanilla start with the current hit.
+            cir.setReturnValue(player.tickCount != this.viaFabricPlus$fastClickTick
+                && ((MultiPlayerGameMode) (Object) this).startDestroyBlock(pos, direction));
+            return;
+        }
         if (!this.isDestroying || this.destroyBlockPos.distManhattan(pos) != 1
             || !this.viaFabricPlus$canPauseBreak(player)) {
             return;
@@ -121,8 +143,27 @@ public abstract class MixinMultiPlayerGameMode {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void checkBedrockBreakConfirmation(final CallbackInfo ci) {
+        // Bedrock can finish a fast block on START before Java reaches STOP.
+        // End the old target before the raycast can start on the block behind it.
+        if (this.isDestroying && this.minecraft.level != null && this.minecraft.player != null
+            && ProtocolTranslator.isBedrock() && this.minecraft.level.getBlockState(this.destroyBlockPos).isAir()) {
+            ((MultiPlayerGameMode) (Object) this).stopDestroyBlock();
+            if (this.minecraft.options.keyAttack.isDown()) {
+                this.destroyDelay = 5;
+            }
+        }
         final BlockPos pos = this.viaFabricPlus$finishingBreak;
-        if (pos != null && (this.destroyDelay <= 0 || this.minecraft.level == null || this.minecraft.level.getBlockState(pos).isAir())) {
+        if (pos == null) {
+            return;
+        }
+        if (this.minecraft.level != null && this.minecraft.level.getBlockState(pos).isAir()) {
+            // Start the normal held-click cooldown when the player can actually
+            // see the next block. Network time must not consume the release window.
+            if (this.minecraft.options.keyAttack.isDown()) {
+                this.destroyDelay = 5;
+            }
+            this.viaFabricPlus$clearMiningState();
+        } else if (this.destroyDelay <= 0 || this.minecraft.level == null) {
             this.viaFabricPlus$clearMiningState();
         }
     }
@@ -142,13 +183,27 @@ public abstract class MixinMultiPlayerGameMode {
         this.viaFabricPlus$clearMiningState();
     }
 
-    @Inject(method = "startDestroyBlock", at = @At("HEAD"))
-    private void resetBedrockMining(final CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "startDestroyBlock", at = @At("HEAD"), cancellable = true)
+    private void resetBedrockMining(final BlockPos pos, final Direction direction, final CallbackInfoReturnable<Boolean> cir) {
+        final LocalPlayer player = this.minecraft.player;
+        final boolean continuing = player != null && pos.equals(this.viaFabricPlus$fastClickTarget)
+            && player.tickCount - this.viaFabricPlus$fastClickTick == 1;
         this.viaFabricPlus$clearMiningState();
+        if (!continuing && !this.isDestroying && player != null && !player.getAbilities().instabuild && ProtocolTranslator.isBedrock()) {
+            // On two-tick blocks the host can finish before an immediate release
+            // arrives. Require held input next tick, never queue a delayed attack.
+            final float speed = player.level().getBlockState(pos).getDestroyProgress(player, player.level(), pos);
+            if (speed >= 0.5F && speed < 1F) {
+                this.viaFabricPlus$fastClickTarget = pos.immutable();
+                this.viaFabricPlus$fastClickTick = player.tickCount;
+                cir.setReturnValue(false);
+            }
+        }
     }
 
     @Unique
     private void viaFabricPlus$clearMiningState() {
+        this.viaFabricPlus$fastClickTarget = null;
         this.viaFabricPlus$deferredTicks = 0;
         if (this.viaFabricPlus$finishingBreak != null && this.minecraft.player != null && this.minecraft.level != null) {
             this.minecraft.level.destroyBlockProgress(this.minecraft.player.getId(), this.viaFabricPlus$finishingBreak, -1);
@@ -180,6 +235,50 @@ public abstract class MixinMultiPlayerGameMode {
         final var channel = connection.channel;
         channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.DEFERRED_BREAK_SEQUENCE).set(sequence));
         cir.setReturnValue(true);
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void checkTowerSupport(final CallbackInfo ci) {
+        final BlockPos support = this.viaFabricPlus$towerSupport;
+        if (support == null) return;
+        final LocalPlayer player = this.minecraft.player;
+        if (player == null || player.tickCount < this.viaFabricPlus$towerTick || player.tickCount - this.viaFabricPlus$towerTick > 7 || !ProtocolTranslator.isBedrock()) {
+            this.viaFabricPlus$towerSupport = null;
+            return;
+        }
+        final BlockState state = player.level().getBlockState(support);
+        if (state.isAir()) return;
+        this.viaFabricPlus$towerSupport = null;
+
+        // If the confirmed floor arrived just after contact, resolve
+        // shallow penetration vertically before Java pushes us out sideways.
+        final double depth = support.getY() + 1D - player.getY();
+        if (depth > 0D && depth <= player.maxUpStep() && player.getDeltaMovement().y < 0D
+            && support.equals(player.blockPosition()) && !player.isPassenger()
+            && state.isCollisionShapeFullBlock(player.level(), support)
+            && player.level().noCollision(player, player.getBoundingBox().move(0, depth, 0))) {
+            player.setPos(player.getX(), support.getY() + 1D, player.getZ());
+        }
+    }
+
+    @WrapOperation(method = "performUseItemOn", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/item/ItemStack;useOn(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;"))
+    private InteractionResult waitForTowerSupport(final ItemStack stack, final UseOnContext context, final Operation<InteractionResult> original) {
+        if (context.getPlayer() instanceof LocalPlayer player && !player.hasInfiniteMaterials()
+            && context.getHand() == InteractionHand.MAIN_HAND && context.getClickedFace() == Direction.UP
+            && this.minecraft.options.keyJump.isDown() && player.getDeltaMovement().horizontalDistanceSqr() < 1E-6D
+            && stack.getItem() instanceof BlockItem item && ProtocolTranslator.isBedrock()) {
+            final BlockPos above = context.getClickedPos().above();
+            if (above.equals(player.blockPosition().below()) && player.level().getBlockState(above).isAir()
+                && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(player.level(), above)) {
+                // Keep the normal use transaction but wait for a real floor
+                // before the next jump. The server also owns the stack change.
+                this.viaFabricPlus$towerSupport = above;
+                this.viaFabricPlus$towerTick = player.tickCount;
+                return InteractionResult.SUCCESS;
+            }
+        }
+        return original.call(stack, context);
     }
 
     @WrapOperation(method = "performUseItemOn", at = @At(value = "INVOKE",

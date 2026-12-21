@@ -53,6 +53,24 @@ public final class BedrockBridge {
             && (current.getBlockPos().equals(last.getBlockPos()) || current.getBlockPos().equals(last.getBlockPos().relative(forward)));
     }
 
+    public static boolean jumpingFromEdge(final @Nullable BlockPos origin, final Vec3 feet, final int ticks) {
+        if (origin == null || ticks < 1 || ticks > 12) return false;
+        final double height = feet.y - origin.getY() - 1D;
+        return height > 0D && height <= 1.26D
+            && Math.abs(origin.getX() + 0.5D - feet.x) <= 3D && Math.abs(origin.getZ() + 0.5D - feet.z) <= 3D;
+    }
+
+    // A held jump should only build under the feet on the way up. A late
+    // retry on descent can land on a block the server just rejected.
+    public static boolean waitForClearance(final BlockHitResult hit, final AABB feet, final double velocityY) {
+        final BlockPos support = hit.getBlockPos();
+        return hit.getType() == BlockHitResult.Type.BLOCK && hit.getDirection() == Direction.UP
+            && feet.minY >= support.getY() + 1D - 1E-5D && feet.minY < support.getY() + 2.5D
+            && feet.maxX > support.getX() && feet.minX < support.getX() + 1
+            && feet.maxZ > support.getZ() && feet.minZ < support.getZ() + 1
+            && (feet.minY < support.getY() + 2D || velocityY < 0D);
+    }
+
     public static boolean approachingEdge(final BlockHitResult hit, final Vec3 feet, final Vec3 movement, final boolean sprinting) {
         final Direction side = hit.getDirection();
         final double forward = movement.x * side.getStepX() + movement.z * side.getStepZ();
