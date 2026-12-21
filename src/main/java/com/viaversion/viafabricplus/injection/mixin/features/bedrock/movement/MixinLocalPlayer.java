@@ -148,6 +148,36 @@ public abstract class MixinLocalPlayer {
     }
 
     @Unique
+    private int viaFabricPlus$lastFootOverlap = -2;
+
+    @Unique
+    private int viaFabricPlus$footOverlapStart;
+
+    @ModifyExpressionValue(method = "moveTowardsClosestSpace", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/player/LocalPlayer;suffocatesAt(Lnet/minecraft/core/BlockPos;)Z", ordinal = 0))
+    private boolean allowBedrockJumpOutOfFootOverlap(final boolean blocked) {
+        if (!blocked || !ProtocolTranslator.isBedrock()) return blocked;
+        final LocalPlayer player = (LocalPlayer) (Object) this;
+        if (player.isPassenger() || player.isInWater() || player.isInLava() || player.onClimbable()
+            || player.getAbilities().flying || player.isFallFlying()) return true;
+
+        // A late block update can put a solid block at the feet during a jump.
+        // Java's sideways escape impulse then fights the host on successive ticks.
+        // Count ticks, not the four corner probes made by LocalPlayer each tick.
+        if (player.tickCount - this.viaFabricPlus$lastFootOverlap > 1) {
+            this.viaFabricPlus$footOverlapStart = player.tickCount;
+        }
+        this.viaFabricPlus$lastFootOverlap = player.tickCount;
+        if (!BedrockTerrain.canJumpClearOfOverlap(player.input.keyPresses, player.tickCount - this.viaFabricPlus$footOverlapStart)) {
+            return true;
+        }
+        final var feet = player.blockPosition();
+        if (!player.level().getBlockState(feet).isSuffocating(player.level(), feet)) return true;
+        final double rise = feet.getY() + 1D - player.getY();
+        return !player.level().noCollision(player, player.getBoundingBox().move(0D, rise, 0D));
+    }
+
+    @Unique
     private boolean viaFabricPlus$glancingCollision;
 
     @Inject(method = "isHorizontalCollisionMinor", at = @At("HEAD"))
