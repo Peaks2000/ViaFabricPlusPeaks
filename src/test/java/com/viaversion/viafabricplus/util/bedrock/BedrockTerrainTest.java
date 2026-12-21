@@ -37,6 +37,80 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class BedrockTerrainTest {
 
     @Test
+    public void crouchedForwardMotionStopsAtTheRecordedHostEdge() {
+        // At tick 59 the player's centre is 0.242825 past the last full block.
+        // Vanilla shuffles by 0.01475772 until it has less than a pixel of support.
+        final double start = 0.242825060491146D;
+        final double forward = 0.064757720522447D;
+        final double released = 0.010540704358744D;
+        for (int sign : new int[]{-1, 1}) {
+            final AABB floor = new AABB(-1, 63, -1, 1, 64, 1);
+            for (boolean x : new boolean[]{false, true}) {
+                double overhang = start;
+                for (int tick = 0; tick < 26; tick++) {
+                    double step = tick == 25 ? released : forward;
+                    while (step > 0D) {
+                        final double centre = sign * (1 + overhang + step);
+                        final AABB probe = new AABB(-0.3, 63.4, -0.3, 0.3, 64, 0.3)
+                            .move(x ? centre : 0, 0, x ? 0 : centre);
+                        if (floor.intersects(BedrockBridge.sneakSupportProbe(probe))) break;
+                        step = Math.max(0, step - 0.05D);
+                    }
+                    overhang += step;
+                }
+                assertEquals(0.27234077453613D, overhang, 1E-6D);
+            }
+        }
+    }
+
+    @Test
+    public void towerNeedsARealFirstFloorAndOneAcknowledgementPerBlock() {
+        final var tower = new BedrockBridge.Tower();
+        final BlockPos origin = new BlockPos(8, 246, 8);
+        assertFalse(tower.canPredict(origin, 3));
+        tower.placed(origin.above(), 3, 0);
+        assertFalse(tower.canPredict(origin.above(), 9));
+        assertEquals(origin.above(), tower.awaitingFloor(10));
+        tower.confirm();
+        for (int i = 1; i <= 8; i++) {
+            final int tick = 3 + i * 10;
+            final BlockPos support = origin.above(i);
+            final BlockPos next = support.above();
+            assertTrue(tower.canPredict(support, tick));
+            assertFalse(tower.canPredict(support.north(), tick));
+            tower.placed(next, tick, i + 10);
+            tower.acknowledged(i + 9);
+            assertTrue(tower.pendingAt(next));
+            assertFalse(tower.canPredict(next, tick + 5));
+            assertEquals(null, tower.awaitingFloor(tick + 5));
+            tower.acknowledged(i + 10);
+            assertFalse(tower.pendingAt(next));
+            assertEquals(next, tower.awaitingFloor(tick + 7));
+            tower.confirm();
+        }
+        assertFalse(tower.canPredict(origin.above(9), 105));
+    }
+
+    @Test
+    public void noTowerPredictionOnDenialRollbackOrNewLevel() {
+        final BlockPos cell = new BlockPos(-4, -21, 11);
+        final var tower = new BedrockBridge.Tower();
+        tower.placed(cell, 1, 0);
+        assertEquals(null, tower.awaitingFloor(12));
+        assertFalse(tower.canPredict(cell, 12));
+        tower.placed(cell, 13, 0);
+        assertEquals(cell, tower.awaitingFloor(18));
+        tower.confirm();
+        assertTrue(tower.canPredict(cell, 23));
+        tower.placed(cell.above(), 23, 42);
+        tower.acknowledged(44);
+        // An ACK alone may carry a rollback to air. Only a solid floor confirms.
+        assertFalse(tower.canPredict(cell.above(), 33));
+        assertFalse(tower.canPredict(cell, 33));
+        assertFalse(new BedrockBridge.Tower().canPredict(cell, 23));
+    }
+
+    @Test
     public void verticalRoundingAtFloorsAndCanopiesKeepsTheExactBedrockCoordinate() {
         for (final float top : new float[]{1, 2, 31, 32, 127, 128}) {
             final double feet = top + 1.62F - 1.62F;

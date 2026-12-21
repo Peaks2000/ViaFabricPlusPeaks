@@ -22,6 +22,8 @@
 package com.viaversion.viafabricplus.injection.mixin.features.v26_2;
 
 import com.viaversion.viafabricplus.injection.access.v26_2.IBlockStatePredictionHandler;
+import com.viaversion.viafabricplus.util.bedrock.BedrockBridge;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -36,6 +38,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(BlockStatePredictionHandler.class)
 public abstract class MixinBlockStatePredictionHandler implements IBlockStatePredictionHandler {
+
+    @Unique
+    private final BedrockBridge.Tower viaFabricPlus$tower = new BedrockBridge.Tower();
+
+    @Override
+    public BedrockBridge.Tower viaFabricPlus$tower() {
+        return this.viaFabricPlus$tower;
+    }
+
+    @Inject(method = "endPredictionsUpTo", at = @At("RETURN"))
+    private void completeTowerPrediction(final int sequence, final ClientLevel level, final CallbackInfo ci) {
+        this.viaFabricPlus$tower.acknowledged(sequence);
+    }
 
     @Shadow
     public abstract int currentSequence();

@@ -8,8 +8,10 @@ package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
+import com.viaversion.viafabricplus.injection.access.v26_2.IBlockStatePredictionHandler;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.util.bedrock.BedrockAddonBlockRender;
+import com.viaversion.viafabricplus.util.bedrock.BedrockBridge;
 import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -72,12 +74,6 @@ public abstract class MixinMultiPlayerGameMode {
 
     @Unique
     private int viaFabricPlus$deferredTicks;
-
-    @Unique
-    private BlockPos viaFabricPlus$towerSupport;
-
-    @Unique
-    private int viaFabricPlus$towerTick;
 
     @Unique
     private int viaFabricPlus$fastClickTick;
@@ -229,25 +225,32 @@ public abstract class MixinMultiPlayerGameMode {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void checkTowerSupport(final CallbackInfo ci) {
-        final BlockPos support = this.viaFabricPlus$towerSupport;
-        if (support == null) return;
         final LocalPlayer player = this.minecraft.player;
-        if (player == null || player.tickCount < this.viaFabricPlus$towerTick || player.tickCount - this.viaFabricPlus$towerTick > 7 || !ProtocolTranslator.isBedrock()) {
-            this.viaFabricPlus$towerSupport = null;
-            return;
-        }
+        if (player == null || this.minecraft.level == null || !ProtocolTranslator.isBedrock()) return;
+        final BedrockBridge.Tower tower = ((IBlockStatePredictionHandler) this.minecraft.level.getBlockStatePredictionHandler()).viaFabricPlus$tower();
+        final BlockPos support = tower.awaitingFloor(player.tickCount);
+        if (support == null) return;
         final BlockState state = player.level().getBlockState(support);
-        if (state.isAir()) return;
-        this.viaFabricPlus$towerSupport = null;
+        if (!state.isCollisionShapeFullBlock(player.level(), support)) return;
+        tower.confirm();
 
         // If the confirmed floor arrived just after contact, resolve
         // shallow penetration vertically before Java pushes us out sideways.
         final double depth = support.getY() + 1D - player.getY();
         if (depth > 0D && depth <= player.maxUpStep() && player.getDeltaMovement().y < 0D
             && support.equals(player.blockPosition()) && !player.isPassenger()
-            && state.isCollisionShapeFullBlock(player.level(), support)
             && player.level().noCollision(player, player.getBoundingBox().move(0, depth, 0))) {
             player.setPos(player.getX(), support.getY() + 1D, player.getZ());
+        }
+    }
+
+    @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
+    private void waitForTowerAck(final LocalPlayer player, final InteractionHand hand, final BlockHitResult hit,
+                                 final CallbackInfoReturnable<InteractionResult> cir) {
+        if (hand == InteractionHand.MAIN_HAND && hit.getDirection() == Direction.UP && this.minecraft.options.keyJump.isDown()
+            && player.getMainHandItem().getItem() instanceof BlockItem && ProtocolTranslator.isBedrock()
+            && ((IBlockStatePredictionHandler) this.minecraft.level.getBlockStatePredictionHandler()).viaFabricPlus$tower().pendingAt(hit.getBlockPos())) {
+            cir.setReturnValue(InteractionResult.FAIL);
         }
     }
 
@@ -263,10 +266,21 @@ public abstract class MixinMultiPlayerGameMode {
             final BlockPos above = context.getClickedPos().above();
             if (above.equals(player.blockPosition().below()) && player.level().getBlockState(above).isAir()
                 && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(player.level(), above)) {
-                // Keep the normal use transaction but wait for a real floor
-                // before the next jump. The server also owns the stack change.
-                this.viaFabricPlus$towerSupport = above;
-                this.viaFabricPlus$towerTick = player.tickCount;
+                final var predictions = this.minecraft.level.getBlockStatePredictionHandler();
+                final var tower = ((IBlockStatePredictionHandler) predictions).viaFabricPlus$tower();
+                if (tower.canPredict(context.getClickedPos(), player.tickCount) && predictions.isPredicting()
+                    && player.getDeltaMovement().y >= 0D
+                    && player.level().getBlockState(context.getClickedPos()).isCollisionShapeFullBlock(player.level(), context.getClickedPos())) {
+                    final InteractionResult result = original.call(stack, context);
+                    if (result instanceof InteractionResult.Success) {
+                        if (player.level().getBlockState(above).is(item.getBlock())) {
+                            tower.placed(above, player.tickCount, predictions.currentSequence());
+                        }
+                        this.viaFabricPlus$markBuildSwing();
+                    }
+                    return result;
+                }
+                tower.placed(above, player.tickCount, 0);
                 this.viaFabricPlus$markBuildSwing();
                 return InteractionResult.SUCCESS;
             }
@@ -280,7 +294,7 @@ public abstract class MixinMultiPlayerGameMode {
 
     @Unique
     private void viaFabricPlus$markBuildSwing() {
-        // A tower placement deliberately has no local block change. Track the
+        // A first tower placement has no local block change. Track the
         // accepted item use independently of terrain and inventory prediction.
         final var predictions = this.minecraft.level.getBlockStatePredictionHandler();
         if (predictions.isPredicting()) {
