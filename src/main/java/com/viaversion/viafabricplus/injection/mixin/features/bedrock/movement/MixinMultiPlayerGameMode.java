@@ -71,9 +71,6 @@ public abstract class MixinMultiPlayerGameMode {
     private int viaFabricPlus$deferredTicks;
 
     @Unique
-    private BlockPos viaFabricPlus$finishingBreak;
-
-    @Unique
     private BlockPos viaFabricPlus$towerSupport;
 
     @Unique
@@ -134,13 +131,6 @@ public abstract class MixinMultiPlayerGameMode {
             && !player.level().getBlockState(this.destroyBlockPos).isAir();
     }
 
-    @Inject(method = "getDestroyStage", at = @At("HEAD"), cancellable = true)
-    private void showFinalBedrockCrack(final CallbackInfoReturnable<Integer> cir) {
-        if (this.viaFabricPlus$finishingBreak != null) {
-            cir.setReturnValue(9);
-        }
-    }
-
     @Inject(method = "tick", at = @At("HEAD"))
     private void checkBedrockBreakConfirmation(final CallbackInfo ci) {
         // Bedrock can finish a fast block on START before Java reaches STOP.
@@ -151,20 +141,6 @@ public abstract class MixinMultiPlayerGameMode {
             if (this.minecraft.options.keyAttack.isDown()) {
                 this.destroyDelay = 5;
             }
-        }
-        final BlockPos pos = this.viaFabricPlus$finishingBreak;
-        if (pos == null) {
-            return;
-        }
-        if (this.minecraft.level != null && this.minecraft.level.getBlockState(pos).isAir()) {
-            // Start the normal held-click cooldown when the player can actually
-            // see the next block. Network time must not consume the release window.
-            if (this.minecraft.options.keyAttack.isDown()) {
-                this.destroyDelay = 5;
-            }
-            this.viaFabricPlus$clearMiningState();
-        } else if (this.destroyDelay <= 0 || this.minecraft.level == null) {
-            this.viaFabricPlus$clearMiningState();
         }
     }
 
@@ -205,10 +181,6 @@ public abstract class MixinMultiPlayerGameMode {
     private void viaFabricPlus$clearMiningState() {
         this.viaFabricPlus$fastClickTarget = null;
         this.viaFabricPlus$deferredTicks = 0;
-        if (this.viaFabricPlus$finishingBreak != null && this.minecraft.player != null && this.minecraft.level != null) {
-            this.minecraft.level.destroyBlockProgress(this.minecraft.player.getId(), this.viaFabricPlus$finishingBreak, -1);
-        }
-        this.viaFabricPlus$finishingBreak = null;
     }
 
     @Inject(method = "destroyBlock", cancellable = true, at = @At(value = "INVOKE",
@@ -224,15 +196,17 @@ public abstract class MixinMultiPlayerGameMode {
             return;
         }
 
-        // Vanilla has validated the target. Complete its input action, but leave the block,
-        // collision and break effects to the host. Instant breaks still send START only.
-        // Keep the last crack during the ordinary cooldown, without predicting air or
-        // delaying the host's confirmation. Instant breaks have no crack sequence.
-        if (this.destroyProgress >= 1F) {
-            this.viaFabricPlus$finishingBreak = pos.immutable();
-        }
         final int sequence = predictions.currentSequence();
         final var channel = connection.channel;
+        // A completed survival STOP uses vanilla prediction immediately. The
+        // translator retains the original state for rollback until Bedrock confirms.
+        // Instant breaks have no STOP. Keep sensitive blocks and footing on the host.
+        final LocalPlayer player = this.minecraft.player;
+        if (player != null && BedrockTerrain.predictCompletedBreak(this.destroyProgress,
+            this.minecraft.level.getBlockState(pos), pos, player.getBoundingBox())) {
+            channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.COMPLETED_BREAK_SEQUENCE).set(sequence));
+            return;
+        }
         channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.DEFERRED_BREAK_SEQUENCE).set(sequence));
         cir.setReturnValue(true);
     }

@@ -35,6 +35,7 @@ import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.RandomSupport;
 import net.minecraft.world.level.levelgen.Xoroshiro128PlusPlus;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -79,6 +80,16 @@ public final class BedrockTerrain {
     public static int rainSurface(final int height, final int firstSkyCell) {
         // An open column uses Integer.MIN_VALUE. Compare before subtracting.
         return firstSkyCell > height ? firstSkyCell - 1 : height;
+    }
+
+    public static boolean predictCompletedBreak(final float progress, final BlockState state, final BlockPos pos, final AABB bounds) {
+        if (progress < 1F || state.hasBlockEntity() || !state.getFluidState().isEmpty() || BedrockAddonBlockRender.isTerrainCarrier(state)) {
+            return false;
+        }
+        // Predicting away the floor can start a fall even on a denied break.
+        return bounds.minY > pos.getY() + 1.001D || bounds.minY < pos.getY()
+            || bounds.maxX <= pos.getX() || bounds.minX >= pos.getX() + 1
+            || bounds.maxZ <= pos.getZ() || bounds.minZ >= pos.getZ() + 1;
     }
 
     public static boolean crossedMiningSeam(final BlockPos target, final BlockHitResult hit) {

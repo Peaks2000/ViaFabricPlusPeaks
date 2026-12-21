@@ -1147,6 +1147,35 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void completedSurvivalBreakReconcilesBeforeUnrelatedPlacementExpires() {
+        final var tracker = new BlockPlacementPredictionTracker();
+        final var wall = new BlockPosition(10, 65, 4);
+        final var placed = new BlockPosition(2, 64, 1);
+        tracker.trackCompletedBreak(1, wall, 0);
+        tracker.trackPlacement(2, new BlockPosition(1, 64, 1), placed, 712, 0);
+        tracker.requestAcknowledgement(2);
+        assertTrue(tracker.shouldSuppressBreakingReassertion(wall, false));
+        assertFalse(tracker.resolveBlockUpdate(wall, false));
+        assertEquals(-1, tracker.pollAcknowledgement());
+        assertTrue(tracker.expire(299_999_999L).resyncPositions().isEmpty());
+        assertEquals(List.of(wall), tracker.expire(300_000_000L).resyncPositions());
+        assertFalse(tracker.hasPendingBreaking());
+        assertEquals(1, tracker.pollAcknowledgement());
+        assertTrue(tracker.resolveBlockUpdate(placed, false));
+        assertEquals(2, tracker.pollAcknowledgement());
+    }
+
+    @Test
+    public void confirmedSurvivalBreakNeverReappearsAtItsRollbackDeadline() {
+        final var tracker = new BlockPlacementPredictionTracker();
+        final var target = new BlockPosition(4, 64, 2);
+        tracker.trackCompletedBreak(1, target, 0);
+        assertTrue(tracker.resolveBlockUpdate(target, true));
+        assertEquals(1, tracker.requestAcknowledgement(1));
+        assertTrue(tracker.expire(300_000_000L).resyncPositions().isEmpty());
+    }
+
+    @Test
     public void hostConfirmedBreakNeverMasksTheSolidBlockOrHostEffects() {
         final var tracker = new BlockPlacementPredictionTracker(100L);
         final var log = new BlockPosition(1, 64, 1);
