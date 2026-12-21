@@ -237,11 +237,13 @@ public abstract class MixinMultiPlayerGameMode {
 
     @WrapOperation(method = "performUseItemOn", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/item/ItemStack;useOn(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;"))
-    private InteractionResult waitForTowerSupport(final ItemStack stack, final UseOnContext context, final Operation<InteractionResult> original) {
-        if (context.getPlayer() instanceof LocalPlayer player && !player.hasInfiniteMaterials()
-            && context.getHand() == InteractionHand.MAIN_HAND && context.getClickedFace() == Direction.UP
-            && this.minecraft.options.keyJump.isDown() && player.getDeltaMovement().horizontalDistanceSqr() < 1E-6D
-            && stack.getItem() instanceof BlockItem item && ProtocolTranslator.isBedrock()) {
+    private InteractionResult handleBedrockPlacement(final ItemStack stack, final UseOnContext context, final Operation<InteractionResult> original) {
+        if (!(context.getPlayer() instanceof LocalPlayer player) || context.getHand() != InteractionHand.MAIN_HAND
+            || !(stack.getItem() instanceof BlockItem item) || !ProtocolTranslator.isBedrock()) {
+            return original.call(stack, context);
+        }
+        if (!player.hasInfiniteMaterials() && context.getClickedFace() == Direction.UP
+            && this.minecraft.options.keyJump.isDown() && player.getDeltaMovement().horizontalDistanceSqr() < 1E-6D) {
             final BlockPos above = context.getClickedPos().above();
             if (above.equals(player.blockPosition().below()) && player.level().getBlockState(above).isAir()
                 && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(player.level(), above)) {
@@ -249,10 +251,27 @@ public abstract class MixinMultiPlayerGameMode {
                 // before the next jump. The server also owns the stack change.
                 this.viaFabricPlus$towerSupport = above;
                 this.viaFabricPlus$towerTick = player.tickCount;
+                this.viaFabricPlus$markBuildSwing();
                 return InteractionResult.SUCCESS;
             }
         }
-        return original.call(stack, context);
+        final InteractionResult result = original.call(stack, context);
+        if (result instanceof InteractionResult.Success) {
+            this.viaFabricPlus$markBuildSwing();
+        }
+        return result;
+    }
+
+    @Unique
+    private void viaFabricPlus$markBuildSwing() {
+        // A tower placement deliberately has no local block change. Track the
+        // accepted item use independently of terrain and inventory prediction.
+        final var predictions = this.minecraft.level.getBlockStatePredictionHandler();
+        if (predictions.isPredicting()) {
+            final int sequence = predictions.currentSequence();
+            final var channel = this.connection.getConnection().channel;
+            channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.BUILD_SWING_SEQUENCE).set(sequence));
+        }
     }
 
     @WrapOperation(method = "performUseItemOn", at = @At(value = "INVOKE",

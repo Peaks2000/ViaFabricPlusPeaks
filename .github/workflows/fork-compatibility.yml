@@ -21,7 +21,7 @@ permissions:
 
 env:
   VIABEDROCK_REPOSITORY: Peaks2000/ViaBedrockPeaks
-  VIABEDROCK_REF: 0fde87a175e5aad1402fe5d83d73f8fcc1401e2e
+  VIABEDROCK_REF: de2ee53ac19f27b23e6342d5948d7635b4d36040
 
 jobs:
   preserve-fork:
