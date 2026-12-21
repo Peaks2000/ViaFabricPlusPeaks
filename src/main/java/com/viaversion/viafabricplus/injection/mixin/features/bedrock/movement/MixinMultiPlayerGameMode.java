@@ -5,6 +5,7 @@
  */
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.movement;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
@@ -80,6 +81,15 @@ public abstract class MixinMultiPlayerGameMode {
 
     @Unique
     private BlockPos viaFabricPlus$fastClickTarget;
+
+    // Vanilla keeps the last position and tool after ABORT and STOP. Reusing
+    // that target without a live break advances cracks without sending START.
+    // Use vanilla's normal start branch after the cooldown and creative checks.
+    @ModifyExpressionValue(method = "continueDestroyBlock", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;sameDestroyTarget(Lnet/minecraft/core/BlockPos;)Z"))
+    private boolean requireActiveBedrockBreak(final boolean sameTarget) {
+        return sameTarget && (this.isDestroying || !ProtocolTranslator.isBedrock());
+    }
 
     @Inject(method = "continueDestroyBlock", at = @At("HEAD"), cancellable = true)
     private void debounceBedrockMiningEdge(final BlockPos pos, final Direction direction, final CallbackInfoReturnable<Boolean> cir) {
