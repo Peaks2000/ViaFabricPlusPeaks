@@ -37,6 +37,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class BedrockTerrainTest {
 
     @Test
+    public void wallRepeatWaitsOnlyWhileTheTowerCellIntersectsThePlayer() {
+        final var hit = BedrockBridge.faceHit(new BlockPos(-3, 71, 8), Direction.WEST);
+        final var body = new AABB(-3.7D, 71.75D, 8.2D, -3.1D, 73.55D, 8.8D);
+        assertTrue(BedrockBridge.occupiedWallTarget(hit, body, 78F));
+        assertFalse(BedrockBridge.occupiedWallTarget(hit, body.move(0, 0.25D, 0), 78F));
+        assertFalse(BedrockBridge.occupiedWallTarget(hit, body.move(-0.75D, 0, 0), 78F));
+        assertFalse(BedrockBridge.occupiedWallTarget(hit, body, 60F));
+        assertFalse(BedrockBridge.occupiedWallTarget(hit.withDirection(Direction.UP), body, 90F));
+    }
+
+    @Test
     public void towerWallContactRequiresAnAdjacentFaceInTheTakeoffColumn() {
         final BlockPos floor = new BlockPos(-4, 70, 8);
         for (Direction direction : Direction.Plane.HORIZONTAL) {

@@ -53,6 +53,13 @@ public final class BedrockBridge {
             || state.is(Blocks.WARPED_ROOTS) || state.is(Blocks.NETHER_SPROUTS) || state.is(Blocks.SHORT_GRASS)));
     }
 
+    public static boolean occupiedWallTarget(final BlockHitResult hit, final AABB body, final float pitch) {
+        if (pitch < 75F || hit.getType() != BlockHitResult.Type.BLOCK || hit.getDirection().getAxis().isVertical()) return false;
+        final BlockPos target = hit.getBlockPos().relative(hit.getDirection());
+        return target.getX() == Math.floor(body.getCenter().x) && target.getZ() == Math.floor(body.getCenter().z)
+            && body.intersects(new AABB(target));
+    }
+
     // A downward ray beside a stem can alternate between the floor and the
     // wall at the player's knees. Only keep the takeoff face for that column.
     public static boolean wallAboveFloor(final BlockHitResult hit, final BlockPos support, final AABB body) {
