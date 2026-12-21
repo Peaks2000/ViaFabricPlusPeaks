@@ -139,6 +139,70 @@ public final class BedrockTerrainTest {
     }
 
     @Test
+    public void firstTowerPredictionIsLimitedToPlainBuildingBlocks() {
+        for (Block block : new Block[]{Blocks.COBBLESTONE, Blocks.DIRT, Blocks.DEEPSLATE, Blocks.NETHERRACK, Blocks.OAK_LOG}) {
+            assertTrue(BedrockBridge.plainTowerBlock(block));
+        }
+        for (Block block : new Block[]{Blocks.SAND, Blocks.CHEST, Blocks.OAK_SLAB, Blocks.CRAFTING_TABLE}) {
+            assertFalse(BedrockBridge.plainTowerBlock(block));
+        }
+    }
+
+    @Test
+    public void firstTowerPredictionWaitsForAckAndStopsOnRollback() {
+        final var tower = new BedrockBridge.Tower();
+        final BlockPos floor = new BlockPos(8, 247, 8);
+        assertTrue(tower.canStartPrediction(floor));
+        tower.placed(floor, 4, 17);
+        tower.acknowledged(16);
+        assertFalse(tower.canStartPrediction(floor.above()));
+        assertFalse(tower.canStartPrediction(floor));
+        tower.acknowledged(17);
+        // A rejected placement is air even after its sequence is complete.
+        assertFalse(tower.canStartPrediction(floor));
+        assertEquals(null, tower.awaitingFloor(21, floor));
+        assertFalse(tower.canStartPrediction(floor));
+        assertTrue(tower.canStartPrediction(floor.east()));
+        // A host-only retry that actually places the block ends the lockout.
+        tower.placed(floor, 28, 0);
+        assertFalse(tower.canStartPrediction(floor));
+        tower.confirm();
+        assertTrue(tower.canPredict(floor, 38));
+        assertTrue(tower.canStartPrediction(floor));
+    }
+
+    @Test
+    public void lateAckCanConfirmAnAlreadyOccupiedTowerFloor() {
+        final var tower = new BedrockBridge.Tower();
+        final BlockPos floor = new BlockPos(8, 247, 8);
+        tower.placed(floor, 4, 17);
+        assertEquals(null, tower.awaitingFloor(15, floor.above()));
+        tower.acknowledged(17);
+        assertEquals(floor, tower.awaitingFloor(15, floor.above()));
+        tower.confirm();
+        assertTrue(tower.canStartPrediction(floor));
+    }
+
+    @Test
+    public void towerRollbackKeepsRetriesAndReplaysOnTheOriginalColumn() {
+        final var tower = new BedrockBridge.Tower();
+        final BlockPos floor = new BlockPos(8, 247, 8);
+        final Vec3 start = new Vec3(8.5D, 248.121D, 8.5D);
+        final Vec3 down = new Vec3(0D, -1.248D, 0D);
+        tower.placed(floor, 12, 17);
+        assertFalse(tower.crossesRejectedSupport(start, down, 22));
+        tower.acknowledged(17);
+        assertTrue(tower.retryAbove(floor, start.add(0D, 1D, 0D)));
+        assertFalse(tower.retryAbove(floor, start.add(1D, 0D, 0D)));
+        assertTrue(tower.crossesRejectedSupport(start, down, 22));
+        assertFalse(tower.crossesRejectedSupport(start, down, 29));
+        assertFalse(tower.crossesRejectedSupport(start, down.add(0.1D, 0D, 0D), 22));
+        assertFalse(tower.crossesRejectedSupport(start, down.reverse(), 22));
+        tower.confirm();
+        assertFalse(tower.crossesRejectedSupport(start, down, 22));
+    }
+
+    @Test
     public void lateTowerFloorCatchesDescentLandingAndRepeatJump() {
         final var floor = new BlockPos(8, 247, 8);
         // Held jump and use at 330-410 ms RTT. The first floor arrived on

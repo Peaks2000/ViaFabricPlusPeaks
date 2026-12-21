@@ -278,13 +278,16 @@ public abstract class MixinMultiPlayerGameMode {
         if (!player.hasInfiniteMaterials() && context.getClickedFace() == Direction.UP
             && this.minecraft.options.keyJump.isDown() && player.getDeltaMovement().horizontalDistanceSqr() < 1E-6D) {
             final BlockPos above = context.getClickedPos().above();
-            if (above.equals(player.blockPosition().below()) && player.level().getBlockState(above).isAir()
+            final var predictions = this.minecraft.level.getBlockStatePredictionHandler();
+            final var tower = ((IBlockStatePredictionHandler) predictions).viaFabricPlus$tower();
+            if ((above.equals(player.blockPosition().below()) || tower.retryAbove(above, player.position()))
+                && player.level().getBlockState(above).isAir()
                 && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(player.level(), above)) {
-                final var predictions = this.minecraft.level.getBlockStatePredictionHandler();
-                final var tower = ((IBlockStatePredictionHandler) predictions).viaFabricPlus$tower();
-                if (tower.canPredict(context.getClickedPos(), player.tickCount) && predictions.isPredicting()
-                    && player.getDeltaMovement().y >= 0D
-                    && player.level().getBlockState(context.getClickedPos()).isCollisionShapeFullBlock(player.level(), context.getClickedPos())) {
+                final BlockPos support = context.getClickedPos();
+                if (predictions.isPredicting() && player.getDeltaMovement().y >= 0D
+                    && player.level().getBlockState(support).isCollisionShapeFullBlock(player.level(), support)
+                    && (tower.canPredict(support, player.tickCount)
+                        || (tower.canStartPrediction(above) && this.viaFabricPlus$predictFirstFloor(player, item, support)))) {
                     final InteractionResult result = original.call(stack, context);
                     if (result instanceof InteractionResult.Success) {
                         if (player.level().getBlockState(above).is(item.getBlock())) {
@@ -307,8 +310,20 @@ public abstract class MixinMultiPlayerGameMode {
     }
 
     @Unique
+    private boolean viaFabricPlus$predictFirstFloor(final LocalPlayer player, final BlockItem item, final BlockPos support) {
+        // A round trip before the first floor can put the next jump several
+        // ticks behind the host. Use the normal local block and item prediction
+        // for a vertical stack of ordinary solid blocks, including its rollback.
+        return BedrockBridge.plainTowerBlock(item.getBlock()) && this.minecraft.options.keyUse.isDown()
+            && BedrockBridge.straightDown(player.getXRot(), player.getDeltaMovement())
+            && player.mayBuild() && !player.isPassenger() && !player.getAbilities().flying
+            && !player.isInWater() && !player.isInLava() && !player.onClimbable() && !player.isFallFlying()
+            && !BedrockBridge.mayHaveDenyBlock(player.level().getChunkAt(support), support);
+    }
+
+    @Unique
     private void viaFabricPlus$markBuildSwing() {
-        // A first tower placement has no local block change. Track the
+        // A host-only placement has no local block change. Track the
         // accepted item use independently of terrain and inventory prediction.
         final var predictions = this.minecraft.level.getBlockStatePredictionHandler();
         if (predictions.isPredicting()) {

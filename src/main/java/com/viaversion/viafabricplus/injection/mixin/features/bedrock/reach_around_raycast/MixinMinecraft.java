@@ -30,8 +30,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -77,15 +76,15 @@ public abstract class MixinMinecraft {
         if (player == null || player != this.getCameraEntity() || !game.options.keyUse.isDown() || !game.options.keyJump.isDown()
             || player.isPassenger() || player.getAbilities().flying || player.hasInfiniteMaterials()
             || !BedrockBridge.straightDown(player.getXRot(), player.getDeltaMovement())
-            || !(player.getMainHandItem().getItem() instanceof BlockItem item) || !player.getOffhandItem().isEmpty()
+            || !(player.getMainHandItem().getItem() instanceof BlockItem item)
+            || (!player.getOffhandItem().isEmpty() && !player.getOffhandItem().is(Items.SHIELD))
             || !(game.hitResult instanceof BlockHitResult hit) || !ProtocolTranslator.isBedrock()
             || !hit.getBlockPos().above().equals(player.blockPosition())
             || !BedrockBridge.waitForClearance(hit, player.getBoundingBox(), player.getDeltaMovement().y)) return;
 
         final var level = player.level();
         final var support = level.getBlockState(hit.getBlockPos());
-        final var type = support.getBlock().getClass();
-        if ((type == Block.class || type == RotatedPillarBlock.class) && support.isCollisionShapeFullBlock(level, hit.getBlockPos())
+        if (BedrockBridge.plainTowerBlock(support.getBlock()) && support.isCollisionShapeFullBlock(level, hit.getBlockPos())
             && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(level, player.blockPosition())) {
             ci.cancel();
         }
