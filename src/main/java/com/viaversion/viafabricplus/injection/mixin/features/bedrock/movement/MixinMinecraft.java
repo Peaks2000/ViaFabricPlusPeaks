@@ -9,6 +9,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
@@ -66,7 +67,8 @@ public abstract class MixinMinecraft {
             final var belowFeet = BlockPos.containing(this.player.getX(), this.player.getY() - surfaceProbe, this.player.getZ());
             final var fluid = level.getFluidState(belowFeet);
             final boolean waterContact = this.player.isInWater() || !this.player.onGround() && fluid.is(FluidTags.WATER)
-                && this.player.getY() - surfaceProbe <= belowFeet.getY() + fluid.getHeight(level, belowFeet);
+                && BedrockTerrain.surfaceContact(fluid.isSource(), fluid.getHeight(level, belowFeet),
+                    this.player.getY() - belowFeet.getY(), surfaceProbe);
             final var stack = this.player.getUseItem();
             final boolean consuming = this.player.isUsingItem() && !this.player.isPassenger()
                 && (stack.getUseAnimation() == ItemUseAnimation.EAT || stack.getUseAnimation() == ItemUseAnimation.DRINK);

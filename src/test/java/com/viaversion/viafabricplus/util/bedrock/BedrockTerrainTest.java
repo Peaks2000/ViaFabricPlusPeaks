@@ -37,6 +37,96 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class BedrockTerrainTest {
 
     @Test
+    public void verticalRoundingAtFloorsAndCanopiesKeepsTheExactBedrockCoordinate() {
+        for (final float top : new float[]{1, 2, 31, 32, 127, 128}) {
+            final double feet = top + 1.62F - 1.62F;
+            assertTrue(feet < top);
+            final double dy = BedrockCollision.verticalAdjustment(feet, feet + 1.8F, top - 1, top);
+            assertEquals((double) top, feet + dy);
+            assertEquals((float) feet + 1.62F, (float) (feet + dy) + 1.62F);
+        }
+        final double feet = (float) (64D - 1.8F) + 1.62F - 1.62F;
+        assertTrue(feet + 1.8F > 64D);
+        assertEquals(64D, feet + 1.8F + BedrockCollision.verticalAdjustment(feet, feet + 1.8F, 64, 65));
+        assertEquals(0D, BedrockCollision.verticalAdjustment(63.99998, 65.79998, 63, 64));
+        assertEquals(0D, BedrockCollision.verticalAdjustment(63.8, 65.6, 63, 64));
+        assertEquals(0D, BedrockCollision.verticalAdjustment(64.01, 65.81, 63, 64));
+    }
+
+    @Test
+    public void localReplayDoesNotChangeTeleportsOrVerticalImpulses() {
+        final var movement = Relative.union(Relative.ROTATION, Relative.DELTA);
+        assertTrue(BedrockTerrain.isLocalReplay(-7, movement));
+        assertFalse(BedrockTerrain.isLocalReplay(7, movement));
+        assertFalse(BedrockTerrain.isLocalReplay(-7, Relative.ROTATION));
+        assertFalse(BedrockTerrain.isLocalReplay(-7, Relative.DELTA));
+    }
+
+    @Test
+    public void sprintJumpAgainstLowLeavesKeepsTheHeadBelowTheCanopy() {
+        final var leaves = Blocks.OAK_LEAVES.defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+        final var canopy = java.util.List.of(leaves.move(0, 66, 0));
+        final var player = new AABB(0.2, 64, 0.2, 0.8, 65.8, 0.8);
+        final var request = new Vec3(0.16, 0.42, 0.1);
+        final var travel = BedrockCollision.clipReplay(player, request, canopy);
+        assertEquals(66D, player.move(travel).maxY, 1E-10D);
+        assertEquals(new Vec3(0.16, 0, 0.1), BedrockCollision.contactMotion(request, request, travel));
+        final var fall = new Vec3(0.16, -0.08, 0.1);
+        assertEquals(fall, BedrockCollision.contactMotion(fall, request, travel));
+        assertEquals(request, BedrockCollision.clipReplay(player, request, java.util.List.of()));
+    }
+
+    @Test
+    public void brushPastTreeRetainsTravelAlongTheFaceOnBothAxes() {
+        final var player = new AABB(0.2, 64, 0.2, 0.8, 65.8, 0.8);
+        for (final boolean alongX : new boolean[]{true, false}) {
+            final var trunk = Shapes.block().move(alongX ? 0 : 1, 65, alongX ? 1 : 0);
+            final var request = alongX ? new Vec3(0.1, 0.1, 0.4) : new Vec3(0.4, 0.1, 0.1);
+            final var travel = BedrockCollision.clipReplay(player, request, java.util.List.of(trunk));
+            assertEquals(alongX ? 0.1 : 0.2, travel.x, 1E-10D);
+            assertEquals(alongX ? 0.2 : 0.1, travel.z, 1E-10D);
+            assertEquals(0.1, travel.y);
+        }
+    }
+
+    @Test
+    public void downhillReplayStopsAtEachRealStepButAllowsFallsOverAir() {
+        for (int i = 0; i < 12; i++) {
+            final int y = 70 - i;
+            final var step = Shapes.block().move(i, y - 1, 0);
+            final var player = new AABB(i + 0.1, y + 0.15, 0.2, i + 0.7, y + 1.95, 0.8);
+            final var descent = new Vec3(0.22, -0.36, 0);
+            final var travel = BedrockCollision.clipReplay(player, descent, java.util.List.of(step));
+            assertEquals(y, player.move(travel).minY, 1E-10D);
+            assertEquals(new Vec3(0.22, 0, 0), BedrockCollision.contactMotion(descent, descent, travel));
+            assertEquals(descent, BedrockCollision.clipReplay(player.move(1, 0, 0), descent, java.util.List.of(step)));
+        }
+    }
+
+    @Test
+    public void thinFlowOnlyCountsAfterContactButSourceWaterKeepsItsStroke() {
+        for (int depth = 1; depth <= 7; depth++) {
+            final double surface = depth / 9D;
+            assertFalse(BedrockTerrain.surfaceContact(false, surface, surface + 0.12D, 0.25D));
+            assertTrue(BedrockTerrain.surfaceContact(false, surface, surface - 0.01D, 0.25D));
+        }
+        assertTrue(BedrockTerrain.surfaceContact(true, 8D / 9D, 1.1D, 0.25D));
+        assertFalse(BedrockTerrain.surfaceContact(true, 8D / 9D, 1.1D, 0.05D));
+    }
+
+    @Test
+    public void undersideCornerRequiresSamePlaneAndNearEdge() {
+        final var target = new BlockPos(-3, 65, 8);
+        final Vec3 corner = new Vec3(-1.94, 65, 9.04);
+        final var next = target.east().south();
+        assertTrue(BedrockTerrain.crossedUndersideEdge(target, new BlockHitResult(corner, Direction.DOWN, next, false)));
+        assertFalse(BedrockTerrain.crossedUndersideEdge(target, new BlockHitResult(corner, Direction.UP, next, false)));
+        assertFalse(BedrockTerrain.crossedUndersideEdge(target, new BlockHitResult(corner.add(0.2, 0, 0), Direction.DOWN, next, false)));
+        assertFalse(BedrockTerrain.crossedUndersideEdge(target, new BlockHitResult(corner, Direction.DOWN, next.above(), false)));
+        assertFalse(BedrockTerrain.crossedUndersideEdge(target, BlockHitResult.miss(corner, Direction.DOWN, next)));
+    }
+
+    @Test
     public void heldTowerPlacementRequiresClearFeetBeforeDescent() {
         final var origin = new BlockPos(8, 246, 8);
         final var top = BedrockBridge.faceHit(origin, Direction.UP);

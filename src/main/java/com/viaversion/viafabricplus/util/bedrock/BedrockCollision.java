@@ -22,10 +22,13 @@
 package com.viaversion.viafabricplus.util.bedrock;
 
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class BedrockCollision {
@@ -49,24 +52,81 @@ public final class BedrockCollision {
         return original;
     }
 
+    // Historical corrections are replayed on top of newer movement. A valid
+    // offset at the old tick can now put the head in leaves or feet under a step.
+    public static void resolveReplay(final LocalPlayer player, final Vec3 before) {
+        final Vec3 requested = player.position().subtract(before);
+        if (player.noPhysics || player.getAbilities().flying || player.isFallFlying()
+            || requested.lengthSqr() > 1D || requested.lengthSqr() == 0D) return;
+
+        final var level = player.level();
+        final AABB end = player.getBoundingBox();
+        if (level.noBlockCollision(player, end)) return;
+        final AABB start = end.move(requested.reverse());
+        if (!level.noBlockCollision(player, start)) return;
+
+        final var blocks = level.getBlockCollisions(player, start.expandTowards(requested));
+        final Vec3 travel = clipReplay(start, requested, blocks);
+        if (travel.equals(requested) || !level.noBlockCollision(player, start.move(travel))) return;
+        player.setPos(before.add(travel));
+        player.setOldPosAndRot(player.position(), player.yRotO, player.xRotO);
+        player.setDeltaMovement(contactMotion(player.getDeltaMovement(), requested, travel));
+    }
+
+    static Vec3 clipReplay(AABB box, final Vec3 requested, final Iterable<VoxelShape> blocks) {
+        // Follow Java's normal Y-first order, then the larger horizontal axis.
+        final double y = Shapes.collide(Direction.Axis.Y, box, blocks, requested.y);
+        box = box.move(0D, y, 0D);
+        final boolean zFirst = Math.abs(requested.z) > Math.abs(requested.x);
+        double z = requested.z;
+        if (zFirst) {
+            z = Shapes.collide(Direction.Axis.Z, box, blocks, z);
+            box = box.move(0D, 0D, z);
+        }
+        final double x = Shapes.collide(Direction.Axis.X, box, blocks, requested.x);
+        if (!zFirst) z = Shapes.collide(Direction.Axis.Z, box.move(x, 0D, 0D), blocks, z);
+        return new Vec3(x, y, z);
+    }
+
+    static Vec3 contactMotion(final Vec3 motion, final Vec3 requested, final Vec3 travel) {
+        // Only stop momentum into the face. Leave sliding and motion away intact.
+        final Vec3 blocked = requested.subtract(travel);
+        return new Vec3(blocked.x * motion.x > 0 ? 0 : motion.x,
+            blocked.y * motion.y > 0 ? 0 : motion.y, blocked.z * motion.z > 0 ? 0 : motion.z);
+    }
+
     public static void alignToBlockFaces(final LocalPlayer player) {
         // A Bedrock float can round just inside a block. Java treats an existing
         // overlap as passable, so the next input can go straight through a pane.
         final AABB box = player.getBoundingBox();
         double dx = 0D;
+        double dy = 0D;
         double dz = 0D;
         for (VoxelShape shape : player.level().getBlockCollisions(player, box)) {
             for (AABB face : shape.toAabbs()) {
                 if (!box.intersects(face)) continue;
                 final double x = faceAdjustment(player.getX(), box.minX, box.maxX, face.minX, face.maxX);
+                final double y = player.isSleeping() ? 0D : verticalAdjustment(box.minY, box.maxY, face.minY, face.maxY);
                 final double z = faceAdjustment(player.getZ(), box.minZ, box.maxZ, face.minZ, face.maxZ);
                 if (Math.abs(x) > Math.abs(dx)) dx = x;
+                if (Math.abs(y) > Math.abs(dy)) dy = y;
                 if (Math.abs(z) > Math.abs(dz)) dz = z;
             }
         }
-        if ((dx != 0D || dz != 0D) && player.level().noCollision(player, box.move(dx, 0D, dz))) {
-            player.setPos(player.getX() + dx, player.getY(), player.getZ() + dz);
+        if ((dx != 0D || dy != 0D || dz != 0D) && player.level().noCollision(player, box.move(dx, dy, dz))) {
+            player.setPos(player.getX() + dx, player.getY() + dy, player.getZ() + dz);
         }
+    }
+
+    static double verticalAdjustment(final double feet, final double head, final double low, final double high) {
+        if (feet >= high || head <= low) return 0D;
+        final double adjustment = feet < low ? low - head : high - feet;
+        // ClientPlayerEntity converts feet to a float before adding the awake
+        // Bedrock eye offset. The inverse can put Y=127 just inside the floor.
+        if (Math.abs(adjustment) > 0.00005D || (float) (feet + adjustment) + 1.62F != (float) feet + 1.62F) {
+            return 0D;
+        }
+        return adjustment;
     }
 
     static double faceAdjustment(final double center, final double min, final double max, final double low, final double high) {

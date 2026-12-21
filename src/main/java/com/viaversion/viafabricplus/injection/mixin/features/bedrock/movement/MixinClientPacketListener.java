@@ -51,6 +51,12 @@ public abstract class MixinClientPacketListener {
         final Vec3 before = entity.position();
         final Vec3 previous = entity.oldPosition();
         final boolean result = original.call(change, relatives, entity, interpolate);
+        // The translator preserves Y velocity when replaying an older prediction.
+        // Direct teleports and new vertical impulses keep their exact destination.
+        if (entity instanceof LocalPlayer player && !player.isPassenger() && ProtocolTranslator.isBedrock()
+            && BedrockTerrain.isLocalReplay(packet.id(), relatives)) {
+            BedrockCollision.resolveReplay(player, before);
+        }
         // Apply the authoritative position and velocity immediately. Keep the start of
         // the render tick for small water adjustments instead of snapping both ends.
         if (entity instanceof LocalPlayer player && player.isInWater() && !player.getAbilities().flying
@@ -69,10 +75,9 @@ public abstract class MixinClientPacketListener {
         }
         BedrockCollision.alignToBlockFaces(player);
 
-        // A local correction can lift us off the floor between ticks. Java
-        // keeps the old ground flag and would jump a second time.
-        if (packet.id() < 0 && !packet.relatives().contains(Relative.DELTA_Y)
-            && packet.change().deltaMovement().y > 0D && player.onGround() && !player.getAbilities().flying
+        // A sideways resync can also move the last supporting heel off a ledge.
+        // Never retain a stale grounded jump or grant ground contact in midair.
+        if (packet.id() < 0 && player.onGround() && !player.getAbilities().flying
             && !player.isInWater() && !player.isInLava() && !player.onClimbable()
             && player.level().noCollision(player, player.getBoundingBox().move(0D, -0.001D, 0D))) {
             player.setOnGround(false);
