@@ -18,6 +18,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.component.UseEffects;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.raphimc.viabedrock.protocol.model.PlayerFluidInput;
@@ -35,16 +36,19 @@ public abstract class MixinMinecraft {
     @Shadow
     private int rightClickDelay;
 
-    @WrapOperation(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
-    private void markHeldMiningSwing(final ClientPacketListener listener, final Packet<?> packet, final Operation<Void> original) {
+    @WrapOperation(method = {"startAttack", "continueAttack"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
+    private void markBlockMiningSwing(final ClientPacketListener listener, final Packet<?> packet, final Operation<Void> original) {
         final var connection = listener.getConnection();
-        if (!(packet instanceof net.minecraft.network.protocol.game.ServerboundPunchPacket)
+        final HitResult hit = ((Minecraft) (Object) this).hitResult;
+        if (hit == null || hit.getType() != HitResult.Type.BLOCK
+            || !(packet instanceof net.minecraft.network.protocol.game.ServerboundPunchPacket)
             || !ProtocolTranslator.isBedrock(((IConnection) connection).viaFabricPlus$getTargetVersion())) {
             original.call(listener, packet);
             return;
         }
 
-        // Scope the marker to this queued send. A new click in startAttack must still punch air.
+        // A fast block can defer START by a tick. Its initial punch is still
+        // mining, not a missed attack. Scope the marker to this exact send.
         final var channel = connection.channel;
         channel.eventLoop().execute(() -> channel.attr(BlockPlacementPredictionTracker.HELD_MINING_SWING).set(true));
         try {
