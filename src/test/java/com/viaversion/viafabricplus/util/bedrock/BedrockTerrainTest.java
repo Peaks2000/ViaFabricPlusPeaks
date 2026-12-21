@@ -68,6 +68,21 @@ public final class BedrockTerrainTest {
     }
 
     @Test
+    public void completedMiningPredictsOnlyAfterTheLastTickAndKeepsHostOwnedState() {
+        final BlockPos target = new BlockPos(4, 65, -2);
+        final AABB player = new AABB(2.2, 64, -1.8, 2.8, 65.8, -1.2);
+        final var stone = Blocks.STONE.defaultBlockState();
+        assertFalse(BedrockTerrain.predictCompletedBreak(0.99F, stone, target, player));
+        assertTrue(BedrockTerrain.predictCompletedBreak(1F, stone, target, player));
+        assertTrue(BedrockTerrain.predictCompletedBreak(1.05F, Blocks.NETHERRACK.defaultBlockState(), target, player));
+        assertFalse(BedrockTerrain.predictCompletedBreak(1F, Blocks.CHEST.defaultBlockState(), target, player));
+        assertFalse(BedrockTerrain.predictCompletedBreak(1F, Blocks.WATER.defaultBlockState(), target, player));
+        assertFalse(BedrockTerrain.predictCompletedBreak(1F, stone, target, player.move(2, 2, 0)));
+        assertFalse(BedrockTerrain.predictCompletedBreak(1F, stone, target, player.move(1.25, 2, 0)));
+        assertTrue(BedrockTerrain.predictCompletedBreak(1F, stone, target, player.move(1, 2, 0)));
+    }
+
+    @Test
     public void miningSeamIncludesOnlyNearbySidewaysFaceChanges() {
         final BlockPos target = new BlockPos(-3, 64, 8);
         final Vec3 side = new Vec3(-3, 64.5, 7.9);
