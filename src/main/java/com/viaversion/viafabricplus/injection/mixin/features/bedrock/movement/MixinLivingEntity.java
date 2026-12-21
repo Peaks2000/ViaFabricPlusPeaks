@@ -81,7 +81,7 @@ public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
         if ((input.x == 0D && input.z == 0D) || !((Object) this instanceof LocalPlayer player) || !ProtocolTranslator.isBedrock()) {
             return input;
         }
-        if (BedrockTerrain.sneakingOnGround(player)) {
+        if (BedrockTerrain.slowingForSneak(player)) {
             return BedrockTerrain.horizontalInput(input, player.getAttributeValue(Attributes.SNEAKING_SPEED));
         }
         if (input.x != 0D && input.z != 0D && !player.isPassenger() && !player.isInWater() && !player.isInLava()

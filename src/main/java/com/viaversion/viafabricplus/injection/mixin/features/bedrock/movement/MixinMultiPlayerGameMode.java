@@ -10,6 +10,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.util.bedrock.BedrockAddonBlockRender;
+import com.viaversion.viafabricplus.util.bedrock.BedrockTerrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -64,29 +65,41 @@ public abstract class MixinMultiPlayerGameMode {
     protected abstract boolean sameDestroyTarget(BlockPos pos);
 
     @Unique
-    private boolean viaFabricPlus$deferredEdge;
+    private int viaFabricPlus$deferredTicks;
 
     @Unique
     private BlockPos viaFabricPlus$finishingBreak;
 
     @Inject(method = "continueDestroyBlock", at = @At("HEAD"), cancellable = true)
     private void debounceBedrockMiningEdge(final BlockPos pos, final Direction direction, final CallbackInfoReturnable<Boolean> cir) {
-        final boolean deferred = this.viaFabricPlus$deferredEdge;
-        this.viaFabricPlus$deferredEdge = false;
+        final int deferred = this.viaFabricPlus$deferredTicks;
+        this.viaFabricPlus$deferredTicks = 0;
         final LocalPlayer player = this.minecraft.player;
-        if (deferred || !this.isDestroying || this.destroyBlockPos.distManhattan(pos) != 1
+        if (!this.isDestroying || this.destroyBlockPos.distManhattan(pos) != 1
             || !this.viaFabricPlus$canPauseBreak(player)) {
             return;
         }
-        // Briefly crossing a block edge is common while strafing or just before the final hit.
-        // Pause without mining either target. A sustained switch proceeds next tick.
+        // A crouched strafe can carry the crosshair just over the seam for several
+        // ticks. Pause local progress and keep the existing server break until aim returns.
         final var keys = player.input.keyPresses;
+        if (player.isCrouching() && keys.left() != keys.right() && this.minecraft.options.keyAttack.isDown()
+            && this.minecraft.hitResult instanceof BlockHitResult hit && pos.equals(hit.getBlockPos())
+            && BedrockTerrain.crossedMiningSeam(this.destroyBlockPos, hit)) {
+            if (deferred < 10) {
+                this.viaFabricPlus$deferredTicks = deferred + 1;
+                cir.setReturnValue(false);
+            }
+            return;
+        }
+        if (deferred > 0) {
+            return;
+        }
         // When crouched above a seam, even the change in eye height can
         // move the cursor onto the next top face for one tick.
         final boolean crouchedAbove = player.isCrouching() && direction == Direction.UP
             && this.destroyBlockPos.getY() == pos.getY() && pos.getY() + 1D <= player.getY() + 1E-5D;
         if (crouchedAbove || keys.left() != keys.right() || this.destroyProgress >= 0.8F) {
-            this.viaFabricPlus$deferredEdge = true;
+            this.viaFabricPlus$deferredTicks = 1;
             cir.setReturnValue(false);
         }
     }
@@ -116,13 +129,13 @@ public abstract class MixinMultiPlayerGameMode {
 
     @Inject(method = "stopDestroyBlock", at = @At("HEAD"), cancellable = true)
     private void pauseBriefBedrockMiss(final CallbackInfo ci) {
-        // A miss reaches stopDestroyBlock directly. Share the one-tick allowance with
-        // adjacent targets, and always honour a real release or a switch to an entity.
-        if (!this.viaFabricPlus$deferredEdge && this.destroyProgress >= 0.8F
+        // A miss reaches stopDestroyBlock directly. Do not extend an existing
+        // pause. Always honour a real release or a switch to an entity.
+        if (this.viaFabricPlus$deferredTicks == 0 && this.destroyProgress >= 0.8F
             && this.minecraft.options.keyAttack.isDown() && this.minecraft.gui.screen() == null
             && this.minecraft.hitResult != null && this.minecraft.hitResult.getType() == HitResult.Type.MISS
             && this.viaFabricPlus$canPauseBreak(this.minecraft.player)) {
-            this.viaFabricPlus$deferredEdge = true;
+            this.viaFabricPlus$deferredTicks = 1;
             ci.cancel();
             return;
         }
@@ -136,7 +149,7 @@ public abstract class MixinMultiPlayerGameMode {
 
     @Unique
     private void viaFabricPlus$clearMiningState() {
-        this.viaFabricPlus$deferredEdge = false;
+        this.viaFabricPlus$deferredTicks = 0;
         if (this.viaFabricPlus$finishingBreak != null && this.minecraft.player != null && this.minecraft.level != null) {
             this.minecraft.level.destroyBlockProgress(this.minecraft.player.getId(), this.viaFabricPlus$finishingBreak, -1);
         }

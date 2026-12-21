@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -34,6 +35,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MinecraftTestBootstrap.class)
 public final class BedrockTerrainTest {
+
+    @Test
+    public void rainStopsAtTheHigherOfTheNetworkSurfaceAndSolidRoof() {
+        assertEquals(-37, BedrockTerrain.rainSurface(-65, -36));
+        assertEquals(246, BedrockTerrain.rainSurface(240, 247));
+        assertEquals(247, BedrockTerrain.rainSurface(247, 245));
+        assertEquals(240, BedrockTerrain.rainSurface(240, Integer.MIN_VALUE));
+    }
+
+    @Test
+    public void miningSeamIncludesOnlyNearbySidewaysFaceChanges() {
+        final BlockPos target = new BlockPos(-3, 64, 8);
+        final Vec3 side = new Vec3(-3, 64.5, 7.9);
+        assertTrue(BedrockTerrain.crossedMiningSeam(target, new BlockHitResult(side, Direction.WEST, target.north(), false)));
+        assertTrue(BedrockTerrain.crossedMiningSeam(target, new BlockHitResult(new Vec3(-1.75, 65, 8.5), Direction.UP, target.east(), false)));
+        assertFalse(BedrockTerrain.crossedMiningSeam(target, new BlockHitResult(new Vec3(-1.7, 65, 8.5), Direction.UP, target.east(), false)));
+        assertFalse(BedrockTerrain.crossedMiningSeam(target, new BlockHitResult(side, Direction.SOUTH, target.north(), false)));
+        assertFalse(BedrockTerrain.crossedMiningSeam(target, new BlockHitResult(side, Direction.WEST, target.above(), false)));
+        assertFalse(BedrockTerrain.crossedMiningSeam(target, new BlockHitResult(side, Direction.WEST, target, false)));
+        assertFalse(BedrockTerrain.crossedMiningSeam(target, BlockHitResult.miss(side, Direction.WEST, target.north())));
+    }
 
     @Test
     public void waterInterpolationExcludesTeleportsImpulsesAndLargeCorrections() {

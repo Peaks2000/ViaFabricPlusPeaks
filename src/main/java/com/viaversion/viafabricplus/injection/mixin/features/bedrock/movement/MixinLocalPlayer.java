@@ -182,7 +182,7 @@ public abstract class MixinLocalPlayer {
         if (!ProtocolTranslator.isBedrock()) {
             return this.isSprintingPossible(allowedInShallowWater);
         }
-        return !BedrockTerrain.sneakingOnGround(instance)
+        return !BedrockTerrain.slowingForSneak(instance)
             && this.isSprintingPossible(allowedInShallowWater || instance.isSwimming() || instance.onGround());
     }
 

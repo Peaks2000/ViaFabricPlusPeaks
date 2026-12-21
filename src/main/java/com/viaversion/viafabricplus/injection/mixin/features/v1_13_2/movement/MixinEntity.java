@@ -23,6 +23,7 @@ package com.viaversion.viafabricplus.injection.mixin.features.v1_13_2.movement;
 
 import com.google.common.collect.ImmutableList;
 import com.viaversion.viafabricplus.ViaFabricPlus;
+import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -44,7 +45,8 @@ public abstract class MixinEntity {
 
     @Redirect(method = {"collideWithShapes(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/List;)Lnet/minecraft/world/phys/Vec3;", "checkInsideBlocks(Ljava/util/List;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;)V"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/core/Direction;axisStepOrder(Lnet/minecraft/world/phys/Vec3;)Lcom/google/common/collect/ImmutableList;"))
     private static ImmutableList<Direction.Axis> alwaysSortYXZ(Vec3 movement) {
-        if (ViaFabricPlus.api().targetVersion().olderThanOrEqualTo(ProtocolVersion.v1_13_2)) {
+        // Bedrock clips X before Z even when Z is the longer stride around a corner.
+        if (ProtocolTranslator.isBedrock() || ViaFabricPlus.api().targetVersion().olderThanOrEqualTo(ProtocolVersion.v1_13_2)) {
             return Direction.YXZ_AXIS_ORDER;
         } else {
             return Direction.axisStepOrder(movement);
