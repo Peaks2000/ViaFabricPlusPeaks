@@ -27,6 +27,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -45,6 +46,35 @@ public final class BedrockBridge {
 
     public static boolean plainTowerBlock(final Block block) {
         return block.getClass() == Block.class || block.getClass() == RotatedPillarBlock.class || block == Blocks.NETHERRACK;
+    }
+
+    public static boolean towerCell(final BlockState state) {
+        return state.isAir() || (state.canBeReplaced() && (state.is(Blocks.CRIMSON_ROOTS)
+            || state.is(Blocks.WARPED_ROOTS) || state.is(Blocks.NETHER_SPROUTS) || state.is(Blocks.SHORT_GRASS)));
+    }
+
+    // A downward ray beside a stem can alternate between the floor and the
+    // wall at the player's knees. Only keep the takeoff face for that column.
+    public static boolean wallAboveFloor(final BlockHitResult hit, final BlockPos support, final AABB body) {
+        final Direction face = hit.getDirection();
+        if (hit.getType() != BlockHitResult.Type.BLOCK || face.getAxis().isVertical()) return false;
+        final BlockPos cell = hit.getBlockPos().relative(face);
+        if (cell.getX() != support.getX() || cell.getZ() != support.getZ()
+            || cell.getY() <= support.getY() || cell.getY() > support.getY() + 3) return false;
+        final double gap = switch (face) {
+            case WEST -> hit.getBlockPos().getX() - body.maxX;
+            case EAST -> body.minX - hit.getBlockPos().getX() - 1D;
+            case NORTH -> hit.getBlockPos().getZ() - body.maxZ;
+            case SOUTH -> body.minZ - hit.getBlockPos().getZ() - 1D;
+            default -> Double.NaN;
+        };
+        return gap >= -1E-5D && gap <= 0.02D;
+    }
+
+    public static boolean aboveTakeoff(final BlockPos support, final Vec3 feet, final int age, final float pitch) {
+        final double rise = feet.y - support.getY() - 1D;
+        return age >= 0 && age <= 12 && pitch >= 75F && rise >= -1E-5D && rise <= 1.26D
+            && Math.floor(feet.x) == support.getX() && Math.floor(feet.z) == support.getZ();
     }
 
     // Bedrock deny blocks map to polished andesite. The mapping is lossy,

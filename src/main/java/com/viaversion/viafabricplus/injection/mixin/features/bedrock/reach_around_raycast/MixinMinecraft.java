@@ -28,12 +28,15 @@ import com.viaversion.viafabricplus.util.bedrock.BedrockBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -75,8 +78,9 @@ public abstract class MixinMinecraft {
         final LocalPlayer player = game.player;
         if (player == null || player != this.getCameraEntity() || !game.options.keyUse.isDown() || !game.options.keyJump.isDown()
             || player.isPassenger() || player.getAbilities().flying || player.hasInfiniteMaterials()
-            || !BedrockBridge.straightDown(player.getXRot(), player.getDeltaMovement())
             || !(player.getMainHandItem().getItem() instanceof BlockItem item)
+            || !(BedrockBridge.straightDown(player.getXRot(), player.getDeltaMovement())
+                || player.getXRot() >= 75F && player.getDeltaMovement().horizontalDistanceSqr() < 1E-6D && BedrockBridge.plainTowerBlock(item.getBlock()))
             || (!player.getOffhandItem().isEmpty() && !player.getOffhandItem().is(Items.SHIELD))
             || !(game.hitResult instanceof BlockHitResult hit) || !ProtocolTranslator.isBedrock()
             || !hit.getBlockPos().above().equals(player.blockPosition())
@@ -110,6 +114,39 @@ public abstract class MixinMinecraft {
         }
     }
 
+    @Unique
+    private BlockHitResult viaFabricPlus$towerHit(final LocalPlayer player, final BlockHitResult hit) {
+        final Minecraft game = (Minecraft) (Object) this;
+        final BlockPos floor = this.viaFabricPlus$jumpSupport;
+        if (floor == null || !game.options.keyJump.isDown() || !game.options.keyUse.isDown() || game.options.keyAttack.isDown()
+            || !BedrockBridge.aboveTakeoff(floor, player.position(), player.tickCount - this.viaFabricPlus$groundTick, player.getXRot())
+            || player.getAbilities().flying || player.hasInfiniteMaterials() || player.isFallFlying() || !player.mayBuild()
+            || player.isInWater() || player.isInLava() || player.onClimbable()
+            || !(player.getMainHandItem().getItem() instanceof BlockItem item) || !BedrockBridge.plainTowerBlock(item.getBlock())
+            || (!player.getOffhandItem().isEmpty() && !player.getOffhandItem().is(Items.SHIELD))) return hit;
+
+        final var level = player.level();
+        final var target = floor.above();
+        final var cell = level.getBlockState(target);
+        // During descent the new floor can already exist before onGround updates
+        // the takeoff position. Keep the repeat on its top for waitForClearance.
+        final boolean landed = cell.is(item.getBlock()) && cell.isCollisionShapeFullBlock(level, target)
+            && player.getY() >= target.getY() + 1D;
+        if (!landed && !BedrockBridge.towerCell(cell)) return hit;
+        final var clicked = level.getBlockState(hit.getBlockPos());
+        final boolean plant = !landed && !cell.isAir() && target.equals(hit.getBlockPos());
+        if (!plant && (!BedrockBridge.wallAboveFloor(hit, floor, player.getBoundingBox())
+            || !BedrockBridge.plainTowerBlock(clicked.getBlock()) || !clicked.isCollisionShapeFullBlock(level, hit.getBlockPos()))) return hit;
+
+        final var support = level.getBlockState(floor);
+        if ((!BedrockBridge.plainTowerBlock(support.getBlock()) && !support.is(Blocks.CRIMSON_NYLIUM) && !support.is(Blocks.WARPED_NYLIUM))
+            || !support.isCollisionShapeFullBlock(level, floor)) return hit;
+        final BlockPos top = landed ? target : floor;
+        final Vec3 contact = new Vec3(player.getX(), top.getY() + 1D, player.getZ());
+        if (player.getEyePosition().distanceToSqr(contact) > player.blockInteractionRange() * player.blockInteractionRange()) return hit;
+        return new BlockHitResult(contact, Direction.UP, top, false);
+    }
+
     @ModifyExpressionValue(method = "pick(F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;raycastHitResult(FLnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/HitResult;"))
     private HitResult bedrockReachAroundRaycast(HitResult hitResult) {
         this.viaFabricPlus$bridgeHit = null;
@@ -125,6 +162,10 @@ public abstract class MixinMinecraft {
         if (entity.onGround()) {
             this.viaFabricPlus$jumpSupport = entity.mainSupportingBlockPos.orElseGet(entity::getOnPosLegacy);
             this.viaFabricPlus$groundTick = entity.tickCount;
+        }
+        if (hitResult.getType() == HitResult.Type.BLOCK && hitResult instanceof BlockHitResult hit
+            && entity instanceof LocalPlayer player && player == ((Minecraft) (Object) this).player) {
+            return this.viaFabricPlus$towerHit(player, hit);
         }
         if (entity.getXRot() < 45 || hitResult.getType() != HitResult.Type.MISS) return hitResult;
 

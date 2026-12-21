@@ -281,7 +281,7 @@ public abstract class MixinMultiPlayerGameMode {
             final var predictions = this.minecraft.level.getBlockStatePredictionHandler();
             final var tower = ((IBlockStatePredictionHandler) predictions).viaFabricPlus$tower();
             if ((above.equals(player.blockPosition().below()) || tower.retryAbove(above, player.position()))
-                && player.level().getBlockState(above).isAir()
+                && BedrockBridge.towerCell(player.level().getBlockState(above))
                 && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(player.level(), above)) {
                 final BlockPos support = context.getClickedPos();
                 if (predictions.isPredicting() && player.getDeltaMovement().y >= 0D
@@ -315,7 +315,8 @@ public abstract class MixinMultiPlayerGameMode {
         // ticks behind the host. Use the normal local block and item prediction
         // for a vertical stack of ordinary solid blocks, including its rollback.
         return BedrockBridge.plainTowerBlock(item.getBlock()) && this.minecraft.options.keyUse.isDown()
-            && BedrockBridge.straightDown(player.getXRot(), player.getDeltaMovement())
+            && (BedrockBridge.straightDown(player.getXRot(), player.getDeltaMovement())
+                || player.horizontalCollision && player.getXRot() >= 75F)
             && player.mayBuild() && !player.isPassenger() && !player.getAbilities().flying
             && !player.isInWater() && !player.isInLava() && !player.onClimbable() && !player.isFallFlying()
             && !BedrockBridge.mayHaveDenyBlock(player.level().getChunkAt(support), support);
