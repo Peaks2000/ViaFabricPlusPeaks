@@ -58,13 +58,25 @@ public final class BedrockBridge {
             if (this.sequence > 0 && through >= this.sequence) this.sequence = 0;
         }
 
-        public @Nullable BlockPos awaitingFloor(final int now) {
-            if (!this.confirmed && (now < this.tick || now - this.tick > 10) && this.sequence == 0) this.target = null;
+        public @Nullable BlockPos awaitingFloor(final int now, final BlockPos feet) {
+            // If the old floor caught the player, a full jump back onto it
+            // takes twelve ticks. Keep the extra two only in the target cell.
+            final int timeout = feet.equals(this.target) ? 12 : 10;
+            if (!this.confirmed && (now < this.tick || now - this.tick > timeout) && this.sequence == 0) this.target = null;
             return this.confirmed || this.sequence > 0 ? null : this.target;
         }
 
         public void confirm() {
             this.confirmed = this.target != null && this.sequence == 0;
+        }
+
+        // A delayed first floor can arrive after landing on the old floor,
+        // or even on the first tick of the next jump. Resolve only the cell
+        // we just confirmed, leaving normal step height unchanged.
+        public double landingDepth(final Vec3 feet, final Vec3 motion) {
+            if (!this.confirmed || motion.horizontalDistanceSqr() >= 1E-6D
+                || !this.target.equals(BlockPos.containing(feet))) return 0D;
+            return this.target.getY() + 1D - feet.y;
         }
 
         public boolean canPredict(final BlockPos support, final int now) {

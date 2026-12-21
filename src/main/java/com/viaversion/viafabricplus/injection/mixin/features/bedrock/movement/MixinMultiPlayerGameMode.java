@@ -238,19 +238,23 @@ public abstract class MixinMultiPlayerGameMode {
         final LocalPlayer player = this.minecraft.player;
         if (player == null || this.minecraft.level == null || !ProtocolTranslator.isBedrock()) return;
         final BedrockBridge.Tower tower = ((IBlockStatePredictionHandler) this.minecraft.level.getBlockStatePredictionHandler()).viaFabricPlus$tower();
-        final BlockPos support = tower.awaitingFloor(player.tickCount);
+        final BlockPos support = tower.awaitingFloor(player.tickCount, player.blockPosition());
         if (support == null) return;
         final BlockState state = player.level().getBlockState(support);
         if (!state.isCollisionShapeFullBlock(player.level(), support)) return;
         tower.confirm();
 
-        // If the confirmed floor arrived just after contact, resolve
-        // shallow penetration vertically before Java pushes us out sideways.
-        final double depth = support.getY() + 1D - player.getY();
-        if (depth > 0D && depth <= player.maxUpStep() && player.getDeltaMovement().y < 0D
-            && support.equals(player.blockPosition()) && !player.isPassenger()
-            && player.level().noCollision(player, player.getBoundingBox().move(0, depth, 0))) {
+        // The player already cleared this block when placing it. A normal
+        // step-height limit can leave the legs inside it and trigger Java's
+        // sideways escape impulse before the next movement tick.
+        final double depth = tower.landingDepth(player.position(), player.getDeltaMovement());
+        if (depth > 0D && !player.isPassenger() && !player.noPhysics && !player.getAbilities().flying
+            && !player.isFallFlying() && !player.isInWater() && !player.isInLava() && !player.onClimbable()
+            && player.level().noCollision(player, player.getBoundingBox().move(0D, depth, 0D))) {
             player.setPos(player.getX(), support.getY() + 1D, player.getZ());
+            // A descending player has landed on this full collision shape.
+            // Let vanilla process held jump with its existing cooldown.
+            if (player.getDeltaMovement().y < 0D) player.setOnGround(true);
         }
     }
 

@@ -117,7 +117,7 @@ public final class BedrockTerrainTest {
         assertFalse(tower.canPredict(origin, 3));
         tower.placed(origin.above(), 3, 0);
         assertFalse(tower.canPredict(origin.above(), 9));
-        assertEquals(origin.above(), tower.awaitingFloor(10));
+        assertEquals(origin.above(), tower.awaitingFloor(10, origin.above(2)));
         tower.confirm();
         for (int i = 1; i <= 8; i++) {
             final int tick = 3 + i * 10;
@@ -129,13 +129,64 @@ public final class BedrockTerrainTest {
             tower.acknowledged(i + 9);
             assertTrue(tower.pendingAt(next));
             assertFalse(tower.canPredict(next, tick + 5));
-            assertEquals(null, tower.awaitingFloor(tick + 5));
+            assertEquals(null, tower.awaitingFloor(tick + 5, next.above()));
             tower.acknowledged(i + 10);
             assertFalse(tower.pendingAt(next));
-            assertEquals(next, tower.awaitingFloor(tick + 7));
+            assertEquals(next, tower.awaitingFloor(tick + 7, next.above()));
             tower.confirm();
         }
         assertFalse(tower.canPredict(origin.above(9), 105));
+    }
+
+    @Test
+    public void lateTowerFloorCatchesDescentLandingAndRepeatJump() {
+        final var floor = new BlockPos(8, 247, 8);
+        // Held jump and use at 330-410 ms RTT. The first floor arrived on
+        // ticks 12, 13 and 14 respectively, after the normal step window.
+        final double[] feet = {247.12131209932826D, 247D, 247.41999998688698D};
+        final double[] velocities = {-0.4448D, -0.0784D, 0.3332D};
+        for (int i = 0; i < feet.length; i++) {
+            final var tower = new BedrockBridge.Tower();
+            final Vec3 pos = new Vec3(8.5D, feet[i], 8.5D);
+            final Vec3 motion = new Vec3(0D, velocities[i], 0D);
+            tower.placed(floor, 4, 0);
+            assertEquals(0D, tower.landingDepth(pos, motion));
+            assertEquals(floor, tower.awaitingFloor(12 + i, floor));
+            tower.confirm();
+            assertEquals(248D, feet[i] + tower.landingDepth(pos, motion));
+            assertEquals(null, tower.awaitingFloor(13 + i, floor));
+        }
+    }
+
+    @Test
+    public void towerLandingRequiresConfirmedStationaryContactInTheSameCell() {
+        final var tower = new BedrockBridge.Tower();
+        final BlockPos floor = new BlockPos(-1, -21, 2);
+        final Vec3 pos = Vec3.atCenterOf(floor);
+        tower.placed(floor, 4, 17);
+        tower.confirm();
+        assertEquals(0D, tower.landingDepth(pos, Vec3.ZERO));
+        tower.acknowledged(17);
+        assertEquals(0D, tower.landingDepth(pos, Vec3.ZERO));
+        tower.confirm();
+        assertEquals(0.5D, tower.landingDepth(pos, Vec3.ZERO));
+        assertEquals(0D, tower.landingDepth(pos.add(0.5D, 0D, 0D), Vec3.ZERO));
+        assertEquals(0D, tower.landingDepth(pos.add(0D, 0D, -0.51D), Vec3.ZERO));
+        assertEquals(0D, tower.landingDepth(pos.add(0D, -0.51D, 0D), Vec3.ZERO));
+        assertEquals(0D, tower.landingDepth(pos.add(0D, 0.5D, 0D), Vec3.ZERO));
+        assertEquals(0D, tower.landingDepth(pos, new Vec3(0D, -0.3D, 0.1D)));
+    }
+
+    @Test
+    public void delayedFloorExpiresAfterOneJumpEvenWhenStandingInsideTheTarget() {
+        final var tower = new BedrockBridge.Tower();
+        final BlockPos floor = new BlockPos(8, 247, 8);
+        tower.placed(floor, 4, 0);
+        assertEquals(floor, tower.awaitingFloor(15, floor));
+        assertEquals(floor, tower.awaitingFloor(16, floor));
+        assertEquals(null, tower.awaitingFloor(17, floor));
+        tower.confirm();
+        assertFalse(tower.canPredict(floor, 18));
     }
 
     @Test
@@ -143,10 +194,10 @@ public final class BedrockTerrainTest {
         final BlockPos cell = new BlockPos(-4, -21, 11);
         final var tower = new BedrockBridge.Tower();
         tower.placed(cell, 1, 0);
-        assertEquals(null, tower.awaitingFloor(12));
+        assertEquals(null, tower.awaitingFloor(12, cell.above()));
         assertFalse(tower.canPredict(cell, 12));
         tower.placed(cell, 13, 0);
-        assertEquals(cell, tower.awaitingFloor(18));
+        assertEquals(cell, tower.awaitingFloor(18, cell.above()));
         tower.confirm();
         assertTrue(tower.canPredict(cell, 23));
         tower.placed(cell.above(), 23, 42);
