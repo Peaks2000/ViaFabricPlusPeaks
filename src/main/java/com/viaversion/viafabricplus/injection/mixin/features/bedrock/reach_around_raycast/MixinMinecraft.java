@@ -79,14 +79,29 @@ public abstract class MixinMinecraft {
         if (player == null || player != this.getCameraEntity() || !game.options.keyUse.isDown() || !game.options.keyJump.isDown()
             || player.isPassenger() || player.getAbilities().flying || player.hasInfiniteMaterials()
             || !(player.getMainHandItem().getItem() instanceof BlockItem item)
-            || !(BedrockBridge.straightDown(player.getXRot(), player.getDeltaMovement())
-                || player.getXRot() >= 75F && player.getDeltaMovement().horizontalDistanceSqr() < 1E-6D && BedrockBridge.plainTowerBlock(item.getBlock()))
             || (!player.getOffhandItem().isEmpty() && !player.getOffhandItem().is(Items.SHIELD))
-            || !(game.hitResult instanceof BlockHitResult hit) || !ProtocolTranslator.isBedrock()
+            || !(game.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
+            || !ProtocolTranslator.isBedrock()) return;
+
+        final var level = player.level();
+        final boolean plain = BedrockBridge.plainTowerBlock(item.getBlock());
+        // Just before wall contact, the ray may hit the side while the target
+        // still intersects our feet. A failed use can reach Bedrock after we
+        // clear the cell and race the actual placement on the following tick.
+        if (plain && BedrockBridge.occupiedWallTarget(hit, player.getBoundingBox(), player.getXRot())) {
+            final var wall = level.getBlockState(hit.getBlockPos());
+            final BlockPos target = hit.getBlockPos().relative(hit.getDirection());
+            if (BedrockBridge.plainTowerBlock(wall.getBlock()) && wall.isCollisionShapeFullBlock(level, hit.getBlockPos())
+                && BedrockBridge.towerCell(level.getBlockState(target))
+                && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(level, target)) {
+                ci.cancel();
+            }
+            return;
+        }
+        if (player.getDeltaMovement().horizontalDistanceSqr() >= 1E-6D || player.getXRot() < (plain ? 75F : 85F)
             || !hit.getBlockPos().above().equals(player.blockPosition())
             || !BedrockBridge.waitForClearance(hit, player.getBoundingBox(), player.getDeltaMovement().y)) return;
 
-        final var level = player.level();
         final var support = level.getBlockState(hit.getBlockPos());
         if (BedrockBridge.plainTowerBlock(support.getBlock()) && support.isCollisionShapeFullBlock(level, hit.getBlockPos())
             && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(level, player.blockPosition())) {
