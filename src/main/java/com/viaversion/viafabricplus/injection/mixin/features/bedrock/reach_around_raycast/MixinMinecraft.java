@@ -30,6 +30,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -64,6 +66,30 @@ public abstract class MixinMinecraft {
 
     @Unique
     private @Nullable BlockPos viaFabricPlus$heldSupport;
+
+    // A fresh click bypasses the held-use delay check. On plain terrain,
+    // avoid starting a four-tick cooldown for a placement inside our feet.
+    // The held-use path will retry as soon as there is space.
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
+    private void waitForFirstTowerJump(final CallbackInfo ci) {
+        final Minecraft game = (Minecraft) (Object) this;
+        final LocalPlayer player = game.player;
+        if (player == null || player != this.getCameraEntity() || !game.options.keyUse.isDown() || !game.options.keyJump.isDown()
+            || player.isPassenger() || player.getAbilities().flying || player.hasInfiniteMaterials()
+            || !BedrockBridge.straightDown(player.getXRot(), player.getDeltaMovement())
+            || !(player.getMainHandItem().getItem() instanceof BlockItem item) || !player.getOffhandItem().isEmpty()
+            || !(game.hitResult instanceof BlockHitResult hit) || !ProtocolTranslator.isBedrock()
+            || !hit.getBlockPos().above().equals(player.blockPosition())
+            || !BedrockBridge.waitForClearance(hit, player.getBoundingBox(), player.getDeltaMovement().y)) return;
+
+        final var level = player.level();
+        final var support = level.getBlockState(hit.getBlockPos());
+        final var type = support.getBlock().getClass();
+        if ((type == Block.class || type == RotatedPillarBlock.class) && support.isCollisionShapeFullBlock(level, hit.getBlockPos())
+            && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(level, player.blockPosition())) {
+            ci.cancel();
+        }
+    }
 
     @Inject(method = "startUseItem", at = @At("RETURN"))
     private void recordHeldSupport(final CallbackInfo ci) {

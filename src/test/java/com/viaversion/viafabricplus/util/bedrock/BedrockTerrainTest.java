@@ -64,6 +64,53 @@ public final class BedrockTerrainTest {
     }
 
     @Test
+    public void towerCameraEasesConfirmedTakeoffAndCatchesUpBeforePlacement() {
+        final var tower = new BedrockBridge.Tower();
+        final BlockPos floor = new BlockPos(8, 247, 8);
+        tower.placed(floor, 4, 0);
+        assertEquals(248.21, tower.cameraY(floor, 11, 248.21, 0, 0.42, 0.5F));
+        tower.confirm();
+        final double[] heights = {0, 0.42, 0.7532, 1.00133598};
+        double previous = 248D;
+        double lastRise = 0D;
+        for (int tick = 1; tick < heights.length; tick++) {
+            final double rise = heights[tick] - heights[tick - 1];
+            for (int frame = 0; frame <= 100; frame++) {
+                final float partial = frame / 100F;
+                final double vanilla = 248D + heights[tick - 1] + rise * partial;
+                final double camera = tower.cameraY(floor, 10 + tick, vanilla, lastRise, rise, partial);
+                if (frame == 0) assertEquals(previous, camera, 1E-8);
+                if (tick == 1 && frame == 50) assertTrue(camera < 248.1);
+                assertTrue(camera >= previous - 1E-8 && camera <= vanilla && vanilla - camera < 0.16);
+                previous = camera;
+            }
+            lastRise = rise;
+        }
+        assertEquals(249.00133598D, previous, 1E-8);
+        assertEquals(248.21, tower.cameraY(floor.east(), 11, 248.21, 0, 0.42, 0.5F));
+        assertEquals(248.21, tower.cameraY(floor, 15, 248.21, 0, 0.42, 0.5F));
+        assertEquals(248.21, tower.cameraY(floor, 11, 248.21, 0, -0.2, 0.5F));
+        assertEquals(248.21, tower.cameraY(floor, 11, 248.21, 0, 2, 0.5F));
+        tower.placed(floor.above(), 14, 2);
+        assertEquals(249.21, tower.cameraY(floor.above(), 21, 249.21, 0, 0.42, 0.5F));
+    }
+
+    @Test
+    public void heldTowerWaitsForTheFirstClearTickAndExcludesBridging() {
+        final BlockPos support = new BlockPos(8, 246, 8);
+        final BlockHitResult top = BedrockBridge.faceHit(support, Direction.UP);
+        final AABB body = new AABB(8.2, 247, 8.2, 8.8, 248.8, 8.8);
+        final double[] heights = {0, 0.42, 0.7532, 1.00133598};
+        for (int tick = 0; tick < heights.length; tick++) {
+            assertEquals(tick < 3, BedrockBridge.waitForClearance(top, body.move(0, heights[tick], 0), 0.16));
+        }
+        assertTrue(BedrockBridge.straightDown(90F, new Vec3(0, 0.42, 0)));
+        assertFalse(BedrockBridge.straightDown(61F, Vec3.ZERO));
+        assertFalse(BedrockBridge.straightDown(90F, new Vec3(0.1, 0, 0)));
+        assertFalse(BedrockBridge.straightDown(90F, new Vec3(0, 0, -0.1)));
+    }
+
+    @Test
     public void towerNeedsARealFirstFloorAndOneAcknowledgementPerBlock() {
         final var tower = new BedrockBridge.Tower();
         final BlockPos origin = new BlockPos(8, 246, 8);

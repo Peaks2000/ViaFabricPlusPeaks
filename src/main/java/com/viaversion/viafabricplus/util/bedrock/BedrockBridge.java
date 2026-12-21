@@ -71,6 +71,21 @@ public final class BedrockBridge {
             return this.confirmed && support.equals(this.target) && now > this.tick && now - this.tick <= 16;
         }
 
+        // Ease the camera out of the stationary landing tick. Blend the
+        // previous and current rise over half a tick, fading back to vanilla
+        // before the next placement. This never changes the player or raycast.
+        public double cameraY(final BlockPos column, final int now, final double y, final double previousRise, final double rise, final float partial) {
+            if (!this.confirmed || now <= this.tick || now - this.tick > 10
+                || column.getX() != this.target.getX() || column.getZ() != this.target.getZ()
+                || rise <= 0D || rise > 0.43D || previousRise < 0D || previousRise > 0.43D) return y;
+            final double height = y - (this.target.getY() + 1D);
+            if (height < 0D || height >= 1D) return y;
+            final double remaining = 1D - partial;
+            final double lag = previousRise * remaining * remaining + rise * partial * (2D - partial);
+            final double fade = (1D - height) * (1D - height) * (1D + 2D * height);
+            return y - 0.5D * lag * fade;
+        }
+
         public boolean pendingAt(final BlockPos support) {
             return this.sequence > 0 && support.equals(this.target);
         }
@@ -101,6 +116,10 @@ public final class BedrockBridge {
         final double height = feet.y - origin.getY() - 1D;
         return height > 0D && height <= 1.26D
             && Math.abs(origin.getX() + 0.5D - feet.x) <= 3D && Math.abs(origin.getZ() + 0.5D - feet.z) <= 3D;
+    }
+
+    public static boolean straightDown(final float pitch, final Vec3 motion) {
+        return pitch >= 85F && motion.horizontalDistanceSqr() < 1E-6D;
     }
 
     // A held jump should only build under the feet on the way up. A late
