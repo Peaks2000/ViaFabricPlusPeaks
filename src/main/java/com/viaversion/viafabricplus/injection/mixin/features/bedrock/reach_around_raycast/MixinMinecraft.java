@@ -22,6 +22,7 @@
 package com.viaversion.viafabricplus.injection.mixin.features.bedrock.reach_around_raycast;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.viaversion.viafabricplus.injection.access.v26_2.IBlockStatePredictionHandler;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.util.bedrock.BedrockBridge;
 import net.minecraft.client.Minecraft;
@@ -29,6 +30,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
@@ -36,6 +38,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraft {
@@ -52,18 +56,71 @@ public abstract class MixinMinecraft {
     @Unique
     private int viaFabricPlus$lastBridgeTick;
 
+    @Unique
+    private BlockPos viaFabricPlus$jumpSupport;
+
+    @Unique
+    private int viaFabricPlus$groundTick;
+
+    @Unique
+    private @Nullable BlockPos viaFabricPlus$heldSupport;
+
+    @Inject(method = "startUseItem", at = @At("RETURN"))
+    private void recordHeldSupport(final CallbackInfo ci) {
+        final Minecraft game = (Minecraft) (Object) this;
+        this.viaFabricPlus$heldSupport = null;
+        if (game.player == null || game.level == null || !game.options.keyUse.isDown()
+            || !(game.player.getMainHandItem().getItem() instanceof BlockItem item)
+            || !(game.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
+            || !(game.options.keyJump.isDown() || hit == this.viaFabricPlus$bridgeHit) || !ProtocolTranslator.isBedrock()) return;
+
+        final var predictions = game.level.getBlockStatePredictionHandler();
+        final BlockPos target = ((IBlockStatePredictionHandler) predictions).viaFabricPlus$firstChangedBlock(predictions.currentSequence());
+        if (target != null && target.equals(hit.getBlockPos().relative(hit.getDirection()))
+            && game.level.getBlockState(target).is(item.getBlock())) {
+            this.viaFabricPlus$heldSupport = target;
+        }
+    }
+
     @ModifyExpressionValue(method = "pick(F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;raycastHitResult(FLnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/HitResult;"))
     private HitResult bedrockReachAroundRaycast(HitResult hitResult) {
         this.viaFabricPlus$bridgeHit = null;
-        if (hitResult.getType() != HitResult.Type.MISS || !ProtocolTranslator.isBedrock()) return hitResult;
+        if (!((Minecraft) (Object) this).options.keyUse.isDown()) {
+            this.viaFabricPlus$heldSupport = null;
+        }
+        if (!ProtocolTranslator.isBedrock()) return hitResult;
         final Entity entity = this.getCameraEntity();
-        if (entity == null || !entity.isAlive() || !entity.onGround() || entity.isPassenger() || entity.getXRot() < 45) {
+        if (entity == null || !entity.isAlive() || entity.isPassenger()) {
             return hitResult;
         }
 
+        if (entity.onGround()) {
+            this.viaFabricPlus$jumpSupport = entity.mainSupportingBlockPos.orElseGet(entity::getOnPosLegacy);
+            this.viaFabricPlus$groundTick = entity.tickCount;
+        }
+        if (entity.getXRot() < 45 || hitResult.getType() != HitResult.Type.MISS) return hitResult;
+
         // At a ledge the player's centre can already be over air while their feet still
         // overlap the last block. Use the collision support, including on diagonal edges.
-        BlockPos support = entity.mainSupportingBlockPos.orElseGet(entity::getOnPosLegacy);
+        BlockPos support = this.viaFabricPlus$jumpSupport;
+        if (!entity.onGround()) {
+            // During a forward jump the normal ray passes over the edge. Only
+            // extend the same ledge while directly above a real block.
+            if (!(entity instanceof LocalPlayer player) || !player.input.keyPresses.jump()
+                || !player.input.keyPresses.forward() || player.getAbilities().flying
+                || !((Minecraft) (Object) this).options.keyUse.isDown()
+                || !(player.getMainHandItem().getItem() instanceof BlockItem)
+                || !BedrockBridge.jumpingFromEdge(this.viaFabricPlus$jumpSupport, player.position(),
+                    player.tickCount - this.viaFabricPlus$groundTick)) return hitResult;
+            // Use the actual footprint, including the trailing edge of a
+            // higher step. Never use the cached takeoff block across a gap.
+            final AABB feet = player.getBoundingBox();
+            support = player.level().findSupportingBlock(player, new AABB(feet.minX, support.getY() + 0.99D, feet.minZ,
+                feet.maxX, feet.minY, feet.maxZ)).orElse(null);
+            if (support == null || support.getY() + 1D > feet.minY + 1E-5D
+                || !player.level().getBlockState(support.above()).isAir()
+                || !player.level().getBlockState(support.relative(player.getDirection())).isAir()) return hitResult;
+        }
         // The host can reject a placement just before pick(), one tick before the
         // cached support is recomputed. Only use a solid block still under the feet.
         final BlockHitResult last = this.viaFabricPlus$lastHeldBridge;
@@ -86,7 +143,23 @@ public abstract class MixinMinecraft {
         if (delay > 1 || !ProtocolTranslator.isBedrock()) return delay;
         final Minecraft game = (Minecraft) (Object) this;
         final LocalPlayer player = game.player;
-        if (player == null || player != this.getCameraEntity() || !(player.getMainHandItem().getItem() instanceof BlockItem)) return delay;
+        if (player == null || player != this.getCameraEntity() || !(player.getMainHandItem().getItem() instanceof BlockItem item)) return delay;
+
+        // A server rollback must not become an endless loop of landing on
+        // the same ghost block. Only suppress held repeats at that exact cell.
+        // A fresh click goes straight through startUseItem as usual.
+        final BlockPos last = this.viaFabricPlus$heldSupport;
+        if (last != null && game.hitResult instanceof BlockHitResult current
+            && current.getType() == HitResult.Type.BLOCK && current.getBlockPos().relative(current.getDirection()).equals(last)
+            && player.level().getBlockState(last).isAir()) {
+            return 1;
+        }
+        if (delay == 0 && game.options.keyJump.isDown() && !player.getAbilities().flying && !player.isPassenger()
+            && game.hitResult instanceof BlockHitResult current
+            && BedrockBridge.waitForClearance(current, player.getBoundingBox(), player.getDeltaMovement().y)
+            && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(player.level(), current.getBlockPos().above())) {
+            return 1;
+        }
 
         if (hit == null || game.hitResult != hit) {
             // After a setback the crosshair can land on top of the last bridge block.

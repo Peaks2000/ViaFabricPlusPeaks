@@ -958,6 +958,59 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void replacingTheClickedBlockWaitsForItsOwnUpdate() {
+        final var clicked = new BlockPosition(4, 88, -3);
+        final var adjacent = new BlockPosition(4, 89, -3);
+        final int[] hint = {12, 4, 88, -3, 764};
+        assertEquals(clicked, BlockPlacementPredictionTracker.placementTarget(hint, 12, clicked, adjacent));
+        assertEquals(adjacent, BlockPlacementPredictionTracker.placementTarget(hint, 13, clicked, adjacent));
+        assertEquals(adjacent, BlockPlacementPredictionTracker.placementTarget(null, 12, clicked, adjacent));
+        hint[4] = 0;
+        assertEquals(adjacent, BlockPlacementPredictionTracker.placementTarget(hint, 12, clicked, adjacent));
+    }
+
+    @Test
+    public void rejectingBridgeSupportReconcilesOnlyItsDescendantsBeforeAck() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var start = new BlockPosition(0, 64, 0);
+        final var ledge = new BlockPosition(1, 64, 0);
+        final var step = new BlockPosition(1, 65, 0);
+        final var end = new BlockPosition(2, 65, 0);
+        final var other = new BlockPosition(-1, 64, 0);
+        tracker.trackPlacement(1, start, ledge, 712, 0);
+        tracker.trackPlacement(2, ledge, step, 712, 2);
+        tracker.trackPlacement(3, step, end, 712, 3);
+        tracker.trackPlacement(4, start, other, 713, 4);
+        tracker.requestAcknowledgement(4);
+        assertTrue(tracker.resolveBlockUpdate(ledge, true));
+        assertEquals(7, tracker.predictedBlockState(end, 7, 7, 5));
+        assertEquals(1, tracker.pollAcknowledgement());
+        assertEquals(List.of(step, end), tracker.expire(6).resyncPositions());
+        assertEquals(3, tracker.pollAcknowledgement());
+        assertEquals(713, tracker.predictedBlockState(other, 7, 7, 6));
+        assertTrue(tracker.resolveBlockUpdate(other, false));
+        assertEquals(4, tracker.pollAcknowledgement());
+    }
+
+    @Test
+    public void supportTimeoutStopsAtAnIndependentlyConfirmedBlock() {
+        final var tracker = new BlockPlacementPredictionTracker(100);
+        final var start = new BlockPosition(0, 64, 0);
+        final var first = new BlockPosition(1, 64, 0);
+        final var second = new BlockPosition(2, 64, 0);
+        final var third = new BlockPosition(3, 64, 0);
+        final var fourth = new BlockPosition(4, 64, 0);
+        tracker.trackPlacement(1, start, first, 712, 0);
+        tracker.trackPlacement(2, first, second, 712, 10);
+        tracker.trackPlacement(3, second, third, 712, 20);
+        tracker.trackPlacement(4, third, fourth, 712, 30);
+        assertTrue(tracker.confirm(third, false));
+        assertEquals(7, tracker.predictedBlockState(second, 7, 7, 100));
+        assertEquals(List.of(start, first, second), tracker.expire(100).resyncPositions());
+        assertEquals(712, tracker.predictedBlockState(fourth, 7, 7, 100));
+    }
+
+    @Test
     public void rejectedBridgeSupportStopsPredictionWithoutWaitingForTimeout() {
         final var tracker = new BlockPlacementPredictionTracker(100);
         final var start = new BlockPosition(0, 64, 0);

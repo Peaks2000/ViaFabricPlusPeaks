@@ -37,6 +37,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class BedrockTerrainTest {
 
     @Test
+    public void heldTowerPlacementRequiresClearFeetBeforeDescent() {
+        final var origin = new BlockPos(8, 246, 8);
+        final var top = BedrockBridge.faceHit(origin, Direction.UP);
+        final var feet = new AABB(8.2, 247.9, 8.2, 8.8, 249.7, 8.8);
+        assertTrue(BedrockBridge.waitForClearance(top, feet, 0.2));
+        assertFalse(BedrockBridge.waitForClearance(top, feet.move(0, 0.2, 0), 0.1));
+        assertTrue(BedrockBridge.waitForClearance(top, feet.move(0, 0.2, 0), -0.2));
+        assertFalse(BedrockBridge.waitForClearance(top, feet.move(1, 0, 0), -0.2));
+        assertFalse(BedrockBridge.waitForClearance(BedrockBridge.faceHit(origin, Direction.EAST), feet, 0.2));
+    }
+
+    @Test
+    public void jumpReachRequiresRecentNearbyGround() {
+        final var origin = new BlockPos(8, 246, 8);
+        final var jump = new Vec3(9.8, 248.252, 8.5);
+        assertTrue(BedrockBridge.jumpingFromEdge(origin, jump, 6));
+        assertFalse(BedrockBridge.jumpingFromEdge(null, jump, 6));
+        assertFalse(BedrockBridge.jumpingFromEdge(origin, jump, 13));
+        assertFalse(BedrockBridge.jumpingFromEdge(origin, jump.add(0, 1, 0), 6));
+        assertFalse(BedrockBridge.jumpingFromEdge(origin, jump.add(4, 0, 0), 6));
+    }
+
+    @Test
     public void rainStopsAtTheHigherOfTheNetworkSurfaceAndSolidRoof() {
         assertEquals(-37, BedrockTerrain.rainSurface(-65, -36));
         assertEquals(246, BedrockTerrain.rainSurface(240, 247));
