@@ -11,6 +11,11 @@
 
 package com.viaversion.viafabricplus.util.bedrock;
 
+import com.viaversion.nbt.tag.NumberTag;
+import com.viaversion.nbt.tag.ListTag;
+import net.raphimc.viabedrock.api.model.container.AnvilCombine;
+import com.viaversion.viaversion.api.minecraft.item.Item;
+import com.viaversion.viaversion.api.minecraft.item.data.Enchantments;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.IntTag;
 import com.viaversion.nbt.tag.Tag;
@@ -1487,6 +1492,73 @@ public final class Bedrock12640WireTypesTest {
         assertEquals(101, catalog.find(potion(100, 0)).networkId());
         assertNull(catalog.find(potion(100, 36)));
         assertNull(catalog.find(new StructuredItem(100, 1)));
+    }
+
+    @Test
+    public void creativeEnchantedBooksKeepTheChosenEnchantment() {
+        final var catalog = new CreativeContentStorage(null);
+        catalog.add(201, new BedrockItem(10), book(StructuredDataKey.ENCHANTMENTS1_21_5, 0, 1));
+        catalog.add(202, new BedrockItem(10), book(StructuredDataKey.ENCHANTMENTS1_21_5, 8, 5));
+        // Java's creative menu stores book enchantments, the translated catalog applies them
+        assertEquals(202, catalog.find(book(StructuredDataKey.STORED_ENCHANTMENTS1_21_5, 8, 5)).networkId());
+        assertEquals(202, catalog.find(book(StructuredDataKey.ENCHANTMENTS1_21_5, 8, 5)).networkId());
+        assertEquals(201, catalog.find(book(StructuredDataKey.STORED_ENCHANTMENTS1_21_5, 0, 1)).networkId());
+        assertNull(catalog.find(book(StructuredDataKey.STORED_ENCHANTMENTS1_21_5, 8, 4)));
+    }
+
+    private static Item book(final StructuredDataKey<Enchantments> key, final int enchantment, final int level) {
+        final Enchantments enchantments = new Enchantments(true);
+        enchantments.add(enchantment, level);
+        final var component = StructuredData.of(key, enchantments, 1);
+        return new StructuredItem(100, 1, new StructuredDataContainer(new StructuredData<?>[]{component}));
+    }
+
+    @Test
+    public void anvilAppliesBooksAndRenames() {
+        final var pickaxe = new BedrockItem(20);
+        final var efficiency = enchantedBedrockItem(10, 15, 5);
+        final var result = AnvilCombine.combine(pickaxe, "minecraft:netherite_pickaxe", efficiency, "minecraft:enchanted_book", "");
+        assertEquals(15, ((NumberTag) enchantment(result).get("id")).asInt());
+        assertEquals(5, ((NumberTag) enchantment(result).get("lvl")).asInt());
+        // Efficiency does not go on a sword, and an untouched item has no result
+        assertTrue(AnvilCombine.combine(pickaxe, "minecraft:netherite_sword", efficiency, "minecraft:enchanted_book", null).isEmpty());
+        assertTrue(AnvilCombine.combine(pickaxe, "minecraft:netherite_pickaxe", BedrockItem.empty(), null, "").isEmpty());
+
+        final var named = AnvilCombine.combine(pickaxe, "minecraft:netherite_pickaxe", BedrockItem.empty(), null, "Digger");
+        assertEquals("Digger", ((CompoundTag) named.tag().get("display")).getString("Name", ""));
+        final var cleared = AnvilCombine.combine(named, "minecraft:netherite_pickaxe", BedrockItem.empty(), null, "");
+        assertTrue(cleared.tag() == null || !cleared.tag().contains("display"));
+        assertNull(pickaxe.tag());
+    }
+
+    private static BedrockItem enchantedBedrockItem(final int id, final int enchantment, final int level) {
+        final var entry = new CompoundTag();
+        entry.putShort("id", (short) enchantment);
+        entry.putShort("lvl", (short) level);
+        final var list = new ListTag<>(CompoundTag.class);
+        list.add(entry);
+        final var tag = new CompoundTag();
+        tag.put("ench", list);
+        final var item = new BedrockItem(id);
+        item.setTag(tag);
+        return item;
+    }
+
+    private static CompoundTag enchantment(final BedrockItem item) {
+        return (CompoundTag) ((ListTag<?>) item.tag().get("ench")).get(0);
+    }
+
+    @Test
+    public void creativeEchoNeverStripsEnchantedGear() {
+        final Item sharp = book(StructuredDataKey.ENCHANTMENTS1_21_5, 8, 5);
+        assertTrue(CreativeContentStorage.isEnchantedEcho(sharp, book(StructuredDataKey.ENCHANTMENTS1_21_5, 8, 5)));
+        assertFalse(CreativeContentStorage.isEnchantedEcho(sharp, book(StructuredDataKey.ENCHANTMENTS1_21_5, 8, 4)));
+        assertFalse(CreativeContentStorage.isEnchantedEcho(sharp, new StructuredItem(100, 1)));
+        final var undamaged = new StructuredItem(100, 1, new StructuredDataContainer(new StructuredData<?>[]{
+            StructuredData.of(StructuredDataKey.ENCHANTMENTS1_21_5, sharp.dataContainer().get(StructuredDataKey.ENCHANTMENTS1_21_5), 1),
+            StructuredData.of(StructuredDataKey.DAMAGE, 0, 2)}));
+        assertTrue(CreativeContentStorage.isEnchantedEcho(undamaged, sharp));
+        assertFalse(CreativeContentStorage.isEnchantedEcho(new StructuredItem(100, 1), new StructuredItem(100, 1)));
     }
 
     @Test

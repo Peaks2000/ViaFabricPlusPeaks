@@ -504,6 +504,7 @@
     "features.bedrock.inventory.MixinRecipeButton",
     "features.bedrock.visual.MixinHud",
     "features.bedrock.visual.MixinLevel",
+    "features.bedrock.movement.MixinAbstractHorse",
     "features.bedrock.movement.MixinCamera",
     "features.bedrock.movement.MixinClientPacketListener",
     "features.bedrock.movement.MixinEntity",
