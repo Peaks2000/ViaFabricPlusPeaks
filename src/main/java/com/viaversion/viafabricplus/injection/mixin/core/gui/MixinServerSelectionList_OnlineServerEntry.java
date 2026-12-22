@@ -22,26 +22,20 @@
 package com.viaversion.viafabricplus.injection.mixin.core.gui;
 
 import com.google.common.collect.Lists;
-import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.injection.access.core.IServerData;
-import com.viaversion.viafabricplus.util.bedrock.FeaturedServers;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ServerSelectionList.OnlineServerEntry.class)
 public abstract class MixinServerSelectionList_OnlineServerEntry {
@@ -59,25 +53,6 @@ public abstract class MixinServerSelectionList_OnlineServerEntry {
             tooltips.add(Component.translatable("base.viafabricplus.server_version", serverData.version.getString() + " (" + serverData.protocol + ")"));
         }
         instance.setTooltipForNextFrame(Lists.transform(tooltips, Component::getVisualOrderText), x, y);
-    }
-
-    // The featured list has a fixed order.
-    @WrapOperation(method = {"extractContent", "mouseClicked"}, at = {
-        @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry;mouseOverTopLeftQuarter(III)Z"),
-        @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry;mouseOverBottomLeftQuarter(III)Z")
-    })
-    private boolean disableMoveArrows(ServerSelectionList.OnlineServerEntry instance, int x, int y, int size, Operation<Boolean> original) {
-        return !FeaturedServers.isTabOpen() && original.call(instance, x, y, size);
-    }
-
-    @WrapWithCondition(method = "extractContent", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
-    private boolean hideMoveArrows(GuiGraphicsExtractor instance, GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height) {
-        return !FeaturedServers.isTabOpen() || !sprite.getPath().startsWith("server_list/move_");
-    }
-
-    @Inject(method = "swap", at = @At("HEAD"), cancellable = true)
-    private void keepFeaturedOrder(int currentIndex, int newIndex, CallbackInfo ci) {
-        if (FeaturedServers.isTabOpen()) ci.cancel();
     }
 
 }

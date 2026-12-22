@@ -21,24 +21,16 @@
 
 package com.viaversion.viafabricplus.injection.mixin.core.gui;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.api.settings.impl.Orientation;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.screen.impl.bedrock.BedrockWorldsScreen;
 import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
-import com.viaversion.viafabricplus.util.bedrock.FeaturedServers;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
-import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
-import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -57,33 +49,9 @@ public abstract class MixinJoinMultiplayerScreen extends Screen {
     @Unique
     private static final int VIAFABRICPLUS_CORNER_BUTTON_STEP = Button.DEFAULT_HEIGHT + 4;
 
-    @Unique
-    private static final int VIAFABRICPLUS_TAB_WIDTH = 100;
-
     @Shadow
     @Final
     private HeaderAndFooterLayout layout;
-
-    @Shadow
-    protected ServerSelectionList serverSelectionList;
-
-    @Shadow
-    private ServerList servers;
-
-    @Shadow
-    private Button editButton;
-
-    @Shadow
-    private Button deleteButton;
-
-    @Unique
-    private ServerList viaFabricPlus$featuredServers;
-
-    @Unique
-    private Button viaFabricPlus$serversTab;
-
-    @Unique
-    private Button viaFabricPlus$featuredTab;
 
     @Unique
     private int viaFabricPlus$extraHeaderHeight;
@@ -110,63 +78,6 @@ public abstract class MixinJoinMultiplayerScreen extends Screen {
         super(title);
     }
 
-    @WrapOperation(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/layouts/HeaderAndFooterLayout;addTitleHeader(Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/Font;)V"))
-    private void addServerTabs(final HeaderAndFooterLayout instance, final Component title, final Font font, final Operation<Void> original) {
-        final LinearLayout header = instance.addToHeader(LinearLayout.vertical().spacing(4));
-        header.defaultCellSetting().alignHorizontallyCenter();
-        header.addChild(new StringWidget(title, font));
-        final LinearLayout tabs = header.addChild(LinearLayout.horizontal().spacing(4));
-        this.viaFabricPlus$serversTab = tabs.addChild(Button
-            .builder(Component.translatable("featured_servers.viafabricplus.servers"), _ -> this.viaFabricPlus$openTab(false))
-            .width(VIAFABRICPLUS_TAB_WIDTH).build());
-        this.viaFabricPlus$featuredTab = tabs.addChild(Button
-            .builder(Component.translatable("featured_servers.viafabricplus.featured"), _ -> this.viaFabricPlus$openTab(true))
-            .width(VIAFABRICPLUS_TAB_WIDTH).build());
-        this.viaFabricPlus$updateTabs();
-    }
-
-    @WrapOperation(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/multiplayer/ServerSelectionList;updateOnlineServers(Lnet/minecraft/client/multiplayer/ServerList;)V"))
-    private void showOpenTab(final ServerSelectionList instance, final ServerList servers, final Operation<Void> original) {
-        this.viaFabricPlus$featuredServers = FeaturedServers.createList(this.minecraft);
-        original.call(instance, FeaturedServers.isTabOpen() ? this.viaFabricPlus$featuredServers : servers);
-    }
-
-    @Unique
-    private void viaFabricPlus$openTab(final boolean featured) {
-        FeaturedServers.setTabOpen(featured);
-        this.viaFabricPlus$updateTabs();
-        this.serverSelectionList.setSelected(null);
-        this.serverSelectionList.updateOnlineServers(featured ? this.viaFabricPlus$featuredServers : this.servers);
-        this.serverSelectionList.setScrollAmount(0);
-    }
-
-    @Unique
-    private void viaFabricPlus$updateTabs() {
-        this.viaFabricPlus$serversTab.active = FeaturedServers.isTabOpen();
-        this.viaFabricPlus$featuredTab.active = !FeaturedServers.isTabOpen();
-    }
-
-    @Inject(method = "onSelectedChange", at = @At("TAIL"))
-    private void keepFeaturedServersFixed(final CallbackInfo ci) {
-        if (FeaturedServers.isTabOpen()) {
-            this.editButton.active = false;
-            this.deleteButton.active = false;
-        }
-    }
-
-    // A new server belongs to the player's own list, so show it there.
-    @Inject(method = "addServerCallback", at = @At("HEAD"))
-    private void showAddedServer(final boolean result, final CallbackInfo ci) {
-        if (result && FeaturedServers.isTabOpen()) {
-            this.viaFabricPlus$openTab(false);
-        }
-    }
-
-    @Inject(method = "onClose", at = @At("HEAD"))
-    private void resetTab(final CallbackInfo ci) {
-        FeaturedServers.setTabOpen(false);
-    }
-
     @Inject(method = "repositionElements", at = @At("HEAD"))
     private void reserveSpaceForCornerButtons(CallbackInfo ci) {
         final Orientation orientation = ViaFabricPlusImpl.impl().options().multiplayerScreenButtonOrientation().value();
@@ -181,17 +92,9 @@ public abstract class MixinJoinMultiplayerScreen extends Screen {
 
         final int baseHeaderHeight = this.layout.getHeaderHeight() - this.viaFabricPlus$extraHeaderHeight;
         final int cornerHeight = 5 + VIAFABRICPLUS_CORNER_BUTTON_STEP + Button.DEFAULT_HEIGHT + 4;
-        // The title and the tabs below it are centered in the header together.
-        // Narrow windows shrink the tabs to keep them between the corner buttons.
-        final int tabWidth = topCorner ? Math.clamp((this.width - 2 * cornerWidth - 4) / 2, 50, VIAFABRICPLUS_TAB_WIDTH) : VIAFABRICPLUS_TAB_WIDTH;
-        this.viaFabricPlus$serversTab.setWidth(tabWidth);
-        this.viaFabricPlus$featuredTab.setWidth(tabWidth);
-        final int contentWidth = Math.max(this.font.width(this.title), 2 * tabWidth + 4);
-        final int contentHeight = this.font.lineHeight + 4 + Button.DEFAULT_HEIGHT;
-        final boolean contentOverlapsCorner = topCorner && this.width < contentWidth + 2 * cornerWidth;
-        final int headerHeight = contentOverlapsCorner ? 2 * cornerHeight + contentHeight
-            : Math.max(topCorner ? cornerHeight : 0, contentHeight + 10);
-        final int extraHeaderHeight = Math.max(0, headerHeight - baseHeaderHeight);
+        final boolean titleOverlapsCorner = topCorner && this.width < this.font.width(this.title) + 2 * cornerWidth;
+        final int headerHeight = titleOverlapsCorner ? 2 * cornerHeight + this.font.lineHeight : cornerHeight;
+        final int extraHeaderHeight = topCorner ? Math.max(0, headerHeight - baseHeaderHeight) : 0;
         this.layout.setHeaderHeight(baseHeaderHeight + extraHeaderHeight);
         this.viaFabricPlus$extraHeaderHeight = extraHeaderHeight;
     }

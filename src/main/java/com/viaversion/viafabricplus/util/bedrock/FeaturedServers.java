@@ -11,12 +11,7 @@
 
 package com.viaversion.viafabricplus.util.bedrock;
 
-import com.viaversion.viafabricplus.injection.access.core.IServerData;
 import java.util.List;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.multiplayer.ServerList;
-import net.raphimc.viabedrock.api.BedrockProtocolVersion;
 
 /** Bedrock featured servers which can be reached through a public address. */
 public final class FeaturedServers {
@@ -30,28 +25,6 @@ public final class FeaturedServers {
         new Server("Galaxite", "play.galaxite.net:19132", "galaxite.net"),
         new Server("Enchanted", "play.enchanted.gg:19132", "enchanted.gg")
     );
-
-    private static boolean tabOpen;
-
-    /** Kept outside the multiplayer screen because refreshing the list replaces that screen. */
-    public static boolean isTabOpen() {
-        return tabOpen;
-    }
-
-    public static void setTabOpen(final boolean open) {
-        tabOpen = open;
-    }
-
-    /** Never save this list, it would replace the player's own servers. */
-    public static ServerList createList(final Minecraft client) {
-        final ServerList list = new ServerList(client);
-        for (final Server server : SERVERS) {
-            final ServerData data = new ServerData(server.name(), server.address(), ServerData.Type.OTHER);
-            ((IServerData) data).viaFabricPlus$forceVersion(BedrockProtocolVersion.BEDROCK_LATEST);
-            list.add(data, false);
-        }
-        return list;
-    }
 
     static boolean contains(final String normalizedHost) {
         return SERVERS.stream().anyMatch(server ->

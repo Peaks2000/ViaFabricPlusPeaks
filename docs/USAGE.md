@@ -31,14 +31,14 @@ the main menu and changes the global version instead.
 
 ![](preview/set_version_for_server.png)
 
-## Featured servers
-
-The Featured tab on the multiplayer screen lists the Bedrock featured servers that have a public address.
-While Bedrock server protection is on, joining one shows a warning first.
-
 ## Server Lists
 
-Both lists are reachable from the main menu and are greyed out while you're connected to a server.
+The BetaCraft and ClassiCube lists are reachable from the main menu and are greyed out while you're connected to a server.
+
+### Featured servers
+
+Lists the Bedrock featured servers that have a public address. Open it from **Server lists** in the ViaFabricPlus menu.
+While Bedrock server protection is on, joining one shows a warning first.
 
 ### BetaCraft
 
