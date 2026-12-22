@@ -174,6 +174,7 @@ public final class CompatibilityViaBedrockRuntime {
         // legacy RakNet names in ViaBedrock. Prompt before sending a signed NetherNet offer.
         final String normalized = host.toLowerCase(Locale.ROOT);
         return net.raphimc.viabedrock.api.util.ServerBlacklist.isBlacklisted(normalized)
+            || FeaturedServers.contains(normalized)
             || normalized.equals("nethernet.playhive.com") || normalized.endsWith(".nethernet.playhive.com")
             || normalized.equals("hivebedrock.cloud") || normalized.endsWith(".hivebedrock.cloud");
     }
