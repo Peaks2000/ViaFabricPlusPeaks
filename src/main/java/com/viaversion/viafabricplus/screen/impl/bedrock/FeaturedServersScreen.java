@@ -130,6 +130,8 @@ public final class FeaturedServersScreen extends VFPScreen {
             context.text(font, this.server.address(), SLOT_MARGIN, entryHeight / 2 + 1, 0xFFAAAAAA);
             final Component status = FeaturedServersScreen.this.statuses.getOrDefault(this.server, PINGING);
             context.text(font, status, entryWidth - font.width(status) - SLOT_MARGIN, nameY, -1);
+            final Component banRisk = this.server.banRisk().component();
+            context.text(font, banRisk, entryWidth - font.width(banRisk) - SLOT_MARGIN, entryHeight / 2 + 1, -1);
         }
 
     }
