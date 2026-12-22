@@ -25,7 +25,6 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.api.protocoltranslator.ProtocolTranslation;
-import com.viaversion.viafabricplus.features.networking.privacy.ClientIdentityPrivacy;
 import com.viaversion.viafabricplus.injection.access.core.IConnection;
 import com.viaversion.viafabricplus.injection.access.core.ILocalSampleLogger;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslationImpl;
@@ -76,20 +75,6 @@ public abstract class MixinConnection extends SimpleChannelInboundHandler<Packet
 
     @Unique
     private Cipher viaFabricPlus$decryptionCipher;
-
-    @Inject(method = "doSendPacket", at = @At("HEAD"), cancellable = true)
-    private void applyClientPrivacy(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
-        if (packet instanceof ServerboundCustomPayloadPacket customPayload
-            && ClientIdentityPrivacy.shouldSuppress(customPayload.payload().type().id().toString())) {
-            ci.cancel();
-            if (flush) {
-                this.channel.flush();
-            }
-            if (listener != null) {
-                this.channel.newSucceededFuture().addListener(listener);
-            }
-        }
-    }
 
     @Inject(method = "setupCompression", at = @At("RETURN"))
     private void reorderCompression(int threshold, boolean validateDecompressed, CallbackInfo ci) {

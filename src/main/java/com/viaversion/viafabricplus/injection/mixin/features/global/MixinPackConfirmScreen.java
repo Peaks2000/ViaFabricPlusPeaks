@@ -62,31 +62,21 @@ public abstract class MixinPackConfirmScreen extends ConfirmScreen {
     @Override
     protected void addButtons(LinearLayout layout) {
         final Component label = Component.translatable("resource_pack.viafabricplus.join_without_pack");
-        if (this.noButtonComponent == CommonComponents.GUI_DISCONNECT) { // The server requires the pack
-            super.addButtons(layout);
-            // Three buttons have to fit a 320 pixel wide screen
-            this.yesButton.setWidth(100);
-            this.noButton.setWidth(100);
-            layout.addChild(Button.builder(label, button -> this.viaFabricPlus$join(false)).width(100).build());
-        } else if (ProtocolTranslator.isBedrock()) {
+        if (this.noButtonComponent != CommonComponents.GUI_DISCONNECT && ProtocolTranslator.isBedrock()) {
             // Takes the place of "No", which would also save the choice for the server
             this.yesButton = layout.addChild(Button.builder(this.yesButtonComponent, button -> this.callback.accept(true)).build());
-            this.noButton = layout.addChild(Button.builder(label, button -> this.viaFabricPlus$join(true)).build());
+            this.noButton = layout.addChild(Button.builder(label, button -> this.viaFabricPlus$join()).build());
         } else {
             super.addButtons(layout);
         }
     }
 
     @Unique
-    private void viaFabricPlus$join(final boolean bedrock) {
+    private void viaFabricPlus$join() {
         final Connection connection = ((IPackListener) this.this$0).viaFabricPlus$packConnection();
         this.minecraft.gui.setScreen(this.parentScreen);
         for (final Object request : this.requests) {
-            if (bedrock) {
-                JoinWithoutPack.decline(connection, ((IPendingPack) request).viaFabricPlus$id());
-            } else {
-                JoinWithoutPack.pretendLoaded(connection, ((IPendingPack) request).viaFabricPlus$id());
-            }
+            JoinWithoutPack.decline(connection, ((IPendingPack) request).viaFabricPlus$id());
         }
     }
 

@@ -21,20 +21,16 @@
 
 package com.viaversion.viafabricplus.injection.mixin.features.global;
 
-import com.viaversion.viafabricplus.features.global.JoinWithoutPack;
 import com.viaversion.viafabricplus.injection.access.core.IPackListener;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientCommonPacketListenerImpl.class)
 public abstract class MixinPackListener implements IPackListener {
@@ -46,14 +42,6 @@ public abstract class MixinPackListener implements IPackListener {
     @Override
     public Connection viaFabricPlus$packConnection() {
         return this.connection;
-    }
-
-    @Inject(method = "handleResourcePackPush", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER), cancellable = true)
-    private void skipFurtherPacks(ClientboundResourcePackPushPacket packet, CallbackInfo ci) {
-        if (JoinWithoutPack.isPretending(this.connection)) {
-            JoinWithoutPack.pretendLoaded(this.connection, packet.id());
-            ci.cancel();
-        }
     }
 
     // ViaBedrock's prompt text refers to the "No" button, which is renamed for Bedrock

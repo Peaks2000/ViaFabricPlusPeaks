@@ -18,7 +18,7 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
     -Fixed bedrock crafting
     -Fixed creative menu
     -locator bar
-    -Privacy mode bypass servers from detecting ViaFabricPlusPeaks
+    -Privacy mode stops servers reading your mods or key bindings through sign and anvil text
     -Patches bugs from upstream in regards to Realms support
     -Support for bedrock addons and some custom server elements.
     -Supports bedrock skins and even their oddities such as animations in a lightweight manner without messing with Java edition's rendering

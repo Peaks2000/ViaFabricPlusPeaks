@@ -21,7 +21,6 @@
 
 package com.viaversion.viafabricplus.protocoltranslator.protocol;
 
-import com.viaversion.viafabricplus.features.networking.privacy.ClientIdentityPrivacy;
 import com.google.common.collect.Lists;
 import com.viaversion.viafabricplus.ViaFabricPlus;
 import com.viaversion.viafabricplus.features.v1_21_5.WolfHealthTracker1_14_4;
@@ -102,10 +101,6 @@ public final class ViaFabricPlusProtocol extends AbstractProtocol<ClientboundPac
         // See https://github.com/ViaVersion/ViaFabric/issues/428
         this.registerServerbound(ServerboundConfigurationPackets1_21_9.CUSTOM_PAYLOAD, wrapper -> {
             final String rawChannel = wrapper.passthrough(Types.STRING);
-            if (ClientIdentityPrivacy.shouldSuppress(rawChannel)) {
-                wrapper.cancel();
-                return;
-            }
             final ProtocolVersion serverVersion = wrapper.user().getProtocolInfo().serverProtocolVersion();
             if (serverVersion.newerThanOrEqualTo(ProtocolVersion.v1_21_5) && !serverVersion.equals(wrapper.user().getProtocolInfo().protocolVersion())) {
                 final String channel = Key.namespaced(rawChannel);
@@ -119,11 +114,6 @@ public final class ViaFabricPlusProtocol extends AbstractProtocol<ClientboundPac
                         }
                     }
                 }
-            }
-        });
-        this.registerServerbound(ServerboundPackets26_3.CUSTOM_PAYLOAD, wrapper -> {
-            if (ClientIdentityPrivacy.shouldSuppress(wrapper.passthrough(Types.STRING))) {
-                wrapper.cancel();
             }
         });
     }
