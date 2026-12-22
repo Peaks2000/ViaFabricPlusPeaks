@@ -169,6 +169,8 @@
   "bedrock_settings.viafabricplus.transport.auto": "Auto-detect",
   "bedrock_settings.viafabricplus.transport.raknet": "RakNet",
   "bedrock_settings.viafabricplus.transport.nethernet": "NetherNet",
+  "featured_servers.viafabricplus.servers": "Servers",
+  "featured_servers.viafabricplus.featured": "Featured",
   "bedrock_settings.viafabricplus.server_protection": "Bedrock server protection",
   "bedrock_settings.viafabricplus.hive_alternate": "The Hive rejected the NetherNet connection (HTTP 400). Try %s instead?",
   "bedrock_settings.viafabricplus.protected_host": "%s may ban players who join with ViaBedrock. Protection stopped this connection.",
