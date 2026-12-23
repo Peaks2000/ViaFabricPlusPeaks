@@ -21,12 +21,15 @@
 
 package com.viaversion.viafabricplus.injection.mixin.features.v1_5;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.viaversion.viafabricplus.ViaFabricPlus;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.ContainerInput;
 import net.raphimc.vialegacy.api.LegacyProtocolVersion;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -39,7 +42,29 @@ public abstract class MixinAbstractContainerScreen extends Screen {
         super(component);
     }
 
-    // TODO: Item is supposed to go in slot on click not where mouse is released
+    @ModifyExpressionValue(method = "mouseClicked", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;isEmpty()Z"))
+    private boolean clickSlotOnMousePress(final boolean carriedEmpty) {
+        // Older versions always clicked the slot when pressing the mouse button. Waiting for the release allows the click
+        // to turn into item dragging or a double click, both of which don't exist there and would get lost
+        return carriedEmpty || ViaFabricPlus.api().targetVersion().olderThan(LegacyProtocolVersion.r1_5tor1_5_1);
+    }
+
+    @ModifyExpressionValue(method = "tryPickUpItem", at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/ContainerInput;THROW:Lnet/minecraft/world/inventory/ContainerInput;", opcode = Opcodes.GETSTATIC))
+    private ContainerInput dropCarriedItemOnMousePress(final ContainerInput containerInput) {
+        if (ViaFabricPlus.api().targetVersion().olderThan(LegacyProtocolVersion.r1_5tor1_5_1)) {
+            return ContainerInput.PICKUP;
+        } else {
+            return containerInput;
+        }
+    }
+
+    @Inject(method = "handleDoublePress", at = @At("HEAD"), cancellable = true)
+    private void disableDoubleClick(final CallbackInfoReturnable<Boolean> cir) {
+        if (ViaFabricPlus.api().targetVersion().olderThan(LegacyProtocolVersion.r1_5tor1_5_1)) {
+            cir.setReturnValue(false);
+        }
+    }
+
     @Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
     private void disableItemDragging(final MouseButtonEvent event, final double dx, final double dy, final CallbackInfoReturnable<Boolean> cir) {
         if (ViaFabricPlus.api().targetVersion().olderThan(LegacyProtocolVersion.r1_5tor1_5_1)) {
