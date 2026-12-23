@@ -22,8 +22,10 @@
 package com.viaversion.viafabricplus.protocoltranslator.impl.provider.vialegacy;
 
 import com.viaversion.viafabricplus.ViaFabricPlus;
+import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.item.Item;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -31,6 +33,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.raphimc.vialegacy.api.LegacyProtocolVersion;
+import net.raphimc.vialegacy.protocol.alpha.a1_2_3_5_1_2_6tob1_0_1_1_1.Protocola1_2_3_5_1_2_6Tob1_0_1_1_1;
 import net.raphimc.vialegacy.protocol.alpha.a1_2_3_5_1_2_6tob1_0_1_1_1.provider.AlphaInventoryProvider;
 
 public final class ViaFabricPlusAlphaInventoryProvider extends AlphaInventoryProvider {
@@ -49,7 +52,30 @@ public final class ViaFabricPlusAlphaInventoryProvider extends AlphaInventoryPro
         return items;
     }
 
-    private Item convertItem(final ItemStack stack) {
+    /**
+     * @return true if the server doesn't know the inventory and the client has to keep track of it on its own.
+     */
+    public static boolean isInventoryClientSide() {
+        final ProtocolVersion serverVersion = ViaFabricPlus.api().targetVersion();
+        return serverVersion.newerThanOrEqualTo(LegacyProtocolVersion.a1_0_13toa1_0_14) && serverVersion.olderThanOrEqualTo(LegacyProtocolVersion.a1_2_3_5toa1_2_6)
+            && !Via.getManager().getProviders().get(AlphaInventoryProvider.class).usesInventoryTracker();
+    }
+
+    /**
+     * Alpha servers only know about dropped items if the client tells them. The caller has to remove the item from the inventory.
+     *
+     * @return false if the item doesn't exist on the server and can't be dropped.
+     */
+    public static boolean dropItem(final UserConnection connection, final ItemStack stack) {
+        final Item item = Protocola1_2_3_5_1_2_6Tob1_0_1_1_1.fixItem(convertItem(stack));
+        if (item == null) {
+            return false;
+        }
+        connection.getChannel().eventLoop().execute(() -> Protocola1_2_3_5_1_2_6Tob1_0_1_1_1.dropItem(connection, item, false));
+        return true;
+    }
+
+    private static Item convertItem(final ItemStack stack) {
         if (!stack.isEmpty()) {
             final Item item = ViaFabricPlus.api().conversions().translateItem(stack, LegacyProtocolVersion.b1_8tob1_8_1);
             if (item != null) {
