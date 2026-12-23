@@ -34,6 +34,7 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
     -Added Version detection to Betacraft thanks to SC-MC-Mod-Dev 
     -Added ClassiCube Search bar and ability to join hidden servers thanks to shunnoni (again)
     -overall incredibly playable Bedrock support 
+    -Support for more alpha versions of Minecraft e.g a1.0.14
     
 (this list is not updated anymore.)
 All these patches also apply to Servers aswell!
@@ -111,7 +112,7 @@ https://github.com/peaks2000/peaksmanager/releases
 
 - Release (1.0.0–26.4.1*)
 - Beta (b1.0 – b1.8.1)
-- Alpha (a1.0.15 – a1.2.6)
+- Alpha (a1.0.13 – a1.2.6)
 - Classic (c0.0.15 – c0.30 including [CPE](https://wiki.vg/Classic_Protocol_Extension))
 - April Fools (3D Shareware, 20w14infinite, 25w14craftmine)
 - Combat Snapshots (Combat Test 8c)
