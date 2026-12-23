@@ -48,6 +48,9 @@ version.
 Servers marked as **Online Mode** verify your session on join. That needs **Settings → General → BetaCraft
 authentication** to be enabled and a logged-in Minecraft account.
 
+**Manual IP** joins a server that isn't listed. Enter its address and pick its version with **Server version**, which
+starts out as your currently selected target version.
+
 ![](preview/betacraft_servers.png)
 
 ### ClassiCube
@@ -57,6 +60,11 @@ multifactor authentication is enabled on it, ViaFabricPlus asks for the code sen
 
 Your account is saved in `classicube.json`, so you only log in once – the session itself isn't stored, so the mod signs
 in again in the background after a restart. **Logout** removes the saved account.
+
+**Manual IP** accepts an address or a play link, which also works for hidden servers. Servers joined this way are kept in
+the **My servers** tab. Shift-click one to delete it.
+
+**Settings → General → Use old ViaFabricPlus style** switches both lists back to the previous design.
 
 ![](preview/classicube_servers.png)
 ![](preview/classicube_login.png)

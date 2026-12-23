@@ -22,6 +22,8 @@ permissions:
 env:
   VIABEDROCK_REPOSITORY: Peaks2000/ViaBedrockPeaks
   VIABEDROCK_REF: 3ea64fe74a01616e91ba9ef9de3993af43d4facd
+  VIALEGACY_REPOSITORY: Peaks2000/ViaLegacyPeaks
+  VIALEGACY_REF: 6efa0b2e9335e9989deb4cf61c7e21356ba4b049
 
 jobs:
   preserve-fork:
@@ -71,6 +73,13 @@ jobs:
         working-directory: ViaBedrock
         run: test "$(git rev-parse HEAD)" = "${VIABEDROCK_REF}"
 
+      # Gradle resolves ViaLegacy from this branch, so it has to point to the tested commit
+      - name: Verify pinned ViaLegacy branch
+        working-directory: ViaFabricPlus
+        run: |
+          branch=$(sed -n 's/^vialegacy_branch=//p' gradle.properties)
+          test "$(git ls-remote "https://github.com/${VIALEGACY_REPOSITORY}.git" "refs/heads/${branch}" | cut -f1)" = "${VIALEGACY_REF}"
+
       - name: Check source quality
         working-directory: ViaFabricPlus
         run: git -c core.whitespace=cr-at-eol diff --check HEAD^ HEAD
@@ -97,6 +106,7 @@ jobs:
           python3 .github/scripts/verify-webrtc.py --mod "$jar_path"
           unzip -t "$jar_path"
           zipinfo -1 "$jar_path" | grep -Eq '^META-INF/jars/ViaBedrock-.*\.jar$'
+          zipinfo -1 "$jar_path" | grep -Eq '^META-INF/jars/ViaLegacy-.*\.jar$'
           zipinfo -1 "$jar_path" | grep -qx 'viafabricplus/compatibility/ViaBedrock-compatibility-1.26.70.jar'
           zipinfo -1 "$jar_path" | grep -qx 'META-INF/jars/webrtc-java-m152test-1.0.4-m152.jar'
           zipinfo -1 "$jar_path" | grep -qx 'META-INF/jars/webrtc-java-m152test-1.0.4-m152-linux-x86_64.jar'

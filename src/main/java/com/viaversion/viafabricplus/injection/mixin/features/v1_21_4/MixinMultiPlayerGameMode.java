@@ -1,9 +1,9 @@
 /*
  * This file is part of ViaFabricPlus - https://github.com/ViaVersion/ViaFabricPlus
- * Copyright (C) 2021-2026 the original authors
+ * Copyright (C) 2021-2027 the original authors
  *                         - Florian Reuth <git@florianreuth.de>
  *                         - RK_01/RaphiMC
- * Copyright (C) 2023-2026 ViaVersion and contributors
+ * Copyright (C) 2023-2027 ViaVersion and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -111,7 +111,7 @@ public abstract class MixinMultiPlayerGameMode {
     @Unique
     private void viaFabricPlus$clickSlot1_16_5(final ServerboundContainerClickPacket packet) {
         ItemStack slotItemBeforeModification;
-        if (this.viaFabricPlus$shouldBeEmpty(packet.containerInput(), packet.slotNum())) {
+        if (this.viaFabricPlus$shouldBeEmpty(packet.containerInput(), packet.slotNum(), !packet.changedSlots().isEmpty())) {
             slotItemBeforeModification = ItemStack.EMPTY;
         } else if (packet.slotNum() < 0 || packet.slotNum() >= viaFabricPlus$oldItems.size()) {
             slotItemBeforeModification = viaFabricPlus$oldCursorStack;
@@ -133,16 +133,16 @@ public abstract class MixinMultiPlayerGameMode {
     }
 
     @Unique
-    private boolean viaFabricPlus$shouldBeEmpty(final ContainerInput type, final int slot) {
-        // quick craft always uses empty stack for verification
-        if (type == ContainerInput.QUICK_CRAFT) return true;
-
-        // Special case: throw always uses empty stack for verification
-        if (type == ContainerInput.THROW) return true;
+    private boolean viaFabricPlus$shouldBeEmpty(final ContainerInput type, final int slot, final boolean slotsChanged) {
+        // Only pickup and quick move return the clicked stack, everything else always uses empty stack for verification
+        if (type != ContainerInput.PICKUP && type != ContainerInput.QUICK_MOVE) return true;
 
         // quick move always uses empty stack for verification since 1.12
         if (type == ContainerInput.QUICK_MOVE && ViaFabricPlus.api().targetVersion().newerThan(ProtocolVersion.v1_11_1))
             return true;
+
+        // quick move uses empty stack for verification if nothing could be moved
+        if (type == ContainerInput.QUICK_MOVE && !slotsChanged) return true;
 
         // pickup with slot -999 (outside window) to throw items always uses empty stack for verification
         return type == ContainerInput.PICKUP && slot == -999;

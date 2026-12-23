@@ -38,6 +38,7 @@ import de.florianreuth.classic4j.model.classicube.server.CCServerInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -220,27 +221,35 @@ public final class ClassiCubeServerListScreen extends VFPScreen {
         return hash.replace("/", "").trim();
     }
 
+    /**
+     * Joins a server by its play link, hash or address.
+     *
+     * @param target      the play link, hash or address of the server
+     * @param saveAddress the address to add to the saved servers after joining or null to not save it
+     * @param onError     called if the server of a play link couldn't be requested
+     */
+    public static void join(final String target, final String saveAddress, final Consumer<Throwable> onError) {
+        if (target.contains("/play/") || target.matches("[0-9a-fA-F]{32}")) {
+            joinClassiCubeServer(extractHash(target), saveAddress, onError);
+        } else {
+            joinDirectly(target, saveAddress);
+        }
+    }
+
     private void joinByPlayLink() {
         final String input = playLinkField.getValue().trim();
-        if (input.isEmpty()) {
-            return;
-        }
-
-        // Carry the address on the exact connection so a failed attempt cannot leak into a later login.
-        final String saveAddress = showMyServers ? input : null;
-        if (input.contains("/play/") || input.matches("[0-9a-fA-F]{32}")) {
-            joinClassiCubeServer(extractHash(input), saveAddress);
-        } else {
-            joinDirectly(input, saveAddress);
+        if (!input.isEmpty()) {
+            // Carry the address on the exact connection so a failed attempt cannot leak into a later login.
+            join(input, showMyServers ? input : null, this::showJoinError);
         }
     }
 
     private void joinSavedServer(final String address) {
-        if (address.contains("/play/") || address.matches("[0-9a-fA-F]{32}")) {
-            joinClassiCubeServer(extractHash(address), null);
-        } else {
-            joinDirectly(address, null);
-        }
+        join(address, null, this::showJoinError);
+    }
+
+    private void showJoinError(final Throwable throwable) {
+        showErrorScreen(getTitle(), throwable, prevScreen);
     }
 
     private void deleteSavedServer(final String address) {
@@ -251,26 +260,27 @@ public final class ClassiCubeServerListScreen extends VFPScreen {
         addRenderableWidget(slotList = createServerList(listTop, entryHeight));
     }
 
-    private void joinClassiCubeServer(final String hash, final String saveAddress) {
+    private static void joinClassiCubeServer(final String hash, final String saveAddress, final Consumer<Throwable> onError) {
         final CCAccount account = SaveManager.INSTANCE.getAccountsSave().getClassicubeAccount();
         if (account == null) {
             return;
         }
         ClassiCubeHandler.requestServerInfo(account, List.of(hash), serverList -> {
             if (serverList.servers().isEmpty()) {
-                showErrorScreen(getTitle(), new IllegalStateException("The play link returned no servers"), prevScreen);
+                onError.accept(new IllegalStateException("The play link returned no servers"));
                 return;
             }
             final CCServerInfo server = serverList.servers().get(0);
             final boolean selectCPE = ClassiCubeSettings.INSTANCE.automaticallySelectCPEInClassiCubeServerList.getValue();
             ViaFabricPlusClassicMPPassProvider.classicubeMPPass = server.mpPass();
 
-            ConnectionUtil.connect(server.name(), server.ip() + ":" + server.port(),
-                selectCPE ? LegacyProtocolVersion.c0_30cpe : null, ConnectionType.CLASSICUBE, saveAddress);
-        }, throwable -> showErrorScreen(getTitle(), throwable, prevScreen));
+            // The response is handled by a request thread
+            Minecraft.getInstance().execute(() -> ConnectionUtil.connect(server.name(), server.ip() + ":" + server.port(),
+                selectCPE ? LegacyProtocolVersion.c0_30cpe : null, ConnectionType.CLASSICUBE, saveAddress));
+        }, onError);
     }
 
-    private void joinDirectly(final String address, final String saveAddress) {
+    private static void joinDirectly(final String address, final String saveAddress) {
         final boolean selectCPE = ClassiCubeSettings.INSTANCE.automaticallySelectCPEInClassiCubeServerList.getValue();
         ViaFabricPlusClassicMPPassProvider.classicubeMPPass = null;
         ConnectionUtil.connect(address, address, selectCPE ? LegacyProtocolVersion.c0_30cpe : null,
@@ -391,7 +401,7 @@ public final class ClassiCubeServerListScreen extends VFPScreen {
 
         @Override
         public boolean mouseClicked(final MouseButtonEvent click, final boolean doubled) {
-            if (click.button() != 0) {
+            if (!click.isLeftMouse()) {
                 return false;
             }
             if (click.hasShiftDown()) {
