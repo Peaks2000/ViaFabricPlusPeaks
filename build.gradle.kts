@@ -38,6 +38,12 @@ dependencies {
         exclude(group = "at.yawk.lz4", module = "lz4-java")
         exclude(group = "io.netty")
     }
+    // Source dependencies of the API are not nested transitively, so bundle ViaLegacyPeaks explicitly.
+    jarInJar("net.raphimc:ViaLegacy") {
+        version {
+            branch = property("vialegacy_branch") as String
+        }
+    }
     jarInJar("net.raphimc:MinecraftAuth:5.0.1") {
         exclude(group = "com.google.code.gson", module = "gson")
     }
