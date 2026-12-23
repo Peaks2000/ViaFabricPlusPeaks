@@ -30,9 +30,6 @@ import io.netty.channel.local.LocalChannel;
  */
 public final class NoPacketSendChannel extends LocalChannel {
 
-    public static final NoPacketSendChannel INSTANCE = new NoPacketSendChannel();
-
-    private NoPacketSendChannel() {
-    }
+    // Don't share an instance, protocols add handlers to the pipeline which would never be removed again
 
 }

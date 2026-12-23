@@ -104,13 +104,12 @@ public final class ConversionsImpl implements Conversions {
 
     @Override
     public UserConnection createDummyUserConnection(final ProtocolVersion clientVersion, final ProtocolVersion serverVersion) {
-        final UserConnection user = new UserConnectionImpl(NoPacketSendChannel.INSTANCE, true);
+        final UserConnection user = new UserConnectionImpl(new NoPacketSendChannel(), true);
         final ProtocolPipeline pipeline = new ProtocolPipelineImpl(user);
         final List<ProtocolPathEntry> path = Via.getManager().getProtocolManager().getProtocolPath(clientVersion, serverVersion);
         if (path != null) {
             for (ProtocolPathEntry pair : path) {
-                pipeline.add(pair.protocol());
-                pair.protocol().init(user);
+                pipeline.add(pair.protocol()); // Also initializes the protocol
             }
         }
 
