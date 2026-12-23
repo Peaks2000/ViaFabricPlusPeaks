@@ -103,14 +103,14 @@ https://github.com/peaks2000/peaksmanager/releases
 
 | **Version**                    | **Feature Updates** | **Bug Fixes** |
 |--------------------------------|---------------------|---------------|
-| Minecraft 26.4                 | Yes (beta)          | Yes           |
+| Minecraft 26.4.1               | Yes (beta)          | Yes           |
 | Minecraft 26.3                 | No                  | Yes           |
 | Minecraft 26.2                 | No                  | Yes           |
 | Minecraft 26.1.x *(and older)* | No                  | No            |
 
 ### Supported Server versions
 
-- Release (1.0.0–26.4*)
+- Release (1.0.0–26.4.1*)
 - Beta (b1.0 – b1.8.1)
 - Alpha (a1.0.15 – a1.2.6)
 - Classic (c0.0.15 – c0.30 including [CPE](https://wiki.vg/Classic_Protocol_Extension))
