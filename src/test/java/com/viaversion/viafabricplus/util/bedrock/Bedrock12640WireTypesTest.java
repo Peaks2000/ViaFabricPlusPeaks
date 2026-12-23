@@ -49,6 +49,7 @@ import net.raphimc.viabedrock.protocol.rewriter.BlockStateRewriter;
 import net.raphimc.viabedrock.api.model.container.ChestContainer;
 import net.raphimc.viabedrock.api.model.container.Container;
 import net.raphimc.viabedrock.api.model.container.CraftingTableContainer;
+import net.raphimc.viabedrock.api.model.container.EnchantingContainer;
 import net.raphimc.viabedrock.api.model.container.FurnaceContainer;
 import net.raphimc.viabedrock.api.model.container.MerchantContainer;
 import net.raphimc.viabedrock.api.model.container.player.HudContainer;
@@ -75,6 +76,7 @@ import net.raphimc.viabedrock.protocol.data.enums.java.InputFlag;
 import net.raphimc.viabedrock.protocol.data.enums.java.generated.GameMode;
 import net.raphimc.viabedrock.protocol.data.generated.bedrock.CustomBlockTags;
 import net.raphimc.viabedrock.protocol.model.BedrockItem;
+import net.raphimc.viabedrock.protocol.model.EnchantOption;
 import net.raphimc.viabedrock.protocol.model.BedrockTradeOffer;
 import net.raphimc.viabedrock.protocol.model.CommandOriginData;
 import net.raphimc.viabedrock.protocol.model.EntityAttribute;
@@ -1529,6 +1531,76 @@ public final class Bedrock12640WireTypesTest {
         final var cleared = AnvilCombine.combine(named, "minecraft:netherite_pickaxe", BedrockItem.empty(), null, "");
         assertTrue(cleared.tag() == null || !cleared.tag().contains("display"));
         assertNull(pickaxe.tag());
+    }
+
+    @Test
+    public void enchantOffersReadEveryEnchantmentList() {
+        final ByteBuf buffer = Unpooled.buffer();
+        try {
+            BedrockTypes.UNSIGNED_VAR_INT.write(buffer, 2);
+            // 30 levels with one enchantment while held and one on the item itself
+            buffer.writeByte(30);
+            buffer.writeIntLE(16);
+            BedrockTypes.UNSIGNED_VAR_INT.write(buffer, 0);
+            BedrockTypes.UNSIGNED_VAR_INT.write(buffer, 1);
+            BedrockTypes.UNSIGNED_VAR_INT.write(buffer, 9);
+            buffer.writeByte(4);
+            BedrockTypes.UNSIGNED_VAR_INT.write(buffer, 1);
+            BedrockTypes.UNSIGNED_VAR_INT.write(buffer, 17);
+            buffer.writeByte(3);
+            BedrockTypes.STRING.write(buffer, "elder scrolls");
+            BedrockTypes.UNSIGNED_VAR_INT.write(buffer, 3001);
+            // An offer the item is too weak for
+            buffer.writeByte(0);
+            buffer.writeIntLE(0);
+            for (int i = 0; i < 3; i++) {
+                BedrockTypes.UNSIGNED_VAR_INT.write(buffer, 0);
+            }
+            BedrockTypes.STRING.write(buffer, "");
+            BedrockTypes.UNSIGNED_VAR_INT.write(buffer, 0);
+
+            final EnchantOption[] options = BedrockTypes.ENCHANT_OPTION_ARRAY.read(buffer);
+            assertEquals(0, buffer.readableBytes());
+            assertEquals(2, options.length);
+            assertEquals(new EnchantOption(30, 16, List.of(new EnchantOption.Enchant(9, 4), new EnchantOption.Enchant(17, 3)), "elder scrolls", 3001), options[0]);
+            assertEquals(0, options[1].cost());
+
+            BedrockTypes.ENCHANT_OPTION_ARRAY.write(buffer, options);
+            assertArrayEquals(options, BedrockTypes.ENCHANT_OPTION_ARRAY.read(buffer));
+            assertEquals(0, buffer.readableBytes());
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
+    public void enchantingKeepsTheItemAndUsesThePlayerUiSlots() {
+        final var offer = new EnchantOption(10, 16, List.of(new EnchantOption.Enchant(9, 4), new EnchantOption.Enchant(17, 3)), "", 3001);
+        final var sword = new BedrockItem(20);
+        sword.setTag(new CompoundTag());
+        sword.tag().putInt("Damage", 7);
+        final var enchanted = EnchantingContainer.enchanted(sword, 20, offer);
+        assertEquals(20, enchanted.identifier());
+        assertEquals(7, enchanted.tag().getInt("Damage"));
+        assertEquals(2, ((ListTag<?>) enchanted.tag().get("ench")).size());
+        assertEquals(9, ((NumberTag) enchantment(enchanted).get("id")).asInt());
+        assertEquals(4, ((NumberTag) enchantment(enchanted).get("lvl")).asInt());
+        assertFalse(sword.tag().contains("ench"));
+
+        // A single book turns into another item
+        final var books = new BedrockItem(30);
+        books.setAmount(5);
+        final var book = EnchantingContainer.enchanted(books, 31, offer);
+        assertEquals(31, book.identifier());
+        assertEquals(1, book.amount());
+
+        final var table = new EnchantingContainer(null, (byte) 7, null, null);
+        assertEquals(ContainerEnumName.EnchantingInputContainer, table.getFullContainerName(0).name());
+        assertEquals(ContainerEnumName.EnchantingMaterialContainer, table.getFullContainerName(1).name());
+        for (int slot = 0; slot < 2; slot++) {
+            assertEquals(14 + slot, table.stackRequestSlot(slot));
+            assertEquals(slot, table.stackResponseSlot(table.stackRequestSlot(slot)));
+        }
     }
 
     private static BedrockItem enchantedBedrockItem(final int id, final int enchantment, final int level) {
