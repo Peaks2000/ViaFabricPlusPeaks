@@ -1,9 +1,9 @@
 /*
  * This file is part of ViaFabricPlus - https://github.com/ViaVersion/ViaFabricPlus
- * Copyright (C) 2021-2026 the original authors
+ * Copyright (C) 2021-2027 the original authors
  *                         - Florian Reuth <git@florianreuth.de>
  *                         - RK_01/RaphiMC
- * Copyright (C) 2023-2026 ViaVersion and contributors
+ * Copyright (C) 2023-2027 ViaVersion and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -68,12 +68,22 @@ public final class ScreensImpl implements Screens {
 
     @Override
     public void openClassiCubeServerListScreen(final Screen parent) {
-        com.viaversion.viafabricplus.screen.impl.classic4j.ClassiCubeServerListScreen.INSTANCE.open(parent);
+        if (!ClassiCubeServerListScreen.loggedIn()) {
+            this.classiCubeLoginScreen.open(parent);
+        } else if (ViaFabricPlusImpl.impl().settings().general().legacyUserInterface().isActive()) {
+            com.viaversion.viafabricplus.screen.impl.classic4j.ClassiCubeServerListScreen.INSTANCE.open(parent);
+        } else {
+            this.classiCubeServerListScreen.open(parent);
+        }
     }
 
     @Override
     public void openBetaCraftServerListScreen(final Screen parent) {
-        com.viaversion.viafabricplus.screen.impl.classic4j.BetaCraftScreen.INSTANCE.open(parent);
+        if (ViaFabricPlusImpl.impl().settings().general().legacyUserInterface().isActive()) {
+            com.viaversion.viafabricplus.screen.impl.classic4j.BetaCraftScreen.INSTANCE.open(parent);
+        } else {
+            this.betaCraftServerListScreen.open(parent);
+        }
     }
 
     public ViaFabricPlusScreen viaFabricPlusScreen() {

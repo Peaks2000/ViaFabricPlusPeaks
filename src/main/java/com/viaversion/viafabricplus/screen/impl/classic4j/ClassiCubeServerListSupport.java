@@ -13,12 +13,12 @@ package com.viaversion.viafabricplus.screen.impl.classic4j;
 
 import java.util.Locale;
 
-final class ClassiCubeServerListSupport {
+public final class ClassiCubeServerListSupport {
 
     private ClassiCubeServerListSupport() {
     }
 
-    static boolean matchesSavedQuery(final String address, final String query) {
+    public static boolean matchesSavedQuery(final String address, final String query) {
         return query.isBlank() || address.toLowerCase(Locale.ROOT).contains(query.trim().toLowerCase(Locale.ROOT));
     }
 }

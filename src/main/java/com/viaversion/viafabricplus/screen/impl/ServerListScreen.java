@@ -50,11 +50,7 @@ public final class ServerListScreen extends VFPScreen {
         final boolean loggedIn = SaveManager.INSTANCE.getAccountsSave().getClassicubeAccount() != null;
 
         final Button.Builder classiCubeBuilder = Button.builder(ClassiCubeServerListScreen.INSTANCE.getTitle(), _ -> {
-            if (!loggedIn) {
-                ViaFabricPlusImpl.impl().screens().classiCubeLoginScreen().open(this);
-                return;
-            }
-            ClassiCubeServerListScreen.INSTANCE.open(this);
+            ViaFabricPlusImpl.impl().screens().openClassiCubeServerListScreen(this);
         }).pos(this.width / 2 - 100, this.height / 2 - 38).size(200, 20);
         if (!loggedIn) {
             classiCubeBuilder.tooltip(Tooltip.create(Component.translatable("classicube.viafabricplus.warning")));
@@ -62,7 +58,7 @@ public final class ServerListScreen extends VFPScreen {
         this.addRenderableWidget(classiCubeBuilder.build());
 
         final Button.Builder betaCraftBuilder = Button.builder(BetaCraftScreen.INSTANCE.getTitle(), _ -> {
-            BetaCraftScreen.INSTANCE.open(this);
+            ViaFabricPlusImpl.impl().screens().openBetaCraftServerListScreen(this);
         }).pos(this.width / 2 - 100, this.height / 2 - 38 + 20 + 3).size(200, 20);
         if (BetaCraftScreen.SERVER_LIST == null) {
             betaCraftBuilder.tooltip(Tooltip.create(Component.translatable("betacraft.viafabricplus.warning")));

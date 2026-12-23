@@ -33,6 +33,9 @@ sourceControl {
     gitRepository(uri("https://github.com/Peaks2000/ViaBedrockPeaks.git")) {
         producesModule("net.raphimc:ViaBedrock")
     }
+    gitRepository(uri("https://github.com/Peaks2000/ViaLegacyPeaks.git")) {
+        producesModule("net.raphimc:ViaLegacy")
+    }
 }
 
 include("viafabricplus-api")
