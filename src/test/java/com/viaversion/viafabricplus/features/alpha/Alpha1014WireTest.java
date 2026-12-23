@@ -17,16 +17,20 @@ import java.util.HashMap;
 import java.util.Map;
 import net.raphimc.vialegacy.protocol.alpha.a1_0_13_1_0_14toa1_0_15.Protocola1_0_13_1_0_14Toa1_0_15;
 import net.raphimc.vialegacy.protocol.alpha.a1_0_13_1_0_14toa1_0_15.packet.ClientboundPacketsa1_0_13;
+import net.raphimc.vialegacy.protocol.alpha.a1_0_13_1_0_14toa1_0_15.storage.TeleportStorage;
 import net.raphimc.vialegacy.protocol.alpha.a1_0_15toa1_0_16_2.packet.ServerboundPacketsa1_0_15;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * a1.0.14 uses eye heights where a1.0.15 uses the feet. Getting it wrong leaves players frozen or floating.
+ * Its server also sends the ground only after a teleport was confirmed, so players would fall into it.
  */
 final class Alpha1014WireTest {
 
@@ -54,25 +58,35 @@ final class Alpha1014WireTest {
     }
 
     @Test
-    void confirmsTeleportWithTheExactServerPositionOnlyOnce() throws Exception {
-        final ByteBuf teleport = this.transform(Direction.CLIENTBOUND, ClientboundPacketsa1_0_13.PLAYER_POSITION, position(-10.5D, EYES, 18.5D));
-        assertEquals(-10.5D, teleport.readDouble());
-        assertEquals(EYES, teleport.readDouble());
-        final double feet = teleport.readDouble();
-        assertEquals(64D, feet, 0.001D);
-        assertEquals(18.5D, teleport.readDouble());
-        teleport.skipBytes(9);
-        assertFalse(teleport.isReadable());
+    void onlyAcceptsMovementFromTheTeleportTarget() {
+        final TeleportStorage storage = new TeleportStorage();
+        assertTrue(storage.canMove(1D, 70D, 1D));
 
-        assertMovement(-10.5D, EYES, 18.5D, this.transform(Direction.SERVERBOUND, ServerboundPacketsa1_0_15.MOVE_PLAYER_POS_ROT, movement(-10.5D, feet, 18.5D)));
-        assertMovement(-10.5D, feet, 18.5D, this.transform(Direction.SERVERBOUND, ServerboundPacketsa1_0_15.MOVE_PLAYER_POS_ROT, movement(-10.5D, feet, 18.5D)));
+        storage.setTeleport(new TeleportStorage.Teleport(-10.5D, EYES, 18.5D, 0F, 0F, false));
+        assertFalse(storage.canMove(-10.5D, EYES, 18.5D));
+        storage.loadChunk(-1, 1);
+        assertNotNull(storage.pollReadyTeleport());
+        assertFalse(storage.canMove(1D, 70D, 1D));
+        assertTrue(storage.canMove(-10.5D, 64D + 1.62F, 18.5D));
+        assertTrue(storage.canMove(1D, 70D, 1D));
     }
 
     @Test
-    void keepsUnrelatedMovementWhileATeleportIsPending() throws Exception {
-        this.transform(Direction.CLIENTBOUND, ClientboundPacketsa1_0_13.PLAYER_POSITION, position(100D, EYES, 100D));
-        assertMovement(1D, 70D, 1D, this.transform(Direction.SERVERBOUND, ServerboundPacketsa1_0_15.MOVE_PLAYER_POS_ROT, movement(1D, 70D, 1D)));
-        assertMovement(100D, EYES, 100D, this.transform(Direction.SERVERBOUND, ServerboundPacketsa1_0_15.MOVE_PLAYER_POS_ROT, movement(100D, 64D, 100D)));
+    void holdsTheTeleportUntilTheGroundIsLoaded() {
+        final TeleportStorage storage = new TeleportStorage();
+        storage.setTeleport(new TeleportStorage.Teleport(-10.5D, EYES, 18.5D, 0F, 0F, false));
+        assertTrue(storage.isWaitingForChunk(-1, 1));
+        assertNull(storage.pollReadyTeleport());
+        storage.loadChunk(0, 1);
+        assertNull(storage.pollReadyTeleport());
+        storage.loadChunk(-1, 1);
+        assertNotNull(storage.pollReadyTeleport());
+        assertNull(storage.pollReadyTeleport());
+        assertFalse(storage.isWaitingForChunk(-1, 1));
+
+        storage.unloadChunk(-1, 1);
+        storage.setTeleport(new TeleportStorage.Teleport(-10.5D, EYES, 18.5D, 0F, 0F, false));
+        assertNull(storage.pollReadyTeleport());
     }
 
     @Test
@@ -118,23 +132,8 @@ final class Alpha1014WireTest {
         });
     }
 
-    private static ByteBuf position(final double x, final double y, final double z) {
-        return Unpooled.buffer().writeDouble(x).writeDouble(y).writeDouble(z).writeFloat(0F).writeFloat(0F).writeByte(0);
-    }
-
-    private static ByteBuf movement(final double x, final double y, final double z) {
-        return Unpooled.buffer().writeDouble(x).writeDouble(y).writeDouble(y + 1.62D).writeDouble(z).writeFloat(0F).writeFloat(0F).writeByte(0);
-    }
-
     private static ByteBuf entityTeleport(final int entityId) {
         return Unpooled.buffer().writeInt(entityId).writeInt(32).writeInt(2100).writeInt(64).writeByte(0).writeByte(0);
-    }
-
-    private static void assertMovement(final double x, final double y, final double z, final ByteBuf movement) {
-        assertEquals(x, movement.readDouble());
-        assertEquals(y, movement.readDouble());
-        assertEquals(z, movement.readDouble());
-        assertEquals(9, movement.readableBytes());
     }
 
 }
