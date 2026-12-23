@@ -35,7 +35,7 @@ ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Be
     -Added Version detection to Betacraft thanks to shunnoni
     -Added ClassiCube Search bar and ability to join hidden servers thanks to shunnoni (again)
     -overall incredibly playable Bedrock support 
-    -experimental support for more alpha versions of Minecraft e.g a1.0.14
+    -Support for more alpha versions of Minecraft e.g a1.0.14
     
 (this list is not updated anymore.)
 All these patches also apply to Servers aswell!
