@@ -23,9 +23,11 @@ package com.viaversion.viafabricplus.screen.impl.serverlist;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
+import com.viaversion.viafabricplus.features.rendering.ShaderDisabler.ConnectionType;
 import com.viaversion.viafabricplus.screen.base.VFPTabbedScreen;
 import com.viaversion.viafabricplus.screen.base.list.VFPListEntry;
 import com.viaversion.viafabricplus.screen.base.list.VFPTextEntry;
+import com.viaversion.viafabricplus.screen.impl.classic4j.BetaCraftServerListSupport;
 import com.viaversion.viafabricplus.util.network.ConnectionUtil;
 import de.florianreuth.classic4j.BetaCraftHandler;
 import de.florianreuth.classic4j.model.betacraft.BCServerInfo;
@@ -60,6 +62,9 @@ public final class BetaCraftServerListScreen extends VFPTabbedScreen<BCVersionCa
     private static @Nullable BCServerList serverList;
     private static boolean loading;
 
+    private final ManualConnectScreen manualConnectScreen = new ManualConnectScreen(Component.translatable("base.viafabricplus.address_hint"), true,
+        (address, version) -> ConnectionUtil.connect(address, address, version, ConnectionType.BETACRAFT));
+
     public BetaCraftServerListScreen() {
         super(TITLE, true);
     }
@@ -77,7 +82,7 @@ public final class BetaCraftServerListScreen extends VFPTabbedScreen<BCVersionCa
             serverList = null;
             this.load();
             this.showResponse();
-        }).build());
+        }).build(), Button.builder(ManualConnectScreen.TITLE, _ -> this.manualConnectScreen.open(this)).build());
     }
 
     @Override
@@ -127,7 +132,7 @@ public final class BetaCraftServerListScreen extends VFPTabbedScreen<BCVersionCa
         }
 
         return serverList.servers().stream()
-            .filter(server -> server.name().toLowerCase(Locale.ROOT).contains(query) || server.gameVersion().toLowerCase(Locale.ROOT).contains(query))
+            .filter(server -> BetaCraftServerListSupport.matchesQuery(server, query))
             .<VFPListEntry>map(ServerSlot::new)
             .toList();
     }
@@ -211,7 +216,7 @@ public final class BetaCraftServerListScreen extends VFPTabbedScreen<BCVersionCa
 
         @Override
         public void mappedMouseClicked() {
-            ConnectionUtil.connect(server.name(), server.socket());
+            ConnectionUtil.connect(server.name(), server.socket(), BetaCraftServerListSupport.determineVersion(server), ConnectionType.BETACRAFT);
         }
 
         @Override

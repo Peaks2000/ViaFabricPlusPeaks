@@ -68,12 +68,22 @@ public final class ScreensImpl implements Screens {
 
     @Override
     public void openClassiCubeServerListScreen(final Screen parent) {
-        com.viaversion.viafabricplus.screen.impl.classic4j.ClassiCubeServerListScreen.INSTANCE.open(parent);
+        if (!ClassiCubeServerListScreen.loggedIn()) {
+            this.classiCubeLoginScreen.open(parent);
+        } else if (ViaFabricPlusImpl.impl().settings().general().legacyUserInterface().isActive()) {
+            com.viaversion.viafabricplus.screen.impl.classic4j.ClassiCubeServerListScreen.INSTANCE.open(parent);
+        } else {
+            this.classiCubeServerListScreen.open(parent);
+        }
     }
 
     @Override
     public void openBetaCraftServerListScreen(final Screen parent) {
-        com.viaversion.viafabricplus.screen.impl.classic4j.BetaCraftScreen.INSTANCE.open(parent);
+        if (ViaFabricPlusImpl.impl().settings().general().legacyUserInterface().isActive()) {
+            com.viaversion.viafabricplus.screen.impl.classic4j.BetaCraftScreen.INSTANCE.open(parent);
+        } else {
+            this.betaCraftServerListScreen.open(parent);
+        }
     }
 
     public ViaFabricPlusScreen viaFabricPlusScreen() {

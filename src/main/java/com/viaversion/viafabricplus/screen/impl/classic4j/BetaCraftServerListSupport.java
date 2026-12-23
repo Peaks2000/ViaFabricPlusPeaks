@@ -27,7 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import net.raphimc.vialegacy.api.LegacyProtocolVersion;
 
-final class BetaCraftServerListSupport {
+public final class BetaCraftServerListSupport {
 
     private static final Map<String, ProtocolVersion> GAME_VERSION_MAP = Map.ofEntries(
         Map.entry("c0.30-c-1900", LegacyProtocolVersion.c0_28toc0_30),
@@ -54,7 +54,7 @@ final class BetaCraftServerListSupport {
         return query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
     }
 
-    static boolean matchesQuery(final BCServerInfo server, final String query) {
+    public static boolean matchesQuery(final BCServerInfo server, final String query) {
         final String normalizedQuery = normalizeQuery(query);
         return normalizedQuery.isEmpty()
             || contains(server.name(), normalizedQuery)
@@ -62,7 +62,7 @@ final class BetaCraftServerListSupport {
             || contains(server.gameVersion(), normalizedQuery);
     }
 
-    static ProtocolVersion determineVersion(final BCServerInfo server) {
+    public static ProtocolVersion determineVersion(final BCServerInfo server) {
         final String gameVersion = normalizeQuery(server.gameVersion());
         final ProtocolVersion mappedVersion = GAME_VERSION_MAP.get(gameVersion);
         if (mappedVersion != null) {
