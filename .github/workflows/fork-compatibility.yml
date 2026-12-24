@@ -62,12 +62,12 @@ jobs:
           cache-disabled: true
           cache-provider: basic
 
-      - name: Set up Java
-        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
-        with:
-          distribution: temurin
-          java-version: 25
-          check-latest: true
+      - name: Use the runner's JDK 25
+        run: |
+          set -euo pipefail
+          "$JAVA_HOME_25_X64/bin/javac" -version | grep -E '^javac 25([.]|$)'
+          echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_25_X64/bin" >> "$GITHUB_PATH"
 
       - name: Verify pinned dependency
         working-directory: ViaBedrock
