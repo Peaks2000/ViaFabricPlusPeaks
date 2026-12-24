@@ -23,7 +23,6 @@ package com.viaversion.viafabricplus.features;
 
 import com.viaversion.viaaprilfools.api.AprilFoolsProtocolVersion;
 import com.viaversion.viafabricplus.ViaFabricPlus;
-import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.features.global.CollisionShapes;
 import com.viaversion.viafabricplus.features.global.ClassiCubeAccount;
 import com.viaversion.viafabricplus.features.classic.cpe_extension.CPEAdditions;
@@ -42,7 +41,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluids;
-import net.raphimc.vialegacy.api.LegacyProtocolVersion;
 
 import java.util.List;
 
@@ -58,10 +56,6 @@ public final class FeaturesLoading {
 
             if (oldVersion.equals(AprilFoolsProtocolVersion.s3d_shareware) || newVersion.equals(AprilFoolsProtocolVersion.s3d_shareware)) {
                 Minecraft.getInstance().getSoundManager().reload();
-            }
-
-            if (newVersion.olderThanOrEqualTo(LegacyProtocolVersion.c0_28toc0_30)) {
-                ViaFabricPlusImpl.impl().screens().gridItemSelectionScreen().itemGrid = null;
             }
 
             FontCacheReload.reload();

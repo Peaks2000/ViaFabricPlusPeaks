@@ -48,13 +48,16 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.block.entity.BannerPattern;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.raphimc.vialegacy.api.LegacyProtocolVersion;
+import net.raphimc.vialegacy.protocol.classic.c0_28_30toa1_0_15.data.ClassicBlocks;
 import net.raphimc.vialegacy.protocol.classic.c0_30cpetoc0_28_30.data.ClassicProtocolExtension;
+import net.raphimc.vialegacy.protocol.classic.c0_30cpetoc0_28_30.storage.ExtBlockPermissionsStorage;
 import net.raphimc.vialegacy.protocol.classic.c0_30cpetoc0_28_30.storage.ExtensionProtocolMetadataStorage;
 
 import static com.viaversion.viafabricplus.features.classic.cpe_extension.CPEAdditions.EXTENDED_CLASSIC_ITEMS;
@@ -113,16 +116,30 @@ public final class LimitationsImpl implements Limitations {
 
     @Override
     public boolean itemExistsInConnection(final Item item) {
-        if (ViaFabricPlus.api().targetVersion().equals(LegacyProtocolVersion.c0_30cpe)) {
-            if (ViaFabricPlus.api().userConnection() != null) {
-                final ExtensionProtocolMetadataStorage storage = ViaFabricPlus.api().userConnection().get(ExtensionProtocolMetadataStorage.class);
-                if (storage.hasServerExtension(ClassicProtocolExtension.CUSTOM_BLOCKS, 1) && EXTENDED_CLASSIC_ITEMS.contains(item)) {
-                    return true;
-                }
+        final ProtocolVersion target = ViaFabricPlus.api().targetVersion();
+        if (target.equals(LegacyProtocolVersion.c0_30cpe) || target.equals(LegacyProtocolVersion.c0_28toc0_30)) {
+            final var user = ViaFabricPlus.api().userConnection();
+            // Both targets use protocol 7. A vanilla server can ignore the CPE handshake.
+            final ExtBlockPermissionsStorage permissions = user != null ? user.get(ExtBlockPermissionsStorage.class) : null;
+            if (item == Items.WATER_BUCKET) {
+                return permissions != null && !permissions.isPlacingDenied(ClassicBlocks.STATIONARY_WATER);
+            }
+            if (item == Items.LAVA_BUCKET) {
+                return permissions != null && !permissions.isPlacingDenied(ClassicBlocks.STATIONARY_LAVA);
+            }
+            if (item == Items.BEDROCK) {
+                return permissions != null && !permissions.isPlacingDenied(ClassicBlocks.BEDROCK);
+            }
+            if (item == Items.GRASS_BLOCK) {
+                return permissions != null && !permissions.isPlacingDenied(ClassicBlocks.GRASS);
+            }
+
+            final ExtensionProtocolMetadataStorage storage = user != null ? user.get(ExtensionProtocolMetadataStorage.class) : null;
+            if (storage != null && storage.hasServerExtension(ClassicProtocolExtension.CUSTOM_BLOCKS, 1) && EXTENDED_CLASSIC_ITEMS.contains(item)) {
+                return true;
             }
         }
-
-        return this.itemExists(item, ViaFabricPlus.api().targetVersion());
+        return this.itemExists(item, target);
     }
 
     @Override
