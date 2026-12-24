@@ -153,6 +153,9 @@ public final class BedrockPersonaGeometry {
             require(!fullStripUv || textureHeight % frames == 0);
             final int textureFrameHeight = fullStripUv ? textureHeight / frames : textureHeight;
             require(boneArray != null && !boneArray.isEmpty() && boneArray.size() <= MAX_BONES);
+            // The description can name the entire strip even when mesh coordinates
+            // span one frame. Decide once per layer so all bones use the same scale.
+            final int meshFrames = fullStripUv && !usesFrameLocalUvs(boneArray, frames, textureFrameHeight) ? frames : 1;
             final Map<String, Bone> bones = new LinkedHashMap<>();
             int cubeCount = 0;
             int polygonCount = 0;
@@ -191,7 +194,7 @@ public final class BedrockPersonaGeometry {
                 }
                 final List<ModelPart.Polygon> polygons = visible && bone.has("poly_mesh")
                     ? mesh(bone.getAsJsonObject("poly_mesh"), pivot, textureWidth, textureFrameHeight,
-                        fullStripUv ? frames : 1, MAX_POLYGONS - polygonCount)
+                        meshFrames, MAX_POLYGONS - polygonCount)
                     : List.of();
                 polygonCount += polygons.size();
                 bones.put(name, new Bone(name, parent, pivot, rotation, List.copyOf(cubes), polygons));
@@ -222,6 +225,38 @@ public final class BedrockPersonaGeometry {
             // remain on the deterministic bundled skin. Never apply a creator atlas to Java UVs.
             return null;
         }
+    }
+
+    private static boolean usesFrameLocalUvs(final JsonArray bones, final int frames, final int height) {
+        for (JsonElement entry : bones) {
+            final JsonObject bone = entry.getAsJsonObject();
+            if (!bone.has("poly_mesh") || bone.has("neverRender") && bone.get("neverRender").getAsBoolean()) continue;
+            final JsonObject mesh = bone.getAsJsonObject("poly_mesh");
+            final JsonElement polys = mesh.get("polys");
+            if (polys.isJsonArray() && polys.getAsJsonArray().isEmpty()) continue;
+            final boolean normalized = mesh.has("normalized_uvs") && mesh.get("normalized_uvs").getAsBoolean();
+            final JsonArray uvs = mesh.getAsJsonArray("uvs");
+            require(uvs.size() <= MAX_MESH_VECTORS);
+            // Bedrock measures V upwards. A full-strip first frame occupies the
+            // top 1/frames of the texture. Only referenced coordinates count.
+            final float scale = normalized ? frames : 1F / height;
+            if (polys.isJsonArray()) {
+                require(polys.getAsJsonArray().size() <= MAX_POLYGONS);
+                for (JsonElement face : polys.getAsJsonArray()) {
+                    final JsonArray corners = face.getAsJsonArray();
+                    require(corners.size() == 3 || corners.size() == 4);
+                    for (JsonElement corner : corners) {
+                        final int index = meshIndex(corner.getAsJsonArray().get(2), uvs.size());
+                        if (frames - uvs.get(index).getAsJsonArray().get(1).getAsFloat() * scale > 1.0001F) return true;
+                    }
+                }
+            } else {
+                for (JsonElement uv : uvs) {
+                    if (frames - uv.getAsJsonArray().get(1).getAsFloat() * scale > 1.0001F) return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static List<ModelPart.Polygon> mesh(final JsonObject mesh, final float[] pivot, final int width,
