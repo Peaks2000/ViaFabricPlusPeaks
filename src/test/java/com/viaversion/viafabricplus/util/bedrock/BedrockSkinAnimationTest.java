@@ -5,8 +5,12 @@
  */
 package com.viaversion.viafabricplus.util.bedrock;
 
+import com.viaversion.viafabricplus.protocoltranslator.impl.provider.viabedrock.ViaFabricPlusSkinProvider;
+import io.netty.buffer.Unpooled;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import net.raphimc.viabedrock.protocol.model.SkinData;
+import net.raphimc.viabedrock.protocol.types.BedrockTypes;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -91,6 +95,62 @@ final class BedrockSkinAnimationTest {
         final var baked = face.bake(true).root().getChild("head")
             .getRandomCube(net.minecraft.util.RandomSource.create(1));
         assertSame(polygon, baked.polygons[0]);
+    }
+
+    @Test
+    void unusedUvDoesNotChangeTheScaleOfAnIndexedStrip() {
+        final String uv = "[[0,0.5],[1,0.5],[1,1],[0,1],[0,0]]";
+        final var skin = new BedrockSkinAppearance(null, null, PATCH,
+            "{\"minecraft:geometry\":[" + meshGeometry("hd", 128, 256, uv) + "]}",
+            "wide", true, false, List.of(new BedrockSkinAppearance.Animation(pixels(128, 256), 3, 2F, 0)));
+        final var body = BedrockSkinAnimation.layers(skin).getFirst();
+        final var polygon = body.geometry().bones().get("head").polygons().getFirst();
+        assertEquals(1F, polygon.vertices()[0].v());
+        assertEquals(0F, polygon.vertices()[2].v());
+    }
+
+    @Test
+    void animatedBodyCanUseFrameLocalUvsWithFullStripDimensions() {
+        final var strip = pixels(128, 2048);
+        strip.setRGB(64, 64, 0x80446688);
+        final var skin = animatedPersona(strip, 16);
+        final var layers = BedrockSkinAnimation.layers(ViaFabricPlusSkinProvider.appearance(skin));
+        assertEquals(1, layers.size());
+        final var body = layers.getFirst();
+        assertTrue(body.body());
+        assertEquals(0x80446688, body.strip().getRGB(64, 64));
+        assertEquals(128, body.geometry().textureHeight());
+        final var polygon = body.geometry().bones().get("body").polygons().getFirst();
+        assertEquals(1F, polygon.vertices()[0].v());
+        assertEquals(0F, polygon.vertices()[2].v());
+        assertNotNull(body.geometry().bake(false).root().getChild("body"));
+        assertFalse(BedrockSkinBridge.requiresPersonaFallback(skin));
+    }
+
+    @Test
+    void transparentPlaceholderCannotReplacePlayerWhenBodyIsMissingOrEmpty() {
+        final var empty = pixels(128, 2048);
+        assertTrue(BedrockSkinBridge.requiresPersonaFallback(animatedPersona(empty, 16)));
+        empty.setRGB(64, 64, 0xFF446688);
+        assertTrue(BedrockSkinBridge.requiresPersonaFallback(animatedPersona(empty, 15)));
+    }
+
+    private static SkinData animatedPersona(final BufferedImage strip, final int frames) {
+        final String uv = "[[0,0],[1,0],[1,1],[0,1]]";
+        final String geometry = "{\"minecraft:geometry\":[" + meshGeometry("base", 32, 32, uv) + ","
+            + meshGeometry("hd", 128, 2048, uv).replace("head", "body") + "]}";
+        final var appearance = new SkinData("creator", PATCH, pixels(32, 32),
+            List.of(new SkinData.AnimationData(strip, 3, frames, 0)), null, geometry, "1.12.0", "",
+            false, true, false, false, "", "", "Wide", "#FFFFFFFF", List.of(), List.of(), false);
+        final var packet = Unpooled.buffer();
+        try {
+            BedrockTypes.SKIN.write(packet, appearance);
+            final var decoded = BedrockTypes.SKIN.read(packet);
+            assertEquals(0, packet.readableBytes());
+            return decoded;
+        } finally {
+            packet.release();
+        }
     }
 
     @Test

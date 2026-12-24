@@ -227,9 +227,10 @@ public final class BedrockSkinBridge {
         final boolean slim = isSlim(skin);
         final PlayerModelType model = slim ? PlayerModelType.SLIM : PlayerModelType.WIDE;
         final boolean customGeometry = BedrockPersonaGeometry.usesCustomGeometry(skin);
-        final BedrockPersonaGeometry.Geometry geometry = BedrockPersonaGeometry.forRendering(skin, customGeometry, trace);
-        final boolean traceGeometry = trace && (customGeometry || geometry != null || skin.premium() || !skin.animations().isEmpty());
-        final List<BedrockSkinAnimation.Layer> animations = BedrockSkinAnimation.layers(skin, traceGeometry);
+        final var parsed = BedrockPersonaGeometry.forRendering(skin, customGeometry, trace);
+        final boolean traceGeometry = trace && (customGeometry || parsed != null || skin.premium() || !skin.animations().isEmpty());
+        final var geometry = parsed != null && hasPixels(skin.skinData()) ? parsed : null;
+        final var animations = visibleAnimations(skin, traceGeometry);
         if (traceGeometry) {
             ViaFabricPlusImpl.impl().logger().info(
                 "Skin trace animation baseGeometry={} decodedLayers={} renderableLayers={} slots={} strips={}",
@@ -241,7 +242,7 @@ public final class BedrockSkinBridge {
                         + (image == null ? "none" : image.getWidth() + "x" + image.getHeight());
                 }).toList());
         }
-        final BufferedImage classic = customGeometry || geometry != null ? null : prepareClassicRenderTexture(skin.skinData());
+        final BufferedImage classic = customGeometry || parsed != null ? null : prepareClassicRenderTexture(skin.skinData());
         minecraft.execute(() -> {
             if (connection != activeConnection) {
                 return;
@@ -297,9 +298,21 @@ public final class BedrockSkinBridge {
         }
     }
 
+    // A fully animated outfit can have a transparent static placeholder. Neither
+    // that placeholder nor a face strip alone can stand in for a missing body.
+    private static boolean hasPixels(final BufferedImage image) {
+        return hasVisiblePixel(image, 0, 0, image.getWidth(), image.getHeight());
+    }
+
+    private static List<BedrockSkinAnimation.Layer> visibleAnimations(final BedrockSkinAppearance skin, final boolean trace) {
+        if (skin.animations().isEmpty()) return List.of();
+        return BedrockSkinAnimation.layers(skin, trace).stream().filter(layer -> hasPixels(layer.strip())).toList();
+    }
+
     static boolean requiresPersonaFallback(final SkinData skin) {
-        return (skin.persona() || skin.personaPieces() != null && !skin.personaPieces().isEmpty())
-            && BedrockPersonaGeometry.parse(skin) == null;
+        final var appearance = ViaFabricPlusSkinProvider.appearance(skin);
+        return appearance.persona() && (BedrockPersonaGeometry.parse(appearance) == null || !hasPixels(appearance.skinData()))
+            && visibleAnimations(appearance, false).stream().noneMatch(BedrockSkinAnimation.Layer::body);
     }
 
     public static Model<AvatarRenderState> creatorModel(final PlayerSkin skin) {
@@ -762,8 +775,9 @@ public final class BedrockSkinBridge {
                                               final int sourceOverlayX, final int sourceOverlayY,
                                               final int destinationBaseX, final int destinationBaseY,
                                               final int destinationOverlayX, final int destinationOverlayY) {
-        if (hasVisiblePixel(image, destinationBaseX, destinationBaseY, 16, 16)
-                || hasVisiblePixel(image, destinationOverlayX, destinationOverlayY, 16, 16)) {
+        final int scale = image.getWidth() / JAVA_SKIN_SIZE;
+        if (hasVisiblePixel(image, destinationBaseX * scale, destinationBaseY * scale, 16 * scale, 16 * scale)
+                || hasVisiblePixel(image, destinationOverlayX * scale, destinationOverlayY * scale, 16 * scale, 16 * scale)) {
             return;
         }
         mirrorLimbFaces(image, sourceBaseX, sourceBaseY, destinationBaseX, destinationBaseY);
@@ -784,9 +798,8 @@ public final class BedrockSkinBridge {
     private static boolean hasVisiblePixel(final BufferedImage image,
                                            final int minX, final int minY,
                                            final int width, final int height) {
-        final int scale = image.getWidth() / JAVA_SKIN_SIZE;
-        for (int y = minY * scale; y < (minY + height) * scale; y++) {
-            for (int x = minX * scale; x < (minX + width) * scale; x++) {
+        for (int y = minY; y < minY + height; y++) {
+            for (int x = minX; x < minX + width; x++) {
                 if ((image.getRGB(x, y) >>> 24) != 0) {
                     return true;
                 }

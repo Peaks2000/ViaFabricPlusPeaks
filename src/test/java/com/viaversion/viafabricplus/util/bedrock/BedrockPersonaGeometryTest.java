@@ -18,6 +18,7 @@ final class BedrockPersonaGeometryTest {
 
     @Test void preservesCreatorAtlasAndBakesTheParentSkeleton() {
         final SkinData skin = skin(BODY + "," + HEAD);
+        skin.skinData().setRGB(44, 44, 0xFF778899);
         final var geometry = BedrockPersonaGeometry.parse(skin);
         assertNotNull(geometry);
         assertFalse(BedrockSkinBridge.requiresPersonaFallback(skin));
