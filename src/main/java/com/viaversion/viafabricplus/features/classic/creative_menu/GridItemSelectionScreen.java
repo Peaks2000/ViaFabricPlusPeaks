@@ -51,7 +51,7 @@ public final class GridItemSelectionScreen extends Screen {
         .filter(item -> item != Items.WOOL.brown() && item != Items.WOOL.black())
         .toList();
 
-    public Item[][] itemGrid = null;
+    private Item[][] itemGrid;
     public ItemStack selectedItem = null;
     private List<Item> availableWoolColors = List.of();
     private boolean woolSelectionMode = false;
@@ -65,11 +65,9 @@ public final class GridItemSelectionScreen extends Screen {
     protected void init() {
         woolSelectionMode = false;
         selectedWoolColor = null;
-        // Not cached with the grid since CPE CustomBlocks support differs per server, not per version
+        // Rebuild on open, since servers can change block permissions without changing protocol.
+        selectedItem = null;
         availableWoolColors = WOOL_COLORS.stream().filter(ViaFabricPlus.api().limitations()::itemExistsInConnection).toList();
-        if (itemGrid != null) {
-            return;
-        }
         final List<Item> allowedItems = new ArrayList<>();
         // Calculate all visible items
         for (Item item : BuiltInRegistries.ITEM) {
