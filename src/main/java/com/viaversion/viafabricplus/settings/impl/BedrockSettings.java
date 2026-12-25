@@ -91,6 +91,7 @@ public final class BedrockSettings extends SettingGroup {
             }
             final Screen progress = new GenericMessageScreen(Component.translatable("bedrock_settings.viafabricplus.clearing_packs"));
             client.gui.setScreen(progress);
+            SaveManager.INSTANCE.realmPacks().clear();
             BedrockPackCache.clear(client).whenCompleteAsync((result, error) -> {
                 final Component message;
                 if (error != null) {

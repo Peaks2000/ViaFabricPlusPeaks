@@ -24,7 +24,9 @@ package com.viaversion.viafabricplus.injection.mixin.features.global;
 import com.viaversion.viafabricplus.features.global.JoinWithoutPack;
 import com.viaversion.viafabricplus.injection.access.core.IPackListener;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import com.viaversion.viafabricplus.util.bedrock.BedrockRealmPacks;
 import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
@@ -43,6 +45,10 @@ public abstract class MixinPackListener implements IPackListener {
     @Final
     protected Connection connection;
 
+    @Shadow
+    @Final
+    protected ServerData serverData;
+
     @Override
     public Connection viaFabricPlus$packConnection() {
         return this.connection;
@@ -59,7 +65,11 @@ public abstract class MixinPackListener implements IPackListener {
     // ViaBedrock's prompt text refers to the "No" button, which is renamed for Bedrock
     @ModifyVariable(method = "addOrUpdatePackPrompt", at = @At("HEAD"), argsOnly = true)
     private Component replaceBedrockPrompt(Component prompt) {
-        return ProtocolTranslator.isBedrock() ? Component.translatable("resource_pack.viafabricplus.bedrock_prompt") : prompt;
+        if (!ProtocolTranslator.isBedrock()) return prompt;
+        if (serverData instanceof BedrockRealmPacks.RealmEntry realm && realm.isRealm()) {
+            return Component.translatable("resource_pack.viafabricplus.bedrock_realm_prompt");
+        }
+        return Component.translatable("resource_pack.viafabricplus.bedrock_prompt");
     }
 
 }
