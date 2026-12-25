@@ -26,7 +26,6 @@ import com.viaversion.viafabricplus.save.SaveManager;
 import com.viaversion.viafabricplus.screen.VFPList;
 import com.viaversion.viafabricplus.screen.VFPListEntry;
 import com.viaversion.viafabricplus.screen.VFPScreen;
-import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
 import com.viaversion.viafabricplus.util.bedrock.NetherNetJsonRpcAddress;
 import com.viaversion.viafabricplus.util.network.ConnectionUtil;
 import dev.kastle.netty.channel.nethernet.config.NetherNetAddress;
@@ -43,7 +42,6 @@ import net.raphimc.minecraftauth.bedrock.BedrockAuthManager;
 import net.raphimc.minecraftauth.extra.realms.model.RealmsJoinInformation;
 import net.raphimc.minecraftauth.extra.realms.model.RealmsServer;
 import net.raphimc.minecraftauth.extra.realms.service.impl.BedrockRealmsService;
-import net.raphimc.viabedrock.api.BedrockProtocolVersion;
 import net.raphimc.viabedrock.protocol.data.ProtocolConstants;
 import org.apache.logging.log4j.Level;
 import org.jspecify.annotations.NonNull;
@@ -128,13 +126,14 @@ public final class BedrockRealmsScreen extends VFPScreen {
             }
 
             try {
-                final RealmsJoinInformation server = service.joinWorld(entry.realmsServer);
+                final RealmsServer realm = entry.realmsServer;
+                final RealmsJoinInformation server = service.joinWorld(realm);
                 if (server.getNetworkProtocol().equalsIgnoreCase(RealmsJoinInformation.PROTOCOL_DEFAULT)) {
-                    ConnectionUtil.connect(server.getAddress(), BedrockProtocolVersion.BEDROCK_LATEST);
+                    ConnectionUtil.connectRealm(realm.getId(), realm.getName(), server.getAddress());
                 } else if (server.getNetworkProtocol().equalsIgnoreCase(RealmsJoinInformation.PROTOCOL_NETHERNET)) {
-                    ConnectionUtil.connectNetherNet(entry.realmsServer.getName(), new NetherNetAddress(server.getAddress()), BedrockProtocolCompatibility.CURRENT_PROTOCOL);
+                    ConnectionUtil.connectRealm(realm.getId(), realm.getName(), new NetherNetAddress(server.getAddress()));
                 } else if (server.getNetworkProtocol().equalsIgnoreCase(RealmsJoinInformation.PROTOCOL_NETHERNET_JSONRPC)) {
-                    ConnectionUtil.connectNetherNet(entry.realmsServer.getName(), new NetherNetJsonRpcAddress(server.getAddress()), BedrockProtocolCompatibility.CURRENT_PROTOCOL);
+                    ConnectionUtil.connectRealm(realm.getId(), realm.getName(), new NetherNetJsonRpcAddress(server.getAddress()));
                 } else {
                     setupSubtitle(Component.translatable("bedrock_realms.viafabricplus.unsupported_protocol", server.getNetworkProtocol()));
                 }

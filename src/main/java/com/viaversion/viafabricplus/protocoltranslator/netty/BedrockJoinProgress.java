@@ -119,7 +119,7 @@ public final class BedrockJoinProgress extends ChannelDuplexHandler {
     }
 
     // Malformed data remains the normal decoder's responsibility.
-    private static int readHeader(final ByteBuf view) {
+    static int readHeader(final ByteBuf view) {
         try {
             return Types.VAR_INT.readPrimitive(view);
         } catch (RuntimeException malformed) {

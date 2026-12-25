@@ -91,6 +91,7 @@ public final class BedrockSettings extends SettingGroup {
             }
             final Screen progress = new GenericMessageScreen(Component.translatable("bedrock_settings.viafabricplus.clearing_packs"));
             client.gui.setScreen(progress);
+            SaveManager.INSTANCE.realmPacks().clear();
             BedrockPackCache.clear(client).whenCompleteAsync((result, error) -> {
                 final Component message;
                 if (error != null) {
@@ -148,6 +149,7 @@ public final class BedrockSettings extends SettingGroup {
     }
 
     public final BooleanSetting replaceDefaultPort = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.replace_default_port"), true);
+    public final BooleanSetting showBedrockRealmsOnMainMenu = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.show_bedrock_realms_on_main_menu"), false);
     public final BooleanSetting experimentalFeatures = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.experimental_features"), true);
 
     public final BooleanSetting advancedMode = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.advanced_mode"), false);

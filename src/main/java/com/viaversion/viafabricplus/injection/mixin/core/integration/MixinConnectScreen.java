@@ -6,6 +6,7 @@ import com.viaversion.viafabricplus.injection.access.core.IServerData;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
+import com.viaversion.viafabricplus.util.bedrock.BedrockRealmPacks;
 import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -58,6 +59,7 @@ public abstract class MixinConnectScreen {
     private static void confirmBedrockServer(final Screen parent, final Minecraft client, final ServerAddress address,
                                             final ServerData server, final boolean quickPlay,
                                             final @Nullable TransferState transfer, final CallbackInfo ci) {
+        if (transfer != null && server instanceof BedrockRealmPacks.RealmEntry realm) realm.detachForTransfer();
         final IServerData data = (IServerData) server;
         final var version = data.viaFabricPlus$effectiveVersion(ProtocolTranslator.getSelectedVersion());
         if (!CompatibilityViaBedrockRuntime.isBedrock(version)

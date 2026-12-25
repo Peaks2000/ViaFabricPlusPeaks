@@ -10,6 +10,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
+import com.viaversion.viafabricplus.injection.access.core.ICustomPolygonCube;
 import com.viaversion.viafabricplus.protocoltranslator.impl.provider.viabedrock.ViaFabricPlusSkinProvider;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -508,6 +509,7 @@ public final class BedrockPersonaGeometry {
                         }
                         modelCube.polygons[i] = textured;
                     }
+                    ((ICustomPolygonCube) modelCube).viaFabricPlus$markCustomPolygons();
                     final ModelPart part = new ModelPart(List.of(modelCube), Map.of());
                     pose(part, pivot[0] - bone.pivot()[0], bone.pivot()[1] - pivot[1], pivot[2] - bone.pivot()[2], cube.rotation());
                     childParts.put("cube_" + index++, part);
@@ -542,6 +544,7 @@ public final class BedrockPersonaGeometry {
             for (int j = 0; j < count; j++) {
                 batch.polygons[j] = polygons.get(i + j);
             }
+            ((ICustomPolygonCube) batch).viaFabricPlus$markCustomPolygons();
             batches.add(batch);
         }
         return batches;
