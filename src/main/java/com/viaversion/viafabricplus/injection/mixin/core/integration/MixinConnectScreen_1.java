@@ -31,14 +31,12 @@ import com.viaversion.viafabricplus.injection.access.core.IServerData;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslationImpl;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.protocoltranslator.impl.provider.vialegacy.ViaFabricPlusClassicMPPassProvider;
-import com.viaversion.viafabricplus.protocoltranslator.netty.BedrockRealmActivity;
 import com.viaversion.viafabricplus.protocoltranslator.util.ProtocolVersionDetector;
 import com.viaversion.viafabricplus.save.SaveManager;
 import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viafabricplus.settings.impl.ClassiCubeSettings;
 import com.viaversion.viafabricplus.util.bedrock.BedrockHttpSignaling;
 import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
-import com.viaversion.viafabricplus.util.bedrock.BedrockRealmPacks;
 import com.viaversion.viafabricplus.util.bedrock.BedrockSkinBridge;
 import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
 import com.viaversion.viafabricplus.util.bedrock.NetherNetInetSocketAddress;
@@ -60,7 +58,6 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.network.EventLoopGroupHolder;
 import net.raphimc.viabedrock.api.BedrockProtocolVersion;
-import net.raphimc.viabedrock.netty.PacketCodec;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -172,14 +169,6 @@ public abstract class MixinConnectScreen_1 {
         try {
             final ChannelFuture future = original.call(address, eventLoopGroupHolder, connection);
             future.channel().closeFuture().addListener(_ -> restore.run());
-            if (this.val$server instanceof BedrockRealmPacks.RealmEntry realm && realm.isRealm()) {
-                future.addListener(result -> {
-                    final var pipeline = future.channel().pipeline();
-                    if (result.isSuccess() && pipeline.get(PacketCodec.NAME) != null) {
-                        pipeline.addAfter(PacketCodec.NAME, "viafabricplus-realm-activity", new BedrockRealmActivity());
-                    }
-                });
-            }
             return future;
         } catch (Throwable e) {
             restore.run();
