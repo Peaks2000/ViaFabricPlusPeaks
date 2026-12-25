@@ -21,8 +21,10 @@
 
 package com.viaversion.viafabricplus.save;
 
+import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.save.impl.AccountsSave;
 import com.viaversion.viafabricplus.save.impl.ClassiCubeServerSave;
+import com.viaversion.viafabricplus.util.bedrock.BedrockRealmPacks;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -33,10 +35,12 @@ public final class SaveManager {
 
     private final List<AbstractSave> saves = new ArrayList<>();
 
+    private BedrockRealmPacks realmPacks;
     private AccountsSave accountsSave;
     private ClassiCubeServerSave classiCubeServerSave;
 
     public void init() {
+        realmPacks = new BedrockRealmPacks(ViaFabricPlusImpl.impl().path());
         add(accountsSave = new AccountsSave(), classiCubeServerSave = new ClassiCubeServerSave());
         for (AbstractSave save : saves) {
             save.init();
@@ -57,6 +61,10 @@ public final class SaveManager {
 
     public void add(final AbstractSave... saves) {
         this.saves.addAll(Arrays.asList(saves));
+    }
+
+    public BedrockRealmPacks realmPacks() {
+        return realmPacks;
     }
 
     public AccountsSave getAccountsSave() {

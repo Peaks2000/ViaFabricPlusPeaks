@@ -21,10 +21,12 @@
 
 package com.viaversion.viafabricplus.injection.mixin.features.global;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.viaversion.viafabricplus.features.global.JoinWithoutPack;
 import com.viaversion.viafabricplus.injection.access.core.IPackListener;
 import com.viaversion.viafabricplus.injection.access.core.IPendingPack;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
+import com.viaversion.viafabricplus.util.bedrock.BedrockRealmPacks;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import java.util.List;
 import net.minecraft.client.gui.components.Button;
@@ -32,6 +34,7 @@ import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -39,6 +42,7 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(targets = "net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl$PackConfirmScreen")
 public abstract class MixinPackConfirmScreen extends ConfirmScreen {
@@ -57,6 +61,14 @@ public abstract class MixinPackConfirmScreen extends ConfirmScreen {
 
     public MixinPackConfirmScreen(BooleanConsumer callback, Component title, Component message) {
         super(callback, title, message);
+    }
+
+    @WrapWithCondition(method = "lambda$new$0", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/multiplayer/ServerList;saveSingleServer(Lnet/minecraft/client/multiplayer/ServerData;)V"))
+    private static boolean savePackChoice(final ServerData server) {
+        if (!(server instanceof BedrockRealmPacks.RealmEntry realm)) return true;
+        realm.rememberChoice();
+        return false;
     }
 
     @Override
