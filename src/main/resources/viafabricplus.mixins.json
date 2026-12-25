@@ -529,6 +529,7 @@
     "features.skin_loading.MixinSkinManager",
     "features.skin_loading.MixinSkinTextureDownloader",
     "features.skin_loading.MixinLivingEntityRenderer",
+    "features.skin_loading.MixinModelPart_Cube",
     "features.v26_3.MixinGui",
     "features.v26_3.MixinMinecraft",
     "features.v26_3.movement.MixinEntity",
