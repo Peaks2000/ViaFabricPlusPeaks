@@ -105,6 +105,7 @@ import net.raphimc.viabedrock.protocol.storage.InventoryRequestTracker;
 import net.raphimc.viabedrock.protocol.storage.InventoryTracker;
 import net.raphimc.viabedrock.protocol.storage.MovementPredictionTracker;
 import net.raphimc.viabedrock.protocol.storage.CreativeContentStorage;
+import net.raphimc.viabedrock.protocol.storage.CreativeMoveTracker;
 import net.raphimc.viabedrock.protocol.storage.EntityTracker;
 import net.raphimc.viabedrock.protocol.storage.PlayerChatDuplicateTracker;
 import net.raphimc.viabedrock.protocol.storage.ResourcePackLoadStateTracker;
@@ -1631,6 +1632,69 @@ public final class Bedrock12640WireTypesTest {
             StructuredData.of(StructuredDataKey.DAMAGE, 0, 2)}));
         assertTrue(CreativeContentStorage.isEnchantedEcho(undamaged, sharp));
         assertFalse(CreativeContentStorage.isEnchantedEcho(new StructuredItem(100, 1), new StructuredItem(100, 1)));
+    }
+
+    private static Item visible(final int amount, final StructuredData<?>... components) {
+        return new StructuredItem(100, amount, new StructuredDataContainer(components));
+    }
+
+    @Test
+    public void creativeMovesRecogniseTheItemWhichJavaSendsBack() {
+        // Java leaves out zero damage and encodes the same name differently
+        final var plainName = new com.viaversion.nbt.tag.StringTag("Excalibur");
+        final var styledName = new com.viaversion.nbt.tag.CompoundTag();
+        styledName.putString("text", "Excalibur");
+        assertTrue(CreativeContentStorage.isSameItem(
+            visible(1, StructuredData.of(StructuredDataKey.DAMAGE, 0, 1), StructuredData.of(StructuredDataKey.CUSTOM_NAME, plainName, 2)),
+            visible(1, StructuredData.of(StructuredDataKey.CUSTOM_NAME, styledName, 2))));
+        assertFalse(CreativeContentStorage.isSameItem(
+            visible(1, StructuredData.of(StructuredDataKey.CUSTOM_NAME, plainName, 2)), visible(1)));
+        assertTrue(CreativeContentStorage.isSameItem(
+            visible(1, StructuredData.of(StructuredDataKey.DAMAGE, 500, 1)), visible(1, StructuredData.of(StructuredDataKey.DAMAGE, 500, 1))));
+        assertFalse(CreativeContentStorage.isSameItem(
+            visible(1, StructuredData.of(StructuredDataKey.DAMAGE, 500, 1)), visible(1)));
+        assertTrue(CreativeContentStorage.isSameItem(visible(10), visible(4)));
+        assertFalse(CreativeContentStorage.isSameItem(visible(1), new StructuredItem(101, 1)));
+        assertFalse(CreativeContentStorage.isSameItem(StructuredItem.empty(), StructuredItem.empty()));
+    }
+
+    @Test
+    public void creativeMovesKeepTheRealItemUntilItIsPlacedOrReplaced() {
+        final var inventory = new InventoryTracker(null).getInventoryContainer();
+        final var moves = new CreativeMoveTracker();
+        final var slot = new CreativeMoveTracker.Slot(inventory, 3);
+        final var tag = new com.viaversion.nbt.tag.CompoundTag();
+        tag.putInt("Damage", 5);
+        inventory.setPredictedItem(3, new BedrockItem(1, (short) 0, (byte) 10, tag));
+
+        moves.hold(slot, 4); // Java took six of ten
+        assertEquals(6, moves.held().get(0).available());
+        inventory.getItem(3).setAmount(7);
+        assertEquals(3, moves.held().get(0).available());
+        inventory.getItem(3).setAmount(4);
+        moves.prune();
+        assertTrue(moves.held().isEmpty());
+
+        moves.hold(slot, 0);
+        moves.hold(slot, 0);
+        assertEquals(1, moves.held().size());
+        inventory.setPredictedItem(3, new BedrockItem(1, (short) 0, (byte) 4)); // The server put something else there
+        assertFalse(moves.isHeld(slot));
+        moves.prune();
+        assertTrue(moves.held().isEmpty());
+
+        moves.hold(slot, 0);
+        moves.release(new CreativeMoveTracker.Slot(inventory, 3));
+        assertTrue(moves.held().isEmpty());
+    }
+
+    @Test
+    public void slotChangesOfOneJavaTickAreAppliedTogether() {
+        final var moves = new CreativeMoveTracker();
+        moves.queue(new CreativeMoveTracker.Change(null, visible(1)));
+        moves.queue(new CreativeMoveTracker.Change(null, visible(2)));
+        assertEquals(2, moves.takeChanges().size());
+        assertTrue(moves.takeChanges().isEmpty());
     }
 
     @Test
