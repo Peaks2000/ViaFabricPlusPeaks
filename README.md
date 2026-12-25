@@ -14,7 +14,8 @@ no 2 mod nonsense here, works the exact same functionality as just 1 mod
 ViaFabricPlusPeaks includes Bedrock support. If official ViaFabricPlus or its Bedrock addon is also installed, Fabric loads ViaFabricPlusPeaks in its place and leaves the other JARs on disk.
 
 # What changed from ViaFabricPlus
-    -In server lists added a menu for LAN worlds and XBOX friends
+    -In￼
+KarimMoniem [VICE], ￼Server Tag: VICEVICE — 16:16 server lists added a menu for LAN worlds and XBOX friends
     -Adds a join anyway button to bypass Mojang Blacklisted servers
     -Fixed bedrock crafting
     -Fixed creative menu
@@ -133,6 +134,9 @@ AI pull requests are allowed, as long as you are not "vibe coding" and actually 
 16/12/26 - I am really proud of 6.8.2m its great!
 LAN World's anticheats bother me, we are starting to nail them, standard servers are so perfect!
 17/12/26 - 6.9.1 is a lot better for lan world anticheats!
+
+## Prefer a proxy?
+https://github.com/Peaks2000/ViaProxyPeaks
 
 ## Credits
 
