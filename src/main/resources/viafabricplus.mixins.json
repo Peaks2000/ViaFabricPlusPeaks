@@ -28,6 +28,7 @@
     "core.gui.MixinLevelLoadingScreen",
     "core.gui.MixinManageServerScreen",
     "core.gui.MixinServerSelectionList_OnlineServerEntry",
+    "core.gui.MixinTitleScreen",
     "core.integration.MixinClientPacketListener",
     "core.integration.MixinConnection",
     "core.integration.MixinConnectScreen",
