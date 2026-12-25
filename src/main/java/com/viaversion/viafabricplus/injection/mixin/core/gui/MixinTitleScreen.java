@@ -75,14 +75,16 @@ public abstract class MixinTitleScreen extends Screen {
     )
     private Button captureRealmsButton(final Button.Builder instance, final Operation<Button> original) {
         final Button button = original.call(instance);
-        this.viaFabricPlus$realmsButton = button;
+        this.viaFabricPlus$realmsButton = BedrockSettings.INSTANCE.showBedrockRealmsOnMainMenu.getValue() ? button : null;
         return button;
     }
 
-    @Inject(method = "init", at = @At("TAIL"))
+    // Mod Menu locates menu.online in Fabric's AFTER_INIT event, after TitleScreen.init has returned.
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void renameRealmsButton(final CallbackInfo ci) {
-        if (this.viaFabricPlus$realmsButton != null && BedrockSettings.INSTANCE.showBedrockRealmsOnMainMenu.getValue()) {
+        if (this.viaFabricPlus$realmsButton != null) {
             this.viaFabricPlus$realmsButton.setMessage(BedrockRealmsScreen.INSTANCE.getTitle());
+            this.viaFabricPlus$realmsButton = null;
         }
     }
 

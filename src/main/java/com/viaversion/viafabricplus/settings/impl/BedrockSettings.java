@@ -148,7 +148,7 @@ public final class BedrockSettings extends SettingGroup {
     }
 
     public final BooleanSetting replaceDefaultPort = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.replace_default_port"), true);
-    public final BooleanSetting showBedrockRealmsOnMainMenu = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.show_bedrock_realms_on_main_menu"), true);
+    public final BooleanSetting showBedrockRealmsOnMainMenu = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.show_bedrock_realms_on_main_menu"), false);
     public final BooleanSetting experimentalFeatures = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.experimental_features"), true);
 
     public final BooleanSetting advancedMode = new BooleanSetting(this, Component.translatable("bedrock_settings.viafabricplus.advanced_mode"), false);

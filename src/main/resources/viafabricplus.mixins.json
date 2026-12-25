@@ -27,6 +27,7 @@
     "core.gui.MixinJoinMultiplayerScreen",
     "core.gui.MixinLevelLoadingScreen",
     "core.gui.MixinManageServerScreen",
+    "core.gui.MixinRealmsHeader",
     "core.gui.MixinServerSelectionList_OnlineServerEntry",
     "core.gui.MixinTitleScreen",
     "core.integration.MixinClientPacketListener",
