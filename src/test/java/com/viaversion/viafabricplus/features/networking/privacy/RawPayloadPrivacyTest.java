@@ -65,7 +65,7 @@ final class RawPayloadPrivacyTest {
         for (State state : List.of(State.CONFIGURATION, State.PLAY)) {
             for (boolean privacy : new boolean[]{true, false}) {
                 PrivacySettings.INSTANCE.privacyMode.setActive(privacy);
-                for (String name : List.of("minecraft:brand", "minecraft:register", "minecraft:unregister", "c:version", "c:register", "example:gameplay")) {
+                for (String name : List.of("minecraft:brand", "minecraft:mod_list", "minecraft:register", "minecraft:unregister", "c:version", "c:register", "example:gameplay")) {
                     final var input = Unpooled.buffer();
                     try {
                         Types.STRING.write(input, name);
@@ -74,7 +74,7 @@ final class RawPayloadPrivacyTest {
                             : ServerboundConfigurationPackets1_21_9.CUSTOM_PAYLOAD.getId();
                         final var packet = new PacketWrapperImpl(id, input, user);
                         mappings.mappedPacket(state, id).handler().handle(packet);
-                        if (privacy && !name.equals("minecraft:brand") && !name.equals("example:gameplay")) {
+                        if (privacy && !name.equals("example:gameplay")) {
                             assertTrue(packet.isCancelled(), name);
                         } else {
                             assertFalse(packet.isCancelled(), name);
@@ -91,7 +91,7 @@ final class RawPayloadPrivacyTest {
 
     @Test
     void coversLegacyAnnouncementsAndAllowsUnrelatedChannels() {
-        for (String name : List.of("MC|Brand", "REGISTER", "UNREGISTER", "brand", "register", "unregister")) {
+        for (String name : List.of("MC|Brand", "REGISTER", "UNREGISTER", "brand", "mod_list", "register", "unregister")) {
             assertTrue(ClientIdentityPrivacy.shouldSuppress(name));
         }
         assertFalse(ClientIdentityPrivacy.shouldSuppress("example:gameplay"));
