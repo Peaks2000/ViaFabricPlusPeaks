@@ -133,6 +133,9 @@ AI pull requests are allowed, as long as you are not "vibe coding" and actually 
 LAN World's anticheats bother me, we are starting to nail them, standard servers are so perfect!
 17/12/26 - 6.9.1 is a lot better for lan world anticheats!
 
+## Prefer a proxy?
+https://github.com/Peaks2000/ViaProxyPeaks
+
 ## Credits
 
 Inventory concepts adapted from [Exterminate5573/ViaBedrock PR #3](https://github.com/Exterminate5573/ViaBedrock/pull/3) 

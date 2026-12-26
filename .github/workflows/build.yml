@@ -38,3 +38,51 @@ jobs:
           name: Artifacts
           path: build/libs/
           if-no-files-found: error
+
+  webrtc:
+    name: Load the packaged WebRTC library on ${{ matrix.runner }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-11-arm, arch: aarch64}
+          - {runner: windows-2022, arch: x64}
+          - {runner: ubuntu-24.04-arm, arch: aarch64}
+          - {runner: ubuntu-24.04, arch: x64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: microsoft
+          architecture: ${{ matrix.arch }}
+          java-version: '25'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Artifacts
+      - shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t mods < <(find . -name 'ViaFabricPlusPeaks-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar')
+          test "${#mods[@]}" -eq 1
+          jar xf "${mods[0]}" META-INF/jars
+          cat > WebRtcSmoke.java <<'JAVA'
+          import com.viaversion.viafabricplus.util.bedrock.WebRtcNativeLibrary;
+          import dev.kastle.webrtc.PeerConnectionFactory;
+
+          class WebRtcSmoke {
+              public static void main(String[] args) {
+                  String arch = System.getProperty("os.arch");
+                  String expected = args[0].equals("x64") ? "amd64|x86_64" : "aarch64|arm64";
+                  if (!arch.matches(expected)) {
+                      throw new AssertionError("Expected " + args[0] + " JVM, found " + arch);
+                  }
+                  WebRtcNativeLibrary.ensureAvailable();
+                  new PeerConnectionFactory().dispose();
+              }
+          }
+          JAVA
+          sep=:
+          if [[ "$RUNNER_OS" == Windows ]]; then sep=';'; fi
+          java --enable-native-access=ALL-UNNAMED -cp "${mods[0]}${sep}META-INF/jars/*" WebRtcSmoke.java "${{ matrix.arch }}"

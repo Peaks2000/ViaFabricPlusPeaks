@@ -32,7 +32,7 @@ dependencies {
     // This branch must resolve to the VIABEDROCK_REF in fork-compatibility.yml.
     jarInJar("net.raphimc:ViaBedrock") {
         version {
-            branch = "release/6.12.16"
+            branch = "release/6.12.17"
         }
         exclude(group = "com.mojang", module = "brigadier")
         exclude(group = "at.yawk.lz4", module = "lz4-java")
@@ -57,8 +57,10 @@ dependencies {
     }
     jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152")
     jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152:linux-x86_64")
+    jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152:linux-aarch64")
     jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152:macos-aarch64")
     jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152:windows-x86_64")
+    jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152:windows-aarch64")
 
     compileOnly(libs.modmenu)
 }
