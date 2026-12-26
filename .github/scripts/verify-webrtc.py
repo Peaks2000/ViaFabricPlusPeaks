@@ -21,8 +21,10 @@ VERSION = "1.0.4-m152"
 MAVEN = BASE / "dev/kastle/webrtc" / MODULE / VERSION
 NATIVES = {
     "linux-x86_64": "libwebrtc-java-linux-x86_64.so",
+    "linux-aarch64": "libwebrtc-java-linux-aarch64.so",
     "macos-aarch64": "libwebrtc-java-macos-aarch64.dylib",
     "windows-x86_64": "webrtc-java-windows-x86_64.dll",
+    "windows-aarch64": "webrtc-java-windows-aarch64.dll",
 }
 
 
@@ -55,6 +57,18 @@ def check_jar(path, platform, mod):
         if platform:
             require(names == {"META-INF/MANIFEST.MF", NATIVES[platform]},
                     f"Wrong native contents in {path.name}")
+            if platform.startswith("linux-"):
+                elf = original.read(NATIVES[platform])
+                expected = {"linux-x86_64": 62, "linux-aarch64": 183}
+                require(elf[:6] == b"\x7fELF\x02\x01" and int.from_bytes(elf[18:20], "little") == expected[platform],
+                        f"Wrong Linux ELF architecture in {path.name}")
+            elif platform.startswith("windows-"):
+                dll = original.read(NATIVES[platform])
+                pe = int.from_bytes(dll[60:64], "little")
+                machine = int.from_bytes(dll[pe + 4:pe + 6], "little")
+                expected = {"windows-x86_64": 0x8664, "windows-aarch64": 0xAA64}
+                require(dll[:2] == b"MZ" and dll[pe:pe + 4] == b"PE\0\0" and machine == expected[platform],
+                        f"Wrong Windows DLL architecture in {path.name}")
         else:
             require("dev/kastle/webrtc/PeerConnectionFactory.class" in names,
                     "Missing Java wrapper")
@@ -83,7 +97,7 @@ def verify(mod=None, attest=False):
     files = {f"{MODULE}-{VERSION}.jar": ""}
     files.update({f"{MODULE}-{VERSION}-{p}.jar": p for p in NATIVES})
     require(record["sha256"].keys() == files.keys() == {p.name for p in MAVEN.glob("*.jar")},
-            "Expected one Java wrapper and exactly three native classifiers")
+            "Expected one Java wrapper and exactly five native classifiers")
     if mod is not None:
         packaged = {n for n in entries(mod) if n.startswith("META-INF/jars/webrtc")}
         require(packaged == {"META-INF/jars/" + name for name in files}, "Unexpected WebRTC JARs")
