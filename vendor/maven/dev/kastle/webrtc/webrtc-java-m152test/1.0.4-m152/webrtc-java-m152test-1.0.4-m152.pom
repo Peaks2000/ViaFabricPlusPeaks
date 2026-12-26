@@ -7,7 +7,7 @@
     <artifactId>webrtc-java-m152test</artifactId>
     <version>1.0.4-m152</version>
     <name>webrtc-java M152 data channels</name>
-    <description>GitHub Actions build from Peaks2000/webrtc-java commit 99bb6413546f2c83848fe39365171e1748c74fc2</description>
+    <description>GitHub Actions build from Peaks2000/webrtc-java commit 8641a0824787bcb2ade7a3af3556105fd5edfa0b</description>
     <url>https://github.com/Peaks2000/webrtc-java</url>
     <licenses>
         <license>
@@ -17,7 +17,7 @@
         </license>
     </licenses>
     <scm>
-        <url>https://github.com/Peaks2000/webrtc-java/tree/99bb6413546f2c83848fe39365171e1748c74fc2</url>
-        <tag>99bb6413546f2c83848fe39365171e1748c74fc2</tag>
+        <url>https://github.com/Peaks2000/webrtc-java/tree/8641a0824787bcb2ade7a3af3556105fd5edfa0b</url>
+        <tag>8641a0824787bcb2ade7a3af3556105fd5edfa0b</tag>
     </scm>
 </project>

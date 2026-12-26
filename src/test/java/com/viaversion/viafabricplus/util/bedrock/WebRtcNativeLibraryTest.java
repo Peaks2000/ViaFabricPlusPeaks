@@ -33,8 +33,13 @@ public final class WebRtcNativeLibraryTest {
     @Test
     public void mapsJvmPlatformsToNativeResources() {
         assertEquals("libwebrtc-java-linux-x86_64.so", WebRtcNativeLibrary.resourceName("Linux", "amd64"));
+        assertEquals("libwebrtc-java-linux-aarch64.so", WebRtcNativeLibrary.resourceName("Linux", "aarch64"));
+        assertEquals("libwebrtc-java-linux-aarch64.so", WebRtcNativeLibrary.resourceName("Linux", "arm64"));
         assertEquals("libwebrtc-java-macos-aarch64.dylib", WebRtcNativeLibrary.resourceName("Mac OS X", "arm64"));
+        assertEquals("webrtc-java-windows-x86_64.dll", WebRtcNativeLibrary.resourceName("Windows 11", "amd64"));
         assertEquals("webrtc-java-windows-x86_64.dll", WebRtcNativeLibrary.resourceName("Windows 11", "x86-64"));
+        assertEquals("webrtc-java-windows-aarch64.dll", WebRtcNativeLibrary.resourceName("Windows 11", "aarch64"));
+        assertEquals("webrtc-java-windows-aarch64.dll", WebRtcNativeLibrary.resourceName("Windows 11", "arm64"));
         assertThrows(IllegalStateException.class, () -> WebRtcNativeLibrary.resourceName("Plan 9", "amd64"));
         assertThrows(IllegalStateException.class, () -> WebRtcNativeLibrary.resourceName("Linux", "riscv64"));
     }
@@ -43,8 +48,10 @@ public final class WebRtcNativeLibraryTest {
     public void packagesEverySupportedNative() {
         final ClassLoader classLoader = WebRtcNativeLibrary.class.getClassLoader();
         assertNotNull(classLoader.getResource("libwebrtc-java-linux-x86_64.so"));
+        assertNotNull(classLoader.getResource("libwebrtc-java-linux-aarch64.so"));
         assertNotNull(classLoader.getResource("libwebrtc-java-macos-aarch64.dylib"));
         assertNotNull(classLoader.getResource("webrtc-java-windows-x86_64.dll"));
+        assertNotNull(classLoader.getResource("webrtc-java-windows-aarch64.dll"));
     }
 
     @Test

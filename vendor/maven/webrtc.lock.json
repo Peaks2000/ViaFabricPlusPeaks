@@ -1,14 +1,16 @@
 {
   "repository": "Peaks2000/webrtc-java",
   "branch": "webrtc/m152",
-  "commit": "99bb6413546f2c83848fe39365171e1748c74fc2",
+  "commit": "8641a0824787bcb2ade7a3af3556105fd5edfa0b",
   "webrtc": "e1991d7f7bd00eaa701dcdd8d6786b746c623c30",
   "depot_tools": "6f354aad03b5f78cb9377016f86bf928abbaa80c",
-  "run": "https://github.com/Peaks2000/webrtc-java/actions/runs/49015433982",
+  "run": "https://github.com/Peaks2000/webrtc-java/actions/runs/51992513114",
   "sha256": {
     "webrtc-java-m152test-1.0.4-m152.jar": "6c6c6e645dc5af6d24ada9f43e9b7c178731e5d2bc9715d8af049a1c48a4792f",
     "webrtc-java-m152test-1.0.4-m152-linux-x86_64.jar": "16e7e27b88669790f51c48e158a660e72ab89e662e408e0e0c8f98aa95a8614e",
-    "webrtc-java-m152test-1.0.4-m152-macos-aarch64.jar": "a4ce93563b40223e30a4a51e29efed7a6a4431febdaef7ca38e81de36b3dc064",
-    "webrtc-java-m152test-1.0.4-m152-windows-x86_64.jar": "2710caaa116a1def5572b8fa1dbb6d1177b7a213a643cb2690986df7c1e26fc1"
+    "webrtc-java-m152test-1.0.4-m152-linux-aarch64.jar": "931d152285541e585f026018abbda096ec59e669b2a6e9e34da473ed09f56d40",
+    "webrtc-java-m152test-1.0.4-m152-macos-aarch64.jar": "d7211f0b302e1af391e460a2d96e7bf764b8e2f62133d0fa7e02fb429a431ebc",
+    "webrtc-java-m152test-1.0.4-m152-windows-x86_64.jar": "d721eaed3d04e494e366829b7c69a2b14f9884858f483c1405798acc90986935",
+    "webrtc-java-m152test-1.0.4-m152-windows-aarch64.jar": "ceef5c13207541e85f303351fb89a8e1ad1b7328680cc5972162920a77715de5"
   }
 }
