@@ -27,8 +27,9 @@ import java.util.Set;
 public final class ClientIdentityPrivacy {
 
     private static final Set<String> ANNOUNCEMENT_CHANNELS = Set.of(
-        "minecraft:register", "minecraft:unregister", "c:register", "c:version",
-        "brand", "register", "unregister", "MC|Brand", "REGISTER", "UNREGISTER"
+        "minecraft:brand", "minecraft:mod_list", "minecraft:register", "minecraft:unregister",
+        "c:register", "c:version",
+        "brand", "mod_list", "register", "unregister", "MC|Brand", "REGISTER", "UNREGISTER"
     );
 
     private ClientIdentityPrivacy() {

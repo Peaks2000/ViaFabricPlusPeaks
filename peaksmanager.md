@@ -9,6 +9,13 @@ PeaksManager reads this file to find public Fabric JARs from stable GitHub relea
   "releases": [
     {
       "minecraft": "26.4.1",
+      "version": "6.12.17",
+      "publishedAt": "2026-12-26T21:03:19Z",
+      "url": "https://github.com/Peaks2000/ViaFabricPlusPeaks/releases/download/6.12.17/ViaFabricPlusPeaks-6.12.17.jar",
+      "sha256": "5243932ed4e447620005853baaa249959a778027afabe15397bf08270775ad66"
+    },
+    {
+      "minecraft": "26.4.1",
       "version": "6.12.16",
       "publishedAt": "2026-12-25T11:55:39Z",
       "url": "https://github.com/Peaks2000/ViaFabricPlusPeaks/releases/download/6.12.16/ViaFabricPlusPeaks-6.12.16.jar",

@@ -29,6 +29,7 @@ import net.raphimc.viabedrock.protocol.data.enums.bedrock.ActorDataIds;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.ActorFlags;
 import net.raphimc.viabedrock.protocol.data.generated.java.EntityDataFields;
 import net.raphimc.viabedrock.protocol.data.generated.java.RegistryKeys;
+import net.raphimc.viabedrock.protocol.storage.EntityTracker;
 import net.raphimc.viabedrock.protocol.types.entitydata.EntityDataTypesBedrock;
 import org.junit.jupiter.api.*;
 
@@ -39,7 +40,7 @@ final class MobAnimationMetadataTest {
         EntityDataFields.NO_GRAVITY, EntityDataFields.MOB_FLAGS, EntityDataFields.IS_POWERED,
         EntityDataFields.IS_IGNITED, EntityDataFields.SWELL_DIR, EntityDataFields.LIVING_ENTITY_FLAGS,
         EntityDataFields.SHEARED, EntityDataFields.CUSTOM_NAME, EntityDataFields.CUSTOM_NAME_VISIBLE,
-        EntityDataFields.WIDTH, EntityDataFields.HEIGHT, EntityDataFields.VARIANT);
+        EntityDataFields.WIDTH, EntityDataFields.HEIGHT, EntityDataFields.VARIANT, EntityDataFields.ATTACHED_TO_TARGET);
     private final UserConnection user = (UserConnection) Proxy.newProxyInstance(UserConnection.class.getClassLoader(),
         new Class<?>[]{UserConnection.class}, (proxy, method, args) -> null);
     private Field mappingField;
@@ -177,6 +178,35 @@ final class MobAnimationMetadataTest {
         final Entity other = entity(EntityTypes26_4.CREEPER);
         other.entityData().put(ActorDataIds.RESERVED_038, zero);
         assertEquals((byte) 0, value(flags(other, Set.of()), EntityDataFields.SHARED_FLAGS));
+    }
+
+    @Test void boostRocketsUseTheTrackedPlayersJavaId() {
+        final EntityTracker tracker = new EntityTracker(user);
+        final UserConnection connection = (UserConnection) Proxy.newProxyInstance(UserConnection.class.getClassLoader(),
+            new Class<?>[]{UserConnection.class}, (proxy, method, args) -> method.getName().equals("get") && args[0] == EntityTracker.class ? tracker : null);
+        final Entity rocket = entity(EntityTypes26_4.FIREWORK_ROCKET);
+        final long playerId = 0x1_0000_0050L;
+        tracker.addEntity(new Entity(connection, playerId, 80, "minecraft:player", 42, UUID.randomUUID(), EntityTypes26_4.PLAYER));
+        final List<EntityData> output = new ArrayList<>();
+        final ActorDataIds field = ActorDataIds.CUSTOM_DISPLAY;
+        tracker.addEntity(entity(EntityTypes26_4.MINECART));
+        final EntityData boost = new EntityData(field.getValue(), EntityDataTypesBedrock.LONG, playerId);
+        EntityMetadataRewriter.rewrite(connection, rocket, field, boost, output);
+        assertEquals(1, output.size());
+        assertEquals(42, value(output, EntityDataFields.ATTACHED_TO_TARGET));
+        assertSame(VersionedTypes.V26_4.entityDataTypes().optionalVarIntType, output.getFirst().dataType());
+
+        // Free rockets, unknown actors, runtime IDs and non-player entities must stay detached.
+        for (long id : new long[]{-1L, 81L, 80L, 1L}) {
+            output.clear();
+            EntityMetadataRewriter.rewrite(connection, rocket, field, new EntityData(field.getValue(), EntityDataTypesBedrock.LONG, id), output);
+            assertEquals(1, output.size());
+            assertNull(output.getFirst().getValue());
+        }
+        output.clear();
+        EntityMetadataRewriter.rewrite(connection, entity(EntityTypes26_4.MINECART), field, boost, output);
+        EntityMetadataRewriter.rewrite(connection, rocket, field, new EntityData(field.getValue(), EntityDataTypesBedrock.BYTE, (byte) 1), output);
+        assertTrue(output.isEmpty());
     }
 
     private Entity entity(final EntityTypes26_4 type) {
