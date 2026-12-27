@@ -32,9 +32,10 @@ dependencies {
     // This branch must resolve to the VIABEDROCK_REF in fork-compatibility.yml.
     jarInJar("net.raphimc:ViaBedrock") {
         version {
-            branch = "release/6.12.18"
+            branch = "beta/6.12.19-cubeconverter"
         }
         exclude(group = "com.mojang", module = "brigadier")
+        exclude(group = "org.joml", module = "joml") // Minecraft provides JOML
         exclude(group = "at.yawk.lz4", module = "lz4-java")
         exclude(group = "io.netty")
     }

@@ -130,7 +130,14 @@ final class MobAnimationMetadataTest {
             assertEquals((byte) 1, value(flags(skeleton, Set.of(charging)), EntityDataFields.LIVING_ENTITY_FLAGS));
             assertEquals((byte) 0, value(flags(skeleton, Set.of()), EntityDataFields.LIVING_ENTITY_FLAGS));
         }
-        assertTrue(flags(entity(EntityTypes26_4.CREEPER), Set.of(ActorFlags.USINGITEM)).stream()
+    }
+
+    @Test void remoteLivingEntitiesUseTheActiveHandFromTheThirdFlagWord() {
+        final Entity player = entity(EntityTypes26_4.PLAYER);
+        assertEquals((byte) 1, value(flags(player, Set.of(ActorFlags.USINGITEM)), EntityDataFields.LIVING_ENTITY_FLAGS));
+        assertEquals((byte) 3, value(flags(player, Set.of(ActorFlags.USINGITEM, ActorFlags.USING_OFFHAND_ITEM)), EntityDataFields.LIVING_ENTITY_FLAGS));
+        assertEquals((byte) 0, value(flags(player, Set.of(ActorFlags.USING_OFFHAND_ITEM)), EntityDataFields.LIVING_ENTITY_FLAGS));
+        assertTrue(flags(entity(EntityTypes26_4.MINECART), Set.of(ActorFlags.USINGITEM)).stream()
             .noneMatch(data -> data.id() == FIELDS.indexOf(EntityDataFields.LIVING_ENTITY_FLAGS)));
     }
 
@@ -174,10 +181,19 @@ final class MobAnimationMetadataTest {
         assertEquals((byte) 32, value(flags(stand, Set.of(ActorFlags.INVISIBLE)), EntityDataFields.SHARED_FLAGS));
         stand.entityData().remove(ActorDataIds.NAME);
         assertEquals(false, value(flags(stand, Set.of(ActorFlags.ALWAYS_SHOW_NAME)), EntityDataFields.CUSTOM_NAME_VISIBLE));
+    }
 
-        final Entity other = entity(EntityTypes26_4.CREEPER);
-        other.entityData().put(ActorDataIds.RESERVED_038, zero);
-        assertEquals((byte) 0, value(flags(other, Set.of()), EntityDataFields.SHARED_FLAGS));
+    @Test void zeroScaleMobStaysHiddenUntilScaleReturnsEvenWhenFlagsChange() {
+        final Entity mob = entity(EntityTypes26_4.CREEPER);
+        final EntityData zero = new EntityData(38, EntityDataTypesBedrock.FLOAT, 0F);
+        mob.entityData().put(ActorDataIds.RESERVED_038, zero);
+        final List<EntityData> output = new ArrayList<>();
+        EntityMetadataRewriter.rewrite(user, mob, ActorDataIds.RESERVED_038, zero, output);
+        assertEquals((byte) 32, value(output, EntityDataFields.SHARED_FLAGS));
+        assertEquals((byte) 33, value(flags(mob, Set.of(ActorFlags.ONFIRE)), EntityDataFields.SHARED_FLAGS));
+        mob.entityData().put(ActorDataIds.RESERVED_038, new EntityData(38, EntityDataTypesBedrock.FLOAT, 1F));
+        assertEquals((byte) 0, value(flags(mob, Set.of()), EntityDataFields.SHARED_FLAGS));
+        assertEquals((byte) 32, value(flags(mob, Set.of(ActorFlags.INVISIBLE)), EntityDataFields.SHARED_FLAGS));
     }
 
     @Test void boostRocketsUseTheTrackedPlayersJavaId() {
@@ -222,6 +238,7 @@ final class MobAnimationMetadataTest {
         final EntityData high = new EntityData(ActorDataIds.RESERVED_092.getValue(), EntityDataTypesBedrock.LONG, mask.shiftRight(64).longValue());
         entity.entityData().put(ActorDataIds.RESERVED_0, low);
         entity.entityData().put(ActorDataIds.RESERVED_092, high);
+        entity.entityData().put(ActorDataIds.RESERVED_139, new EntityData(ActorDataIds.RESERVED_139.getValue(), EntityDataTypesBedrock.LONG, mask.shiftRight(128).longValue()));
         final List<EntityData> output = new ArrayList<>();
         EntityMetadataRewriter.rewrite(user, entity, ActorDataIds.RESERVED_0, low, output);
         return output;

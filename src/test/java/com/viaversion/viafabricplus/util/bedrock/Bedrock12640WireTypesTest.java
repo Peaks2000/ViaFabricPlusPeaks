@@ -518,14 +518,14 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
-    public void directActorFlagChecksMatchBothWireWords() {
+    public void directActorFlagChecksMatchAllThreeWireWords() {
         final Entity player = new Entity(null, 1, 2, "minecraft:player", 3, null, null);
         for (final ActorFlags flag : ActorFlags.values()) {
             final int bit = flag.getValue();
-            if (bit < 0 || bit >= 128) {
+            if (bit < 0 || bit >= 192) {
                 continue;
             }
-            final ActorDataIds id = bit < 64 ? ActorDataIds.RESERVED_0 : ActorDataIds.RESERVED_092;
+            final ActorDataIds id = bit < 64 ? ActorDataIds.RESERVED_0 : bit < 128 ? ActorDataIds.RESERVED_092 : ActorDataIds.RESERVED_139;
             player.entityData().clear();
             player.entityData().put(id, new EntityData(id.getValue(), EntityDataTypesBedrock.LONG, 1L << (bit % 64)));
             assertEquals(Set.of(flag), player.entityFlags());

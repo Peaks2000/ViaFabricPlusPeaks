@@ -188,7 +188,7 @@ public final class CompatibilityViaBedrockRuntime {
     }
 
     static ProtocolVersion isolatedRouteVersion() {
-        return new SpecialProtocolVersion(ROUTE_PROTOCOL_VERSION, ROUTE_PROTOCOL_NAME, ProtocolVersion.v26_4) {
+        return new SpecialProtocolVersion(ROUTE_PROTOCOL_VERSION, ROUTE_PROTOCOL_NAME, ProtocolVersion.v26_4_1) {
             @Override
             public ProtocolVersion getBaseProtocolVersion() {
                 return null;
