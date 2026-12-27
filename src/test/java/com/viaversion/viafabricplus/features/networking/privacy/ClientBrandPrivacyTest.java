@@ -6,6 +6,7 @@ import com.viaversion.viafabricplus.settings.impl.PrivacySettings;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.fabricmc.fabric.impl.networking.CommonRegisterPayload;
 import net.fabricmc.fabric.impl.networking.CommonVersionPayload;
@@ -17,6 +18,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
 import net.minecraft.network.protocol.common.custom.BrandPayload;
+import net.minecraft.network.protocol.common.custom.ModListPayload;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +32,7 @@ final class ClientBrandPrivacyTest {
     }
 
     @Test
-    void sendsOriginalModernBrandWithPrivacyEnabled() {
+    void suppressesModernBrandWhileFlushingQueuedPacketsAndCompletingListener() {
         PrivacySettings.INSTANCE.privacyMode.setActive(true);
         final Connection connection = new Connection(PacketFlow.CLIENTBOUND);
         final EmbeddedChannel channel = new EmbeddedChannel();
@@ -46,7 +48,6 @@ final class ClientBrandPrivacyTest {
             channel.runPendingTasks();
             assertTrue(completed.get());
             assertSame(queued, channel.readOutbound());
-            assertSame(brand, channel.readOutbound());
             assertNull(channel.readOutbound());
             final ServerboundKeepAlivePacket keepAlive = new ServerboundKeepAlivePacket(42L);
             connection.send(keepAlive);
@@ -99,9 +100,10 @@ final class ClientBrandPrivacyTest {
     }
 
     @Test
-    void filtersFabricAnnouncementsAndAllowsThemWithPrivacyDisabled() {
+    void filtersModListAndFabricAnnouncementsOnlyWhenPrivate() {
         final Identifier identity = Identifier.parse("viafabricplus:example");
         final List<CustomPacketPayload> announcements = List.of(
+            new ModListPayload(Map.of()),
             new RegistrationPayload(RegistrationPayload.REGISTER, List.of(identity)),
             new RegistrationPayload(RegistrationPayload.UNREGISTER, List.of(identity)),
             new CommonRegisterPayload(1, "play", Set.of(identity)),
