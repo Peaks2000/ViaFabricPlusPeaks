@@ -55,12 +55,12 @@ dependencies {
         exclude(group = "org.bitbucket.b_c", module = "jose4j")
         exclude(group = "dev.kastle.webrtc", module = "webrtc-java")
     }
-    jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152")
-    jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152:linux-x86_64")
-    jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152:linux-aarch64")
-    jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152:macos-aarch64")
-    jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152:windows-x86_64")
-    jarInJar("dev.kastle.webrtc:webrtc-java-m152test:1.0.4-m152:windows-aarch64")
+    jarInJar("dev.kastle.webrtc:webrtc-java-peaks:1.0.4-m159")
+    jarInJar("dev.kastle.webrtc:webrtc-java-peaks:1.0.4-m159:linux-x86_64")
+    jarInJar("dev.kastle.webrtc:webrtc-java-peaks:1.0.4-m159:linux-aarch64")
+    jarInJar("dev.kastle.webrtc:webrtc-java-peaks:1.0.4-m159:macos-aarch64")
+    jarInJar("dev.kastle.webrtc:webrtc-java-peaks:1.0.4-m159:windows-x86_64")
+    jarInJar("dev.kastle.webrtc:webrtc-java-peaks:1.0.4-m159:windows-aarch64")
 
     compileOnly(libs.modmenu)
 }
