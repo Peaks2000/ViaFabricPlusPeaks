@@ -24,7 +24,7 @@ package com.viaversion.viafabricplus.util.bedrock;
 import java.util.Locale;
 
 /**
- * Checks the platform-specific M152 WebRTC resource before JNI class
+ * Checks the platform-specific WebRTC resource before JNI class
  * initialization. The upstream loader otherwise reports a misleading
  * {@link NullPointerException} when a classifier was omitted from the JAR.
  */
@@ -37,7 +37,7 @@ public final class WebRtcNativeLibrary {
         );
         if (WebRtcNativeLibrary.class.getClassLoader().getResource(resourceName) == null) {
             throw new IllegalStateException(
-                "The ViaFabricPlus JAR does not contain the M152 WebRTC native for this platform: " + resourceName
+                "The ViaFabricPlus JAR does not contain the WebRTC native for this platform: " + resourceName
             );
         }
     }

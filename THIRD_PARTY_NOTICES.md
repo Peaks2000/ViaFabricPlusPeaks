@@ -10,11 +10,11 @@ source and history are available in the corresponding Peaks2000 GitHub repositor
 - [ViaLegacyPeaks](https://github.com/Peaks2000/ViaLegacyPeaks) is based on
   [ViaVersion/ViaLegacy](https://github.com/ViaVersion/ViaLegacy). The chat and sign filter was written by
   KryptonKara in [ViaLegacy PR #189](https://github.com/ViaVersion/ViaLegacy/pull/189).
-- The vendored [WebRTC M152 Java and JNI builds](https://github.com/Peaks2000/webrtc-java/tree/8641a0824787bcb2ade7a3af3556105fd5edfa0b)
+- The vendored [WebRTC M159 Java and JNI builds](https://github.com/Peaks2000/webrtc-java/tree/84980d5fe943c4348d8e10c87e079aec2ed84b4d)
   are based on [Kas-tle/webrtc-java PR 4](https://github.com/Kas-tle/webrtc-java/pull/4)
   by SendableMetatype. The wrapper is Apache-2.0. WebRTC and the JNI helper are BSD-3-Clause.
   See [build provenance](vendor/maven/README.md) and
-  [licenses and notices](vendor/maven/licenses/webrtc-java-m152/).
+  [licenses and notices](vendor/maven/licenses/webrtc-java-m159/).
 - [Geyser](https://github.com/GeyserMC/Geyser) (MIT) and
   [Cloudburst Protocol](https://github.com/CloudburstMC/Protocol) (Apache-2.0) are protocol and
   behavioral references for the current fork patches; those changes do not copy their source files.
