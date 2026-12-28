@@ -11,13 +11,13 @@ import zipfile
 
 
 REPO = "Peaks2000/webrtc-java"
-BRANCH = "webrtc/m152"
-WORKFLOW = f"{REPO}/.github/workflows/webrtc-m152.yml"
+BRANCH = "webrtc/m159"
+WORKFLOW = f"{REPO}/.github/workflows/webrtc-m159.yml"
 BASE = Path(__file__).resolve().parents[2] / "vendor/maven"
 LOCK = BASE / "webrtc.lock.json"
 BUNDLE = BASE / "webrtc.sigstore.json"
-MODULE = "webrtc-java-m152test"
-VERSION = "1.0.4-m152"
+MODULE = "webrtc-java-peaks"
+VERSION = "1.0.4-m159"
 MAVEN = BASE / "dev/kastle/webrtc" / MODULE / VERSION
 NATIVES = {
     "linux-x86_64": "libwebrtc-java-linux-x86_64.so",
@@ -69,6 +69,10 @@ def check_jar(path, platform, mod):
                 expected = {"windows-x86_64": 0x8664, "windows-aarch64": 0xAA64}
                 require(dll[:2] == b"MZ" and dll[pe:pe + 4] == b"PE\0\0" and machine == expected[platform],
                         f"Wrong Windows DLL architecture in {path.name}")
+            elif platform == "macos-aarch64":
+                dylib = original.read(NATIVES[platform])
+                require(dylib[:8] == bytes.fromhex("cffaedfe0c000001"),
+                        f"Wrong macOS Mach-O architecture in {path.name}")
         else:
             require("dev/kastle/webrtc/PeerConnectionFactory.class" in names,
                     "Missing Java wrapper")
@@ -92,7 +96,7 @@ def check_jar(path, platform, mod):
 def verify(mod=None, attest=False):
     record = json.loads(LOCK.read_text())
     require(record["repository"] == REPO and record["branch"] == BRANCH,
-            "WebRTC inputs must come from the Peaks2000/webrtc-java M152 branch")
+            "WebRTC inputs must come from the Peaks2000/webrtc-java M159 branch")
     require(re.fullmatch("[0-9a-f]{40}", record["commit"]), "Invalid source commit")
     files = {f"{MODULE}-{VERSION}.jar": ""}
     files.update({f"{MODULE}-{VERSION}-{p}.jar": p for p in NATIVES})

@@ -1,20 +1,25 @@
-# WebRTC M152 for NetherNet
+# WebRTC M159 for NetherNet
 
-The Java wrapper and all five native libraries come from [one GitHub Actions run](https://github.com/Peaks2000/webrtc-java/actions/runs/51992513114)
-of [Peaks2000/webrtc-java](https://github.com/Peaks2000/webrtc-java/tree/8641a0824787bcb2ade7a3af3556105fd5edfa0b). This fork preserves SendableMetatype's
+The Java wrapper and all five native libraries come from [one GitHub Actions run](https://github.com/Peaks2000/webrtc-java/actions/runs/52320590938)
+of [Peaks2000/webrtc-java](https://github.com/Peaks2000/webrtc-java/tree/84980d5fe943c4348d8e10c87e079aec2ed84b4d). This fork preserves SendableMetatype's
 [M152 changes](https://github.com/Kas-tle/webrtc-java/pull/4) at
 `04a3d55ca22254a3d508173ac7fa250f44ff2151`. The older M138 implementation rejects
 the SDP sent by iOS Bedrock hosts.
 
-The [workflow](https://github.com/Peaks2000/webrtc-java/blob/8641a0824787bcb2ade7a3af3556105fd5edfa0b/.github/workflows/webrtc-m152.yml) checks out
-[WebRTC](https://webrtc.googlesource.com/src/+/e1991d7f7bd00eaa701dcdd8d6786b746c623c30) with
+The [workflow](https://github.com/Peaks2000/webrtc-java/blob/84980d5fe943c4348d8e10c87e079aec2ed84b4d/.github/workflows/webrtc-m159.yml) checks out
+[WebRTC](https://webrtc.googlesource.com/src/+/e4a7ca72d35873b589b3b5cb85bb016c60b2534d) with
 [depot_tools](https://chromium.googlesource.com/chromium/tools/depot_tools/+/6f354aad03b5f78cb9377016f86bf928abbaa80c),
 builds from source for five platforms, and runs the upstream Java tests on each target
 with its new native library before signing the outputs. The Linux x86-64 job supplies
 `wrapper.jar`. Linux and Windows each supply x86-64 and arm64 JARs. macOS arm64 supplies
 its own `native.jar`. The Linux and Windows arm64 libraries are cross-compiled on x86-64 and tested
-on native arm64 JVMs. The local Maven filenames retain the existing module and classifier names.
+on native arm64 JVMs. The local Maven module is `webrtc-java-peaks` with the existing platform classifiers.
 The JARs are copied without repacking.
+
+The Windows builds require Control Flow Guard, ASLR and DEP. Linux builds require
+RELRO and immediate symbol binding and reject embedded RPATH or RUNPATH entries.
+The Windows ARM64 build applies the [LLVM linkage correction](https://github.com/llvm/llvm-project/commit/1ac17ec2bfdef467dfcd7aabd8c079c83cac4c13)
+to the build toolchain's generated header.
 
 Gradle resolves the WebRTC group exclusively from `vendor/maven`. Missing WebRTC artifacts fail
 dependency resolution. The Build workflow verifies the signed inputs and checks the nested JARs
@@ -43,5 +48,5 @@ as described above, save the provenance bundle, update the lock file, POM, notic
 links, then repeat verification on a clean build. Verify each update independently.
 Compiler and runner changes can affect hashes across separate runs.
 
-The [licenses and notices](licenses/webrtc-java-m152/) cover the Apache-2.0 wrapper,
-WebRTC and the BSD-3-Clause JNI helper. They ship in `META-INF/licenses/webrtc-java-m152/`.
+The [licenses and notices](licenses/webrtc-java-m159/) cover the Apache-2.0 wrapper,
+WebRTC and the BSD-3-Clause JNI helper. They ship in `META-INF/licenses/webrtc-java-m159/`.
