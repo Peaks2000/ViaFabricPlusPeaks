@@ -153,9 +153,8 @@ public abstract class MixinPlayer extends MixinLivingEntity {
         target = "Lnet/minecraft/world/entity/player/Abilities;flying:Z"))
     private boolean matchBedrockTakeoff(final boolean flying) {
         if (flying && this.viaFabricPlus$startedTickOnFoot && (Object) this instanceof LocalPlayer player
-            && player.input.keyPresses.jump() && !player.isPassenger() && player.isCreative()
-            && !player.isInWater() && !player.isInLava() && player.getAbilities().getFlyingSpeed() == 0.05F
-            && ProtocolTranslator.isBedrock()) {
+            && player.input.keyPresses.jump() && !player.isPassenger()
+            && ProtocolTranslator.isBedrock() && BedrockTerrain.standardCreativeFlight(player)) {
             return false;
         }
         return flying;
@@ -189,8 +188,7 @@ public abstract class MixinPlayer extends MixinLivingEntity {
     @Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
     private void brakeBedrockFlight(Player instance, Vec3 vec3d, @Local(argsOnly = true) Vec3 input) {
         if (ProtocolTranslator.isBedrock() && input.horizontalDistanceSqr() == 0) {
-            if (instance instanceof LocalPlayer && instance.isCreative() && !instance.isInWater() && !instance.isInLava()
-                && instance.getAbilities().getFlyingSpeed() == 0.05F) {
+            if (instance instanceof LocalPlayer player && BedrockTerrain.standardCreativeFlight(player)) {
                 instance.setDeltaMovement(BedrockTerrain.brakeFlight(vec3d));
             } else {
                 instance.setDeltaMovement(new Vec3(0, vec3d.y, 0));
