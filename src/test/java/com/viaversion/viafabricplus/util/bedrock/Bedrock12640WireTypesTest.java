@@ -442,6 +442,53 @@ public final class Bedrock12640WireTypesTest {
     }
 
     @Test
+    public void replayElytraVelocityWithThePositionAfterABoost() {
+        // A LAN dive after a rocket. The host corrected tick 798 two ticks later.
+        final var tracker = new MovementPredictionTracker();
+        final var predicted = new Position3f(0F, -0.143F, 1.591F);
+        final var server = new Position3f(0F, 0.10855217F, 1.3786626F);
+        final var latest = new Position3f(0F, -0.153F, 1.588F);
+        tracker.record(798, Position3f.ZERO, predicted, false, false, false, 8, predicted);
+        tracker.record(799, Position3f.ZERO, predicted, false, false, false, 8, predicted);
+        tracker.record(800, Position3f.ZERO, latest, false, false, false, 8, latest);
+        final var corrected = tracker.replayGlideVelocity(798, server);
+        assertEquals(0.09855217F, corrected.y(), 0.00001F);
+        assertEquals(1.3756626F, corrected.z(), 0.00001F);
+        assertEquals(corrected, tracker.replayGlideVelocity(798, server));
+        assertEquals(server, tracker.replayGlideVelocity(800, server));
+    }
+
+    @Test
+    public void glideCorrectionsCannotCrossLandingsWallsOrMissingHistory() {
+        final var velocity = new Position3f(0F, -0.15F, 1.9F);
+        for (int barrier = 0; barrier < 4; barrier++) {
+            final var tracker = new MovementPredictionTracker();
+            tracker.record(1, Position3f.ZERO, velocity, false, false, false, 8, velocity);
+            if (barrier != 3) {
+                tracker.record(2, Position3f.ZERO, velocity, barrier == 0, barrier == 1, false, 8, barrier == 2 ? null : velocity);
+            }
+            tracker.record(3, Position3f.ZERO, velocity, false, false, false, 8, velocity);
+            assertNull(tracker.replayGlideVelocity(1, Position3f.ZERO));
+            assertNull(tracker.replayGlideVelocity(0, velocity));
+            assertEquals(velocity, tracker.replayGlideVelocity(3, velocity));
+        }
+    }
+
+    @Test
+    public void aLateRocketDoesNotApplyTheSameAccelerationTwice() {
+        final var before = new Position3f(0F, 0F, 0.5F);
+        final var boost = new Position3f(0F, 0F, 1.5F);
+        for (final float speed : new float[]{0.5F, 1.25F, 1.5F, 1.75F}) {
+            final var tracker = new MovementPredictionTracker();
+            final var later = new Position3f(0.25F, -0.125F, speed);
+            tracker.record(10, Position3f.ZERO, before, false, false, false, 8, before);
+            tracker.record(11, Position3f.ZERO, later, false, false, false, 8, later);
+            assertEquals(new Position3f(0.25F, -0.125F, Math.max(speed, boost.z())),
+                tracker.replayGlideVelocity(10, boost));
+        }
+    }
+
+    @Test
     public void replaysBoatVelocityAndHeadingWithoutLosingNewerSteering() {
         final var predictions = new MovementPredictionTracker();
         predictions.recordVehicle(10, Position3f.ZERO, Position3f.ZERO, false, 8,

@@ -13,11 +13,14 @@ package com.viaversion.viafabricplus.util.bedrock;
 
 import com.viaversion.viaversion.libs.gson.JsonSyntaxException;
 import java.security.MessageDigest;
+import java.util.Base64;
+import java.util.zip.ZipException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import net.raphimc.viabedrock.api.resourcepack.ResourcePack;
 import net.raphimc.viabedrock.api.resourcepack.content.InMemoryContent;
+import net.raphimc.viabedrock.api.resourcepack.content.ZipContent;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.PackType;
 import net.raphimc.viabedrock.protocol.storage.ResourcePackDownloadTracker;
 import org.junit.jupiter.api.Test;
@@ -29,6 +32,29 @@ final class ResourcePackManifestTest {
     private static final String MANIFEST = """
             {"format_version":2,"header":{"uuid":"%s","version":[1,2,3],"name":"https://example.org/*x*/"}
             """.formatted(ID) + "\n".repeat(24) + "}\n";
+
+    @Test
+    void acceptsStoredEntriesWithDataDescriptorsAndChecksTheirCrc() throws Exception {
+        // Python zipfile writing a STORED manifest and DEFLATED texture to a non-seekable stream.
+        byte[] archive = Base64.getMimeDecoder().decode("""
+                UEsDBBQACAAAAAAAIQAAAAAAAAAAAAAAAAANAAAAbWFuaWZlc3QuanNvbnsiZm9ybWF0X3ZlcnNp
+                b24iOjIsImhlYWRlciI6eyJ1dWlkIjoiZTk2MmFhZDYtOTAxZi00YTk3LWJmYTctOTVkOWZmZWVk
+                MWJkIiwidmVyc2lvbiI6WzEsMiwzXSwibmFtZSI6IlN0b3JlZCJ9fVBLBwj+/ekwbwAAAG8AAABQ
+                SwMEFAAIAAgAAAAhAAAAAAAAAAAAAAAAABUAAAB0ZXh0dXJlcy9leGFtcGxlLmpzb26rrgUAUEsH
+                CEO/pqMEAAAAAgAAAFBLAQIUAxQACAAAAAAAIQD+/ekwbwAAAG8AAAANAAAAAAAAAAAAAACAAQAA
+                AABtYW5pZmVzdC5qc29uUEsBAhQDFAAIAAgAAAAhAEO/pqMEAAAAAgAAABUAAAAAAAAAAAAAAIAB
+                qgAAAHRleHR1cmVzL2V4YW1wbGUuanNvblBLBQYAAAAAAgACAH4AAADxAAAAAAA=
+                """);
+        assertEquals(ID, new ResourcePack(new ZipContent(archive)).id());
+        var download = new ResourcePackDownloadTracker().add("test", archive.length, archive.length,
+                MessageDigest.getInstance("SHA-256").digest(archive), false, PackType.Resources);
+        var pack = download.processDataChunk(0, archive);
+        assertEquals(ID, pack.id());
+        assertEquals("{}", pack.content().getString("textures/example.json"));
+
+        archive[50] ^= 1; // Flip one byte inside the stored manifest.
+        assertThrows(ZipException.class, () -> new ZipContent(archive));
+    }
 
     @Test
     void validManifestUsesOriginalContentReaderOnce() {

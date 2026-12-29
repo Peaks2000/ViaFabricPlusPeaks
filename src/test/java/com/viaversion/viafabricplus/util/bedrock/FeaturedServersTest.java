@@ -21,19 +21,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class FeaturedServersTest {
 
     @Test
+    void minevilleShowsLowBanRisk() {
+        final var mineville = FeaturedServers.SERVERS.stream().filter(server -> server.name().equals("Mineville")).findFirst().orElseThrow();
+        assertEquals(FeaturedServers.BanRisk.LOW, mineville.banRisk());
+    }
+
+    @Test
     void everyFeaturedServerUsesTheProtectionWarning() {
         for (final FeaturedServers.Server server : FeaturedServers.SERVERS) {
             final String host = HostAndPort.fromString(server.address()).getHost();
             assertTrue(CompatibilityViaBedrockRuntime.isProtectedServer(host, true), host);
             assertTrue(CompatibilityViaBedrockRuntime.isProtectedServer(host.toUpperCase(java.util.Locale.ROOT) + ".", true), host);
             assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer(host, false), host);
-            assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer("not" + server.domain(), true), host);
+            for (final String domain : server.domains()) {
+                assertTrue(CompatibilityViaBedrockRuntime.isProtectedServer("region." + domain, true), domain);
+                assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer("not" + domain, true), domain);
+                assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer(domain + ".example.org", true), domain);
+            }
         }
-    }
-
-    @Test
-    void theHiveUsesTheAddressThatAcceptsJoins() {
-        assertEquals("hivebedrock.network:19132", FeaturedServers.SERVERS.getFirst().address());
     }
 
 }

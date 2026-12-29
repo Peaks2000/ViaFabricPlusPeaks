@@ -29,12 +29,14 @@ public final class NetherNetInetSocketAddress extends InetSocketAddress {
 
     private final NetherNetAddress netherNetAddress;
     private final URI httpEndpoint;
+    private final InetSocketAddress fallback;
     private final String advertisedServerName;
 
     public NetherNetInetSocketAddress(final NetherNetAddress netherNetAddress) {
         super(netherNetAddress.getNetworkId() + ".nethernet.viafabricplus.localhost", 0);
         this.netherNetAddress = netherNetAddress;
         this.httpEndpoint = null;
+        this.fallback = null;
         this.advertisedServerName = null;
     }
 
@@ -46,18 +48,28 @@ public final class NetherNetInetSocketAddress extends InetSocketAddress {
         super(discoveryAddress.getAddress(), discoveryAddress.getPort());
         this.netherNetAddress = null;
         this.httpEndpoint = null;
+        this.fallback = null;
         this.advertisedServerName = advertisedServerName;
     }
 
     public NetherNetInetSocketAddress(final InetSocketAddress address, final URI httpEndpoint) {
+        this(address, httpEndpoint, false);
+    }
+
+    public NetherNetInetSocketAddress(final InetSocketAddress address, final URI httpEndpoint, final boolean automatic) {
         super(address.getAddress(), address.getPort());
         this.netherNetAddress = null;
         this.httpEndpoint = httpEndpoint;
+        this.fallback = automatic ? address : null;
         this.advertisedServerName = null;
     }
 
     public String advertisedServerName() {
         return this.advertisedServerName;
+    }
+
+    public InetSocketAddress rakNetFallback() {
+        return this.fallback;
     }
 
     public URI httpEndpoint() {
