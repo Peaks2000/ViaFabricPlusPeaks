@@ -140,22 +140,22 @@ public abstract class MixinPlayer extends MixinLivingEntity {
     }
 
     @Unique
-    private boolean viaFabricPlus$startedTickOnFoot;
+    private boolean viaFabricPlus$startedTickFlying;
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void rememberFlightState(final CallbackInfo ci) {
-        this.viaFabricPlus$startedTickOnFoot = (Object) this instanceof LocalPlayer player && !player.getAbilities().flying;
+        this.viaFabricPlus$startedTickFlying = (Object) this instanceof LocalPlayer player && player.getAbilities().flying;
     }
 
-    // The host accepts the climb input immediately, but finishes the takeoff
-    // tick with ordinary air acceleration and gravity. Keep the ability itself intact.
+    // The host applies the toggle immediately but finishes that tick's travel with
+    // the previous acceleration and drag. Leave the ability and the input untouched.
     @ModifyExpressionValue(method = {"travel", "getFlyingSpeed"}, at = @At(value = "FIELD",
         target = "Lnet/minecraft/world/entity/player/Abilities;flying:Z"))
-    private boolean matchBedrockTakeoff(final boolean flying) {
-        if (flying && this.viaFabricPlus$startedTickOnFoot && (Object) this instanceof LocalPlayer player
-            && player.input.keyPresses.jump() && !player.isPassenger()
+    private boolean matchBedrockFlightToggle(final boolean flying) {
+        if (flying != this.viaFabricPlus$startedTickFlying && (Object) this instanceof LocalPlayer player
+            && player.getAbilities().mayfly && player.input.keyPresses.jump() && !player.isPassenger()
             && ProtocolTranslator.isBedrock() && BedrockTerrain.standardCreativeFlight(player)) {
-            return false;
+            return this.viaFabricPlus$startedTickFlying;
         }
         return flying;
     }
@@ -187,15 +187,15 @@ public abstract class MixinPlayer extends MixinLivingEntity {
 
     @Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
     private void brakeBedrockFlight(Player instance, Vec3 vec3d, @Local(argsOnly = true) Vec3 input) {
-        if (ProtocolTranslator.isBedrock() && input.horizontalDistanceSqr() == 0) {
-            if (instance instanceof LocalPlayer player && BedrockTerrain.standardCreativeFlight(player)) {
-                instance.setDeltaMovement(BedrockTerrain.brakeFlight(vec3d));
-            } else {
-                instance.setDeltaMovement(new Vec3(0, vec3d.y, 0));
+        if (ProtocolTranslator.isBedrock()) {
+            final boolean steering = input.horizontalDistanceSqr() != 0D;
+            if (instance instanceof LocalPlayer player && !player.isPassenger() && BedrockTerrain.standardCreativeFlight(player)) {
+                vec3d = BedrockTerrain.flightAfterTravel(vec3d, player.verticalCollision, steering);
+            } else if (!steering) {
+                vec3d = new Vec3(0, vec3d.y, 0);
             }
-        } else {
-            instance.setDeltaMovement(vec3d);
         }
+        instance.setDeltaMovement(vec3d);
     }
 
 }

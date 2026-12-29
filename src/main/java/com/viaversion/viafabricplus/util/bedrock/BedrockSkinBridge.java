@@ -65,6 +65,8 @@ public final class BedrockSkinBridge {
     private static final int JAVA_SKIN_SIZE = 64;
     private static final int JAVA_CAPE_WIDTH = 64;
     private static final int JAVA_CAPE_HEIGHT = 32;
+    private static final int CAPE_UV_WIDTH = 22;
+    private static final int CAPE_UV_HEIGHT = 17;
     private static final int MAX_SOURCE_DIMENSION = 1024;
     private static final int MAX_REGISTERED_SKINS = 256;
     private static final int OPAQUE_ALPHA = 0xFF;
@@ -223,7 +225,7 @@ public final class BedrockSkinBridge {
         }
 
         final Minecraft minecraft = Minecraft.getInstance();
-        final BufferedImage cape = normalizeCape(skin.capeData());
+        final BufferedImage cape = normalizeBedrockCape(skin.capeData());
         final boolean slim = isSlim(skin);
         final PlayerModelType model = slim ? PlayerModelType.SLIM : PlayerModelType.WIDE;
         final boolean customGeometry = BedrockPersonaGeometry.usesCustomGeometry(skin);
@@ -377,6 +379,39 @@ public final class BedrockSkinBridge {
         repairBaseLayerPart(normalized, 16, 48, 16, 16, 0, 48, globalFallback);     // left leg
         repairBaseLayerPart(normalized, 32, 48, 16, 16, 48, 48, globalFallback);    // left arm
         return normalized;
+    }
+
+    // Only the top-left 22 x 17 texels describe the faces of Java's 10 x 16 x 1 cape.
+    // Bedrock can send these on a square or tightly cropped canvas. Preserve the UV origin
+    // instead of stretching the whole image. Outbound Java capes keep their normal layout.
+    static BufferedImage normalizeBedrockCape(final BufferedImage source) {
+        if (source == null) return null;
+        final int width = source.getWidth();
+        final int height = source.getHeight();
+        if (width > MAX_SOURCE_DIMENSION || height > MAX_SOURCE_DIMENSION) return null;
+        // The vanilla cape layer uses an opaque material, even for a blank placeholder.
+        if (width == height * 2) {
+            final BufferedImage cape = normalizeCape(source);
+            return hasVisiblePixel(cape, 0, 0, CAPE_UV_WIDTH, CAPE_UV_HEIGHT) ? cape : null;
+        }
+
+        final int scale;
+        if (width == height && height % JAVA_CAPE_HEIGHT == 0) {
+            final int full = height / JAVA_CAPE_HEIGHT;
+            // A standard wide image can also have transparent padding below it.
+            scale = full % 2 == 0 && !hasVisiblePixel(source, 0, height / 2, width, height / 2) ? full / 2 : full;
+        } else if (width % CAPE_UV_WIDTH == 0 && height == width / CAPE_UV_WIDTH * CAPE_UV_HEIGHT) {
+            scale = width / CAPE_UV_WIDTH;
+        } else {
+            return null;
+        }
+        final BufferedImage cape = new BufferedImage(JAVA_CAPE_WIDTH, JAVA_CAPE_HEIGHT, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < CAPE_UV_HEIGHT; y++) {
+            for (int x = 0; x < CAPE_UV_WIDTH; x++) {
+                cape.setRGB(x, y, source.getRGB(x * scale, y * scale));
+            }
+        }
+        return hasVisiblePixel(cape, 0, 0, CAPE_UV_WIDTH, CAPE_UV_HEIGHT) ? cape : null;
     }
 
     static BufferedImage normalizeCape(final BufferedImage source) {

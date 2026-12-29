@@ -45,6 +45,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -176,6 +177,17 @@ public abstract class MixinLocalPlayer {
         return !player.level().noCollision(player, player.getBoundingBox().move(0D, rise, 0D));
     }
 
+    // Bedrock keeps flight active while descending against a floor. Only skip Java's
+    // automatic landing here. Ground contact and explicit flight toggles still apply.
+    @ModifyExpressionValue(method = "aiStep", slice = @Slice(from = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/player/AbstractClientPlayer;aiStep()V")),
+        at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/player/Abilities;flying:Z", opcode = Opcodes.GETFIELD))
+    private boolean allowAutomaticLanding(final boolean flying) {
+        final LocalPlayer player = (LocalPlayer) (Object) this;
+        return flying && !(player.input.keyPresses.shift() && !player.isPassenger()
+            && ProtocolTranslator.isBedrock() && BedrockTerrain.standardCreativeFlight(player));
+    }
+
     @Unique
     private boolean viaFabricPlus$glancingCollision;
 
@@ -189,7 +201,12 @@ public abstract class MixinLocalPlayer {
 
     @Redirect(method = "shouldStopRunSprinting", at = @At(value = "FIELD",
         target = "Lnet/minecraft/client/player/LocalPlayer;horizontalCollision:Z", opcode = Opcodes.GETFIELD))
-    private boolean keepSprintWhileJumpingAlongWalls(final LocalPlayer player) {
+    private boolean keepSprintAlongWalls(final LocalPlayer player) {
+        // Bedrock preserves sprint when sliding along a wall, but ends it on a head-on impact.
+        if (player.horizontalCollision && this.viaFabricPlus$glancingCollision && player.getAbilities().flying
+            && !player.isPassenger() && ProtocolTranslator.isBedrock() && BedrockTerrain.standardCreativeFlight(player)) {
+            return false;
+        }
         if (player.horizontalCollision && ProtocolTranslator.isBedrock() && player.input.keyPresses.jump()
             && !player.isPassenger() && !player.isInWater() && !player.isInLava() && !player.getAbilities().flying) {
             final Vec3 motion = player.getDeltaMovement();
