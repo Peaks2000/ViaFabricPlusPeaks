@@ -74,10 +74,12 @@ public abstract class MixinMinecraft {
                 && BedrockTerrain.surfaceContact(fluid.isSource(), fluid.getHeight(level, belowFeet),
                     this.player.getY() - belowFeet.getY(), surfaceProbe);
             final var stack = this.player.getUseItem();
-            final boolean consuming = this.player.isUsingItem() && !this.player.isPassenger()
-                && (stack.getUseAnimation() == ItemUseAnimation.EAT || stack.getUseAnimation() == ItemUseAnimation.DRINK);
-            final float useSpeed = consuming ? stack.getOrDefault(DataComponents.USE_EFFECTS, UseEffects.DEFAULT).speedMultiplier() : 1F;
-            if (consuming && this.player.getUseItemRemainingTicks() <= 0) {
+            // Match LocalPlayer's movement input for every active use, including a drawn bow.
+            // ViaBedrock scales the move vector and keeps the raw key vector unchanged.
+            final boolean usingItem = this.player.isUsingItem() && !this.player.isPassenger();
+            final float useSpeed = usingItem ? stack.getOrDefault(DataComponents.USE_EFFECTS, UseEffects.DEFAULT).speedMultiplier() : 1F;
+            if (usingItem && this.player.getUseItemRemainingTicks() <= 0
+                && (stack.getUseAnimation() == ItemUseAnimation.EAT || stack.getUseAnimation() == ItemUseAnimation.DRINK)) {
                 // Java waits for a Java completion event that Bedrock never sends. End only
                 // the local slowdown and animation. The server still owns the stack and effects.
                 this.player.stopUsingItem();
