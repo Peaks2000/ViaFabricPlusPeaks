@@ -61,6 +61,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity implements BedrockTerrain.ShoreJump {
 
+    // Bedrock ends a glide on contact. Check again before the next step in case
+    // delayed actor metadata restored the airborne flag after we landed.
+    @Inject(method = "travel", at = {@At("HEAD"), @At("RETURN")})
+    private void stopGlidingOnLanding(final Vec3 input, final CallbackInfo ci) {
+        if ((Object) this instanceof LocalPlayer player && player.onGround() && player.isFallFlying()
+            && !player.isPassenger() && !player.getAbilities().flying && ProtocolTranslator.isBedrock()) {
+            player.stopFallFlying();
+            final Vec3 velocity = player.getDeltaMovement();
+            // Like travelInAir, keep downward momentum for the next ground check.
+            // Leave fluid motion, jumps and bounces alone.
+            if (velocity.y == 0D && !player.isInLiquid()) {
+                player.setDeltaMovement(velocity.x, -player.getGravity() * 0.98F, velocity.z);
+            }
+        }
+    }
+
     @ModifyExpressionValue(method = "handleRelativeFrictionAndCalculateMovement", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/entity/LivingEntity;getFrictionInfluencedSpeed(F)F"))
     private float matchBedrockSoulSandAcceleration(final float speed) {

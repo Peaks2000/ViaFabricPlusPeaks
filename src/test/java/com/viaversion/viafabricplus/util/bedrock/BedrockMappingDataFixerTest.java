@@ -22,13 +22,17 @@
 package com.viaversion.viafabricplus.util.bedrock;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.IntTag;
 import com.viaversion.nbt.tag.ListTag;
+import com.viaversion.nbt.tag.StringTag;
 import com.viaversion.nbt.stringified.SNBT;
 import com.viaversion.viaversion.libs.gson.JsonElement;
 import com.viaversion.viaversion.libs.gson.JsonObject;
 import com.viaversion.viaversion.util.GsonUtil;
 import com.viaversion.viaversion.util.Key;
 import io.netty.buffer.Unpooled;
+import net.raphimc.viabedrock.api.util.BlockStateHasher;
+import net.raphimc.viabedrock.protocol.data.BedrockMappingData;
 import net.raphimc.viabedrock.protocol.types.BedrockTypes;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +41,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,6 +50,38 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class BedrockMappingDataFixerTest {
+
+    @Test
+    void placementDirectionKeepsIntegerRotationsInPaletteOrder() throws IOException {
+        final var traits = BedrockMappingData.parseBlockTraits(readJson("/assets/viabedrock/data/bedrock/block_traits.json"));
+        final var directions = traits.get("minecraft:placement_direction");
+        final String rotation = "minecraft:sixteen_way_rotation";
+        final var values = List.copyOf(directions.get(rotation).get(rotation));
+        assertEquals(16, values.size());
+        for (int i = 0; i < values.size(); i++) {
+            assertEquals(new IntTag(i), values.get(i));
+        }
+
+        // Runtime IDs sent in UPDATE_BLOCK by Bedrock Dedicated Server 1.26.70.3.
+        final CompoundTag block = new CompoundTag();
+        block.putString("name", "probe:dial");
+        final CompoundTag states = new CompoundTag();
+        block.put("states", states);
+        states.put(rotation, values.get(0));
+        assertEquals(-626033339, BlockStateHasher.hash(block));
+        states.put(rotation, values.get(15));
+        assertEquals(50189714, BlockStateHasher.hash(block));
+    }
+
+    @Test
+    void existingPlacementDirectionsKeepTheirStringValues() throws IOException {
+        final var traits = BedrockMappingData.parseBlockTraits(readJson("/assets/viabedrock/data/bedrock/block_traits.json"));
+        final var directions = traits.get("minecraft:placement_direction");
+        final String cardinal = "minecraft:cardinal_direction";
+        assertEquals(List.of(new StringTag("north"), new StringTag("south"), new StringTag("east"), new StringTag("west")),
+            List.copyOf(directions.get(cardinal).get(cardinal)));
+        assertEquals(Set.of(cardinal, "minecraft:corner"), directions.get("minecraft:corner_and_cardinal_direction").keySet());
+    }
 
     @Test
     void suppliesIndependentDappledForestFallback() {

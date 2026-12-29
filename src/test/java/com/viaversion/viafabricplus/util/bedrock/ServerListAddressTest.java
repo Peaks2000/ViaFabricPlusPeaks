@@ -42,6 +42,21 @@ final class ServerListAddressTest {
     }
 
     @Test
+    void confirmedRakNetRetryDoesNotAffectTransfersOrFutureJoins() {
+        SharedConstants.tryDetectVersion();
+        final String address = "example.invalid:24819";
+        final var retry = new BedrockRakNetRetry(address);
+        assertEquals(address, retry.ip);
+        assertEquals(BedrockTransport.RAKNET, BedrockRakNetRetry.transportFor(retry, false, BedrockTransport.AUTO));
+        assertEquals(BedrockTransport.AUTO, BedrockRakNetRetry.transportFor(retry, false, BedrockTransport.AUTO));
+        assertEquals(BedrockTransport.NETHERNET, BedrockRakNetRetry.transportFor(new BedrockRakNetRetry(address), true, BedrockTransport.NETHERNET));
+        final var saved = new ServerData("Example", address, ServerData.Type.OTHER);
+        for (final BedrockTransport transport : BedrockTransport.values()) {
+            assertEquals(transport, BedrockRakNetRetry.transportFor(saved, false, transport));
+        }
+    }
+
+    @Test
     void explicitPortsArePreserved() {
         for (final boolean direct : new boolean[]{false, true}) {
             for (final String address : new String[]{

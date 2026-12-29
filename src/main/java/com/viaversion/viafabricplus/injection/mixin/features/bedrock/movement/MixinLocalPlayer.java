@@ -54,6 +54,9 @@ public abstract class MixinLocalPlayer {
     @Shadow
     protected abstract boolean isSprintingPossible(final boolean allowedInShallowWater);
 
+    @Shadow
+    protected abstract boolean isSlowDueToUsingItem();
+
     @WrapOperation(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;"))
     private static HitResult targetBedrockFlames(final Entity camera, final double range, final float tickDelta, final boolean fluids,
@@ -207,6 +210,11 @@ public abstract class MixinLocalPlayer {
     private boolean checkBedrockSprinting(final LocalPlayer instance, final boolean allowedInShallowWater) {
         if (!ProtocolTranslator.isBedrock()) {
             return this.isSprintingPossible(allowedInShallowWater);
+        }
+        // Java checks the item's sprint rule when starting a sprint. Bedrock also
+        // ends an existing run on the first tick of use, before the server replies.
+        if (this.isSlowDueToUsingItem() && !instance.isPassenger() && !instance.getAbilities().flying && !instance.isFallFlying()) {
+            return false;
         }
         return !BedrockTerrain.slowingForSneak(instance)
             && this.isSprintingPossible(allowedInShallowWater || instance.isSwimming() || instance.onGround());
