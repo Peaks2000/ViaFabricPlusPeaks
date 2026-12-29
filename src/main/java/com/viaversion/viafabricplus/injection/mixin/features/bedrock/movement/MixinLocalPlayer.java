@@ -82,11 +82,7 @@ public abstract class MixinLocalPlayer {
     private void matchBedrockFlightDescent(final CallbackInfo ci) {
         final LocalPlayer player = (LocalPlayer) (Object) this;
         if (!player.getAbilities().flying || !ProtocolTranslator.isBedrock() || Minecraft.getInstance().getCameraEntity() != player
-            || player.isPassenger() || player.isInWater() || player.isInLava()) {
-            return;
-        }
-        final var gameMode = Minecraft.getInstance().gameMode;
-        if (gameMode == null || !gameMode.getPlayerMode().isCreative() || player.getAbilities().getFlyingSpeed() != 0.05F) {
+            || player.isPassenger() || !BedrockTerrain.standardCreativeFlight(player)) {
             return;
         }
 
