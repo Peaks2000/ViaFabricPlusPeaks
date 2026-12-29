@@ -33,13 +33,12 @@ public final class FeaturedServersTest {
             assertTrue(CompatibilityViaBedrockRuntime.isProtectedServer(host, true), host);
             assertTrue(CompatibilityViaBedrockRuntime.isProtectedServer(host.toUpperCase(java.util.Locale.ROOT) + ".", true), host);
             assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer(host, false), host);
-            assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer("not" + server.domain(), true), host);
+            for (final String domain : server.domains()) {
+                assertTrue(CompatibilityViaBedrockRuntime.isProtectedServer("region." + domain, true), domain);
+                assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer("not" + domain, true), domain);
+                assertFalse(CompatibilityViaBedrockRuntime.isProtectedServer(domain + ".example.org", true), domain);
+            }
         }
-    }
-
-    @Test
-    void theHiveUsesTheAddressThatAcceptsJoins() {
-        assertEquals("hivebedrock.network:19132", FeaturedServers.SERVERS.getFirst().address());
     }
 
 }

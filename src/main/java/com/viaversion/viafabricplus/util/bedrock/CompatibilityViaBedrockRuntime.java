@@ -170,13 +170,9 @@ public final class CompatibilityViaBedrockRuntime {
     static boolean isProtectedServer(final String hostname, final boolean enabled) {
         if (!enabled) return false;
         final String host = hostname.endsWith(".") ? hostname.substring(0, hostname.length() - 1) : hostname;
-        // The current Hive entry and its regional endpoints use a different domain from the
-        // legacy RakNet names in ViaBedrock. Prompt before sending a signed NetherNet offer.
         final String normalized = host.toLowerCase(Locale.ROOT);
         return net.raphimc.viabedrock.api.util.ServerBlacklist.isBlacklisted(normalized)
-            || FeaturedServers.contains(normalized)
-            || normalized.equals("nethernet.playhive.com") || normalized.endsWith(".nethernet.playhive.com")
-            || normalized.equals("hivebedrock.cloud") || normalized.endsWith(".hivebedrock.cloud");
+            || FeaturedServers.contains(normalized);
     }
 
     static int routeProtocolVersion() {

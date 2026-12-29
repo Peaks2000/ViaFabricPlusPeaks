@@ -11,6 +11,7 @@
 
 package com.viaversion.viafabricplus.util.bedrock;
 
+import com.google.common.net.HostAndPort;
 import com.google.gson.JsonParser;
 import com.viaversion.viafabricplus.protocoltranslator.netty.BedrockJoinProgress;
 import dev.kastle.netty.channel.nethernet.NetherNetClientChannel;
@@ -40,7 +41,6 @@ import javax.net.ssl.SSLException;
 /** The dedicated-server HTTP handshake carries a complete, non-trickled WebRTC offer. */
 public final class BedrockHttpSignaling implements NetherNetClientSignaling {
 
-    public static final String HIVE_ALTERNATE = "hivebedrock.network:19132";
     private static final int DEFAULT_DEDICATED_PORT = 19132;
     private static final int MAX_SERVER_INFO_BYTES = 16_384;
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
@@ -189,22 +189,22 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
     }
 
     static ConnectException signalingFailure(final URI endpoint, final int status, final String reason) {
-        if (status == 400 && "https".equalsIgnoreCase(endpoint.getScheme()) && endpoint.getPort() == DEFAULT_DEDICATED_PORT
-            && "nethernet.playhive.com".equalsIgnoreCase(endpoint.getHost())) {
-            return new HiveOfferRejected(reason + ". Try " + HIVE_ALTERNATE + " with Auto-detect or RakNet.");
-        }
-        return new ConnectException(reason);
+        return status == 400 ? new OfferRejected(endpoint, reason) : new ConnectException(reason);
     }
 
-    public static boolean offerHiveAlternate(final Throwable failure, final String host, final int port, final BedrockTransport transport) {
-        return (failure instanceof HiveOfferRejected || failure.getCause() instanceof HiveOfferRejected)
-            && transport == BedrockTransport.AUTO && port == DEFAULT_DEDICATED_PORT
-            && "nethernet.playhive.com".equalsIgnoreCase(host);
+    public static boolean canOfferRakNet(final Throwable failure, final String host, final int port, final BedrockTransport transport) {
+        if (transport != BedrockTransport.AUTO) return false;
+        final Throwable cause = failure instanceof OfferRejected ? failure : failure.getCause();
+        return cause instanceof OfferRejected rejected
+            && HostAndPort.fromParts(host, port).toString().equalsIgnoreCase(rejected.endpoint.getRawAuthority());
     }
 
-    private static final class HiveOfferRejected extends ConnectException {
-        private HiveOfferRejected(final String reason) {
+    private static final class OfferRejected extends ConnectException {
+        private final URI endpoint;
+
+        private OfferRejected(final URI endpoint, final String reason) {
             super(reason);
+            this.endpoint = endpoint;
         }
     }
 

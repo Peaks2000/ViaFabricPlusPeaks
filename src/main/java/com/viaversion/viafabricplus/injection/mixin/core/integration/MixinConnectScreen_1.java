@@ -21,6 +21,7 @@
 
 package com.viaversion.viafabricplus.injection.mixin.core.integration;
 
+import com.google.common.net.HostAndPort;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -39,6 +40,7 @@ import com.viaversion.viafabricplus.settings.impl.BedrockSettings;
 import com.viaversion.viafabricplus.settings.impl.ClassiCubeSettings;
 import com.viaversion.viafabricplus.util.bedrock.BedrockHttpSignaling;
 import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
+import com.viaversion.viafabricplus.util.bedrock.BedrockRakNetRetry;
 import com.viaversion.viafabricplus.util.bedrock.BedrockSkinBridge;
 import com.viaversion.viafabricplus.util.bedrock.BedrockTransport;
 import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
@@ -90,30 +92,32 @@ public abstract class MixinConnectScreen_1 {
     @Final
     TransferState val$transferState;
 
-    // This is a separate, user-selected connection. Never retry a signed offer or
-    // forward transfer state, server properties or a saved entry to another host.
+    @Unique
+    private BedrockTransport viaFabricPlus$httpTransport;
+
+    // A confirmed retry uses a fresh connection to the same server without a second signed offer.
     @WrapOperation(method = "run", at = @At(value = "INVOKE", ordinal = 1,
         target = "Lnet/minecraft/client/Minecraft;execute(Ljava/lang/Runnable;)V"))
-    private void offerAlternateHiveAddress(final Minecraft client, final Runnable showError, final Operation<Void> original,
-                                          @Local(ordinal = 0) final Exception failure) {
+    private void offerRakNetRetry(final Minecraft client, final Runnable showError, final Operation<Void> original,
+                                  @Local(ordinal = 0) final Exception failure) {
         if (this.val$transferState != null || !CompatibilityViaBedrockRuntime.isCompatibility(this.viaFabricPlus$connectionVersion)
-            || !BedrockHttpSignaling.offerHiveAlternate(failure, this.val$hostAndPort.getHost(), this.val$hostAndPort.getPort(),
-                BedrockSettings.INSTANCE.serverTransport())) {
+            || !BedrockHttpSignaling.canOfferRakNet(failure, this.val$hostAndPort.getHost(), this.val$hostAndPort.getPort(),
+                this.viaFabricPlus$httpTransport)) {
             original.call(client, showError);
             return;
         }
         original.call(client, (Runnable) () -> {
             if (client.gui.screen() != this.this$0) return;
-            final String alternate = BedrockHttpSignaling.HIVE_ALTERNATE;
+            final String address = HostAndPort.fromParts(this.val$hostAndPort.getHost(), this.val$hostAndPort.getPort()).toString();
             client.gui.setScreen(new ConfirmScreen(accept -> {
                 if (!accept) {
                     client.gui.setScreen(this.this$0.parent);
                     return;
                 }
-                final ServerData entry = new ServerData("The Hive", alternate, ServerData.Type.OTHER);
+                final ServerData entry = new BedrockRakNetRetry(address);
                 ((IServerData) entry).viaFabricPlus$forceVersion(BedrockProtocolVersion.BEDROCK_LATEST);
-                ConnectScreen.startConnecting(this.this$0.parent, client, ServerAddress.parseString(alternate), entry, false, null);
-            }, Component.literal("The Hive"), Component.translatable("bedrock_settings.viafabricplus.hive_alternate", alternate)));
+                ConnectScreen.startConnecting(this.this$0.parent, client, this.val$hostAndPort, entry, false, null);
+            }, Component.translatable("connect.failed"), Component.translatable("bedrock_settings.viafabricplus.retry_raknet", address)));
         });
     }
 
@@ -151,7 +155,8 @@ public abstract class MixinConnectScreen_1 {
             throw new IOException(Component.translatable("bedrock_settings.viafabricplus.protected_host", this.val$hostAndPort.getHost()).getString());
         }
         // A forced transport may fail before a channel exists to restore the previous version.
-        final BedrockTransport transport = BedrockSettings.INSTANCE.serverTransport();
+        final BedrockTransport transport = BedrockRakNetRetry.transportFor(this.val$server, this.val$transferState != null,
+            BedrockSettings.INSTANCE.serverTransport());
         final URI endpoint = CompatibilityViaBedrockRuntime.isCompatibility(targetVersion) && !(address instanceof NetherNetInetSocketAddress)
             ? BedrockHttpSignaling.serverEndpoint(address, transport) : null;
         this.viaFabricPlus$connectionVersion = targetVersion;
@@ -161,6 +166,7 @@ public abstract class MixinConnectScreen_1 {
         this.viaFabricPlus$useClassiCubeAccount = ClassiCubeSettings.INSTANCE.setSessionNameToClassiCubeNameInServerList.getValue() && ViaFabricPlusClassicMPPassProvider.classicubeMPPass != null;
 
         if (endpoint != null) {
+            this.viaFabricPlus$httpTransport = transport;
             return new NetherNetInetSocketAddress(address, endpoint, this.val$transferState == null && transport == BedrockTransport.AUTO);
         }
         if (address instanceof NetherNetInetSocketAddress discoveryAddress && discoveryAddress.isDiscoveryAddress()) {

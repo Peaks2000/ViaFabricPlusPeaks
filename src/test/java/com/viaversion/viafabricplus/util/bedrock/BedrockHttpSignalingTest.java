@@ -4,7 +4,6 @@ package com.viaversion.viafabricplus.util.bedrock;
 import com.sun.net.httpserver.HttpServer;
 import dev.kastle.netty.channel.nethernet.config.NetherChannelOption;
 import io.netty.bootstrap.Bootstrap;
-import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.nio.NioEventLoopGroup;
 import java.io.OutputStream;
 import java.net.ConnectException;
@@ -19,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import net.raphimc.viabedrock.netty.nethernet.NetworkSettingsHandshake;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,20 +41,25 @@ final class BedrockHttpSignalingTest {
     }
 
     @Test
-    void suggestsTheLegacyHiveAddressOnlyForTheKnownRejectedOffer() {
-        final URI hive = URI.create("https://nethernet.playhive.com:19132/v1/join");
-        final var rejection = BedrockHttpSignaling.signalingFailure(hive, 400, "Bad request");
-        assertTrue(rejection.getMessage().contains("hivebedrock.network:19132"));
+    void offersRakNetOnlyForAnActualRejectedOfferOnTheRequestedEndpoint() {
+        final URI endpoint = URI.create("https://example.invalid:24819/v1/join");
+        final var rejection = BedrockHttpSignaling.signalingFailure(endpoint, 400, "Bad request");
+        assertEquals("Bad request", rejection.getMessage());
         for (BedrockTransport transport : BedrockTransport.values()) {
             assertEquals(transport == BedrockTransport.AUTO,
-                BedrockHttpSignaling.offerHiveAlternate(rejection, hive.getHost(), 19132, transport));
+                BedrockHttpSignaling.canOfferRakNet(rejection, endpoint.getHost(), endpoint.getPort(), transport));
         }
-        assertTrue(BedrockHttpSignaling.offerHiveAlternate(new RuntimeException(rejection), hive.getHost(), 19132, BedrockTransport.AUTO));
-        assertFalse(BedrockHttpSignaling.offerHiveAlternate(rejection, "example.org", 19132, BedrockTransport.AUTO));
-        assertFalse(BedrockHttpSignaling.offerHiveAlternate(rejection, hive.getHost(), 20000, BedrockTransport.AUTO));
-        assertEquals("error", BedrockHttpSignaling.signalingFailure(hive, 403, "error").getMessage());
-        assertEquals("error", BedrockHttpSignaling.signalingFailure(URI.create("https://nethernet.playhive.com:20000/v1/join"), 400, "error").getMessage());
-        assertEquals("error", BedrockHttpSignaling.signalingFailure(URI.create("https://example.org:19132/v1/join"), 400, "error").getMessage());
+        assertTrue(BedrockHttpSignaling.canOfferRakNet(new RuntimeException(rejection), "EXAMPLE.INVALID", 24819, BedrockTransport.AUTO));
+        assertFalse(BedrockHttpSignaling.canOfferRakNet(rejection, endpoint.getHost(), endpoint.getPort(), null));
+        assertFalse(BedrockHttpSignaling.canOfferRakNet(rejection, "other.invalid", 24819, BedrockTransport.AUTO));
+        assertFalse(BedrockHttpSignaling.canOfferRakNet(rejection, endpoint.getHost(), 19132, BedrockTransport.AUTO));
+        assertFalse(BedrockHttpSignaling.canOfferRakNet(new ConnectException("HTTP 400"), endpoint.getHost(), 24819, BedrockTransport.AUTO));
+        final var ipv6 = BedrockHttpSignaling.signalingFailure(URI.create("https://[2001:db8::1]:19132/v1/join"), 400, "Bad request");
+        assertTrue(BedrockHttpSignaling.canOfferRakNet(ipv6, "2001:db8::1", 19132, BedrockTransport.AUTO));
+        for (int status : new int[]{0, 200, 401, 403, 404, 429, 500}) {
+            final var failure = BedrockHttpSignaling.signalingFailure(endpoint, status, "error");
+            assertFalse(BedrockHttpSignaling.canOfferRakNet(failure, endpoint.getHost(), 24819, BedrockTransport.AUTO));
+        }
     }
 
     @Test
@@ -129,12 +134,13 @@ final class BedrockHttpSignalingTest {
             final var signaling = new BedrockHttpSignaling(endpoint, identity);
             final var connect = new Bootstrap().group(group)
                 .channelFactory(signaling::newChannel)
-                .handler(new ChannelInboundHandlerAdapter())
+                .handler(new NetworkSettingsHandshake())
                 .option(NetherChannelOption.NETHER_CLIENT_MAX_HANDSHAKE_ATTEMPTS, 0)
                 .connect(server.getAddress());
             assertTrue(connect.await(15, TimeUnit.SECONDS));
             final ConnectException failure = assertInstanceOf(ConnectException.class, connect.cause());
             assertTrue(failure.getMessage().contains("HTTP 400"));
+            assertTrue(BedrockHttpSignaling.canOfferRakNet(failure, endpoint.getHost(), endpoint.getPort(), BedrockTransport.AUTO));
             assertTrue(connect.channel().closeFuture().await(5, TimeUnit.SECONDS));
             assertEquals(1, offers.get());
         } finally {
