@@ -74,6 +74,7 @@ import net.minecraft.server.network.EventLoopGroupHolder;
 import net.raphimc.minecraftauth.bedrock.BedrockAuthManager;
 import net.raphimc.minecraftauth.bedrock.model.MinecraftMultiplayerToken;
 import net.raphimc.viabedrock.netty.PacketCodec;
+import net.raphimc.viabedrock.netty.nethernet.NetworkSettingsHandshake;
 import net.raphimc.viabedrock.netty.raknet.MessageCodec;
 import com.viaversion.viafabricplus.protocoltranslator.netty.BedrockRakNetStatusProtocol;
 import org.cloudburstmc.netty.channel.raknet.RakChannelFactory;
@@ -124,6 +125,7 @@ public abstract class MixinConnection extends SimpleChannelInboundHandler<Packet
                         new BedrockHttpSignaling(netherNetAddress.httpEndpoint(), identity);
                     return instance.channelFactory(() -> {
                         final NetherNetClientChannel channel = signaling.newChannel();
+                        if (netherNetAddress.rakNetFallback() != null) channel.pipeline().addLast(new NetworkSettingsHandshake());
                         channel.attr(BedrockNetherNetIdentity.CHANNEL_ATTRIBUTE).set(identity);
                         channel.config().setOption(NetherChannelOption.NETHER_CLIENT_HANDSHAKE_TIMEOUT_MS, NETHERNET_HANDSHAKE_TIMEOUT_MS);
                         channel.config().setOption(NetherChannelOption.NETHER_CLIENT_MAX_HANDSHAKE_ATTEMPTS, 0);
@@ -173,7 +175,9 @@ public abstract class MixinConnection extends SimpleChannelInboundHandler<Packet
                 final ChannelFuture future = (netherNetAddress.isDiscoveryAddress() || netherNetAddress.httpEndpoint() != null)
                     ? original.call(instance, inetHost, inetPort)
                     : instance.connect(netherNetAddress.getNetherNetAddress());
-                return future.addListeners(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE, (ChannelFutureListener) f -> {
+                return future.addListener((ChannelFutureListener) f -> {
+                    if (f.cause() instanceof NetworkSettingsHandshake.EarlyClose) return;
+                    ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE.operationComplete(f);
                     if (f.isSuccess()) {
                         ViaFabricPlusImpl.impl().logger().info("NetherNet transport connected; starting Bedrock login");
                         f.channel().pipeline().remove(MessageCodec.NAME);

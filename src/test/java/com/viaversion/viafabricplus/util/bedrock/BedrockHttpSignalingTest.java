@@ -32,14 +32,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class BedrockHttpSignalingTest {
 
     @Test
-    void autoUsesRakNetOnlyForGalaxitesPublicEndpoint() throws Exception {
-        final var address = InetSocketAddress.createUnresolved("play.galaxite.net", 19132);
-        assertTrue(BedrockHttpSignaling.useRakNet(address, BedrockTransport.AUTO));
-        assertNull(BedrockHttpSignaling.serverEndpoint(address, BedrockTransport.AUTO));
-        assertFalse(BedrockHttpSignaling.useRakNet(address, BedrockTransport.NETHERNET));
-        assertTrue(BedrockHttpSignaling.useRakNet(InetSocketAddress.createUnresolved("PLAY.GALAXITE.NET.", 19132), BedrockTransport.AUTO));
-        assertFalse(BedrockHttpSignaling.useRakNet(InetSocketAddress.createUnresolved("play.galaxite.net", 19133), BedrockTransport.AUTO));
-        assertFalse(BedrockHttpSignaling.useRakNet(InetSocketAddress.createUnresolved("notplay.galaxite.net", 19132), BedrockTransport.AUTO));
+    void onlyAutomaticOffersCarryTheExactResolvedFallbackAddress() {
+        final var address = new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 24992);
+        final var endpoint = URI.create("https://example.invalid:24992/v1/join");
+        assertTrue(new NetherNetInetSocketAddress(address, endpoint, true).rakNetFallback() == address);
+        assertNull(new NetherNetInetSocketAddress(address, endpoint).rakNetFallback());
+        assertNull(new NetherNetInetSocketAddress(address).rakNetFallback());
     }
 
     @Test

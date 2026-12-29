@@ -24,10 +24,12 @@ package com.viaversion.viafabricplus.injection.mixin.core.integration;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.viaversion.viafabricplus.ViaFabricPlusImpl;
 import com.viaversion.viafabricplus.api.protocoltranslator.ProtocolTranslation;
 import com.viaversion.viafabricplus.features.global.ClassiCubeAccount;
 import com.viaversion.viafabricplus.injection.access.core.IServerData;
+import com.viaversion.viafabricplus.injection.access.core.bedrock.IEventLoopGroupHolder;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslationImpl;
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import com.viaversion.viafabricplus.protocoltranslator.impl.provider.vialegacy.ViaFabricPlusClassicMPPassProvider;
@@ -38,6 +40,7 @@ import com.viaversion.viafabricplus.settings.impl.ClassiCubeSettings;
 import com.viaversion.viafabricplus.util.bedrock.BedrockHttpSignaling;
 import com.viaversion.viafabricplus.util.bedrock.BedrockProtocolCompatibility;
 import com.viaversion.viafabricplus.util.bedrock.BedrockSkinBridge;
+import com.viaversion.viafabricplus.util.bedrock.BedrockTransport;
 import com.viaversion.viafabricplus.util.bedrock.CompatibilityViaBedrockRuntime;
 import com.viaversion.viafabricplus.util.bedrock.NetherNetInetSocketAddress;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
@@ -47,6 +50,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.Optional;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -56,8 +60,10 @@ import net.minecraft.client.multiplayer.TransferState;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.network.EventLoopGroupHolder;
 import net.raphimc.viabedrock.api.BedrockProtocolVersion;
+import net.raphimc.viabedrock.netty.nethernet.NetworkSettingsHandshake;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -145,8 +151,9 @@ public abstract class MixinConnectScreen_1 {
             throw new IOException(Component.translatable("bedrock_settings.viafabricplus.protected_host", this.val$hostAndPort.getHost()).getString());
         }
         // A forced transport may fail before a channel exists to restore the previous version.
+        final BedrockTransport transport = BedrockSettings.INSTANCE.serverTransport();
         final URI endpoint = CompatibilityViaBedrockRuntime.isCompatibility(targetVersion) && !(address instanceof NetherNetInetSocketAddress)
-            ? BedrockHttpSignaling.serverEndpoint(address, BedrockSettings.INSTANCE.serverTransport()) : null;
+            ? BedrockHttpSignaling.serverEndpoint(address, transport) : null;
         this.viaFabricPlus$connectionVersion = targetVersion;
         if (ProtocolTranslator.isBedrock(targetVersion)) {
             BedrockSkinBridge.prepareClientSkin();
@@ -154,7 +161,7 @@ public abstract class MixinConnectScreen_1 {
         this.viaFabricPlus$useClassiCubeAccount = ClassiCubeSettings.INSTANCE.setSessionNameToClassiCubeNameInServerList.getValue() && ViaFabricPlusClassicMPPassProvider.classicubeMPPass != null;
 
         if (endpoint != null) {
-            return new NetherNetInetSocketAddress(address, endpoint);
+            return new NetherNetInetSocketAddress(address, endpoint, this.val$transferState == null && transport == BedrockTransport.AUTO);
         }
         if (address instanceof NetherNetInetSocketAddress discoveryAddress && discoveryAddress.isDiscoveryAddress()) {
             return BedrockHttpSignaling.resolveLanAddress(discoveryAddress, mixinServerInfo.viaFabricPlus$bedrockWireProtocol());
@@ -164,16 +171,47 @@ public abstract class MixinConnectScreen_1 {
 
     @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;connect(Ljava/net/InetSocketAddress;Lnet/minecraft/server/network/EventLoopGroupHolder;Lnet/minecraft/network/Connection;)Lio/netty/channel/ChannelFuture;"))
     private ChannelFuture resetProtocolVersionAfterDisconnect(InetSocketAddress address, EventLoopGroupHolder eventLoopGroupHolder, Connection connection, Operation<ChannelFuture> original) {
+        return this.viaFabricPlus$connect(() -> original.call(address, eventLoopGroupHolder, connection));
+    }
+
+    @Unique
+    private ChannelFuture viaFabricPlus$connect(final Supplier<ChannelFuture> connect) {
         // Resolution and cancellation can finish without ever creating a channel.
         final Runnable restore = ViaFabricPlusImpl.impl().protocolTranslation().beginConnection(this.viaFabricPlus$connectionVersion);
         try {
-            final ChannelFuture future = original.call(address, eventLoopGroupHolder, connection);
+            final ChannelFuture future = connect.get();
             future.channel().closeFuture().addListener(_ -> restore.run());
             return future;
         } catch (Throwable e) {
             restore.run();
             throw e;
         }
+    }
+
+    @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Lio/netty/channel/ChannelFuture;syncUninterruptibly()Lio/netty/channel/ChannelFuture;", remap = false))
+    private ChannelFuture awaitTransport(final ChannelFuture first, final Operation<ChannelFuture> original,
+                                         @Local final InetSocketAddress address, @Local final LocalRef<Connection> connection) {
+        if (!(address instanceof NetherNetInetSocketAddress target) || target.rakNetFallback() == null
+            || !(first.awaitUninterruptibly().cause() instanceof NetworkSettingsHandshake.EarlyClose)) {
+            return original.call(first);
+        }
+
+        // Vanilla installs the login listener after this wait. Replace the entire failed
+        // connection before that point so that no auth state or pipeline is reused.
+        first.channel().close().awaitUninterruptibly();
+        final ChannelFuture retry;
+        synchronized (this.this$0) {
+            if (this.this$0.aborted || this.this$0.channelFuture != first) return original.call(first);
+            ViaFabricPlusImpl.impl().logger().info("NetherNet closed before network settings, trying RakNet on the same endpoint");
+            final Connection next = new Connection(PacketFlow.CLIENTBOUND);
+            next.setBandwidthLogger(Minecraft.getInstance().getDebugOverlay().getBandwidthLogger());
+            final EventLoopGroupHolder group = EventLoopGroupHolder.remote(false);
+            ((IEventLoopGroupHolder) group).viaFabricPlus$setConnecting(true);
+            retry = this.viaFabricPlus$connect(() -> Connection.connect(target.rakNetFallback(), group, next));
+            connection.set(next);
+            this.this$0.channelFuture = retry;
+        }
+        return original.call(retry);
     }
 
     @Redirect(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/User;getName()Ljava/lang/String;"))
