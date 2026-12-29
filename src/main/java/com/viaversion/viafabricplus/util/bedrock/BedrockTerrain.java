@@ -23,6 +23,7 @@ package com.viaversion.viafabricplus.util.bedrock;
 
 import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -238,6 +239,13 @@ public final class BedrockTerrain {
         if (lengthSquared <= limit * limit) return input;
         final double scale = limit / Math.sqrt(lengthSquared);
         return input.multiply(scale, 1D, scale);
+    }
+
+    public static boolean standardCreativeFlight(final LocalPlayer player) {
+        // A Bedrock roster refresh can leave the tab entry used by Player.isCreative() in Survival.
+        final var gameMode = Minecraft.getInstance().gameMode;
+        return gameMode != null && gameMode.getPlayerMode().isCreative() && player.getAbilities().getFlyingSpeed() == 0.05F
+            && !player.isInWater() && !player.isInLava();
     }
 
     public static Vec3 brakeFlight(final Vec3 velocity) {
