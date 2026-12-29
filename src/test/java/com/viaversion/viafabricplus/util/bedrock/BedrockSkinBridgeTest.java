@@ -34,6 +34,35 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class BedrockSkinBridgeTest {
 
     @Test
+    public void remoteCapeUsesJavaFaceCoordinatesAcrossCanvasSizes() {
+        for (final int scale : new int[]{1, 2}) {
+            for (final int[] size : new int[][]{{22, 17}, {32, 32}, {64, 32}, {64, 64}}) {
+                final BufferedImage image = new BufferedImage(size[0] * scale, size[1] * scale, BufferedImage.TYPE_INT_ARGB);
+                image.setRGB(scale, scale, 0xFF012345);
+                image.setRGB(21 * scale, 16 * scale, 0xABCDEF12);
+                final BufferedImage cape = BedrockSkinBridge.normalizeBedrockCape(image);
+                assertNotNull(cape);
+                assertEquals(64, cape.getWidth());
+                assertEquals(32, cape.getHeight());
+                assertEquals(0xFF012345, cape.getRGB(1, 1));
+                assertEquals(0xABCDEF12, cape.getRGB(21, 16));
+                assertEquals(0, cape.getRGB(22, 16));
+            }
+        }
+    }
+
+    @Test
+    public void remoteCapeKeepsImageLimitsAndDoesNotChangeJavaLoginTextures() {
+        assertNull(BedrockSkinBridge.normalizeBedrockCape(null));
+        assertNull(BedrockSkinBridge.normalizeBedrockCape(new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB)));
+        assertNull(BedrockSkinBridge.normalizeBedrockCape(new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB)));
+        assertNull(BedrockSkinBridge.normalizeBedrockCape(new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB)));
+        assertNull(BedrockSkinBridge.normalizeBedrockCape(new BufferedImage(22, 16, BufferedImage.TYPE_INT_ARGB)));
+        assertNull(BedrockSkinBridge.normalizeBedrockCape(new BufferedImage(1056, 1056, BufferedImage.TYPE_INT_ARGB)));
+        assertNull(BedrockSkinBridge.normalizeCape(new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB)));
+    }
+
+    @Test
     public void oversizedSkinImagePreservesTheFollowingPacketFields() {
         final var bytes = Unpooled.buffer();
         try {
