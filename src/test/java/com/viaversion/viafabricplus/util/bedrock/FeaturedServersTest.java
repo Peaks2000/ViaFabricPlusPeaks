@@ -21,6 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class FeaturedServersTest {
 
     @Test
+    void minevilleShowsLowBanRisk() {
+        final var mineville = FeaturedServers.SERVERS.stream().filter(server -> server.name().equals("Mineville")).findFirst().orElseThrow();
+        assertEquals(FeaturedServers.BanRisk.LOW, mineville.banRisk());
+    }
+
+    @Test
     void everyFeaturedServerUsesTheProtectionWarning() {
         for (final FeaturedServers.Server server : FeaturedServers.SERVERS) {
             final String host = HostAndPort.fromString(server.address()).getHost();

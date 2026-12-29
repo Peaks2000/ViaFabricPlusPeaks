@@ -62,8 +62,17 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
         return probe(address, null, -1);
     }
 
+    static boolean useRakNet(final InetSocketAddress address, final BedrockTransport transport) {
+        if (transport != BedrockTransport.AUTO) return transport == BedrockTransport.RAKNET;
+        // Galaxite advertises HTTP but closes both data channels before NetworkSettings.
+        // Its RakNet listener responds to the current protocol despite the stale pong.
+        final String host = address.getHostString();
+        return address.getPort() == DEFAULT_DEDICATED_PORT
+            && ("play.galaxite.net".equalsIgnoreCase(host) || "play.galaxite.net.".equalsIgnoreCase(host));
+    }
+
     public static URI serverEndpoint(final InetSocketAddress address, final BedrockTransport transport) throws ConnectException {
-        if (transport == BedrockTransport.RAKNET) return null;
+        if (useRakNet(address, transport)) return null;
         final URI endpoint = probe(address);
         if (endpoint == null && transport == BedrockTransport.NETHERNET) {
             throw new ConnectException("NetherNet is unavailable. Try Auto-detect in Bedrock settings.");

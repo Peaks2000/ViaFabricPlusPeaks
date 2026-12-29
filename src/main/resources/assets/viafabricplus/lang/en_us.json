@@ -46,6 +46,7 @@
   "featured_servers.viafabricplus.ban_risk": "Ban risk: %s",
   "featured_servers.viafabricplus.ban_risk.high": "High",
   "featured_servers.viafabricplus.ban_risk.medium": "Medium",
+  "featured_servers.viafabricplus.ban_risk.low": "Low",
   "featured_servers.viafabricplus.ban_risk.not_tested": "Not tested",
   "screen.viafabricplus.accept_invite": "Accept Invite",
   "screen.viafabricplus.bedrock_realms": "Bedrock Realms",

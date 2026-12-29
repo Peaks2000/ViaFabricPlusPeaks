@@ -32,6 +32,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class BedrockHttpSignalingTest {
 
     @Test
+    void autoUsesRakNetOnlyForGalaxitesPublicEndpoint() throws Exception {
+        final var address = InetSocketAddress.createUnresolved("play.galaxite.net", 19132);
+        assertTrue(BedrockHttpSignaling.useRakNet(address, BedrockTransport.AUTO));
+        assertNull(BedrockHttpSignaling.serverEndpoint(address, BedrockTransport.AUTO));
+        assertFalse(BedrockHttpSignaling.useRakNet(address, BedrockTransport.NETHERNET));
+        assertTrue(BedrockHttpSignaling.useRakNet(InetSocketAddress.createUnresolved("PLAY.GALAXITE.NET.", 19132), BedrockTransport.AUTO));
+        assertFalse(BedrockHttpSignaling.useRakNet(InetSocketAddress.createUnresolved("play.galaxite.net", 19133), BedrockTransport.AUTO));
+        assertFalse(BedrockHttpSignaling.useRakNet(InetSocketAddress.createUnresolved("notplay.galaxite.net", 19132), BedrockTransport.AUTO));
+    }
+
+    @Test
     void suggestsTheLegacyHiveAddressOnlyForTheKnownRejectedOffer() {
         final URI hive = URI.create("https://nethernet.playhive.com:19132/v1/join");
         final var rejection = BedrockHttpSignaling.signalingFailure(hive, 400, "Bad request");

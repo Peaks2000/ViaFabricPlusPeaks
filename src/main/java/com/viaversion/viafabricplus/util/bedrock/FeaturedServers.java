@@ -23,7 +23,7 @@ public final class FeaturedServers {
         new Server("The Hive", BedrockHttpSignaling.HIVE_ALTERNATE, "hivebedrock.network", BanRisk.HIGH),
         new Server("CubeCraft", "mco.cubecraft.net:19132", "cubecraft.net", BanRisk.MEDIUM),
         new Server("Lifeboat", "mco.lbsg.net:19132", "lbsg.net", BanRisk.NOT_TESTED),
-        new Server("Mineville", "play.inpvp.net:19132", "inpvp.net", BanRisk.NOT_TESTED),
+        new Server("Mineville", "play.inpvp.net:19132", "inpvp.net", BanRisk.LOW),
         new Server("Galaxite", "play.galaxite.net:19132", "galaxite.net", BanRisk.NOT_TESTED),
         new Server("Enchanted", "play.enchanted.gg:19132", "enchanted.gg", BanRisk.NOT_TESTED)
     );
@@ -39,6 +39,7 @@ public final class FeaturedServers {
     public enum BanRisk {
         HIGH("high", ChatFormatting.RED),
         MEDIUM("medium", ChatFormatting.GOLD),
+        LOW("low", ChatFormatting.GREEN),
         NOT_TESTED("not_tested", ChatFormatting.GRAY);
 
         private final String key;
