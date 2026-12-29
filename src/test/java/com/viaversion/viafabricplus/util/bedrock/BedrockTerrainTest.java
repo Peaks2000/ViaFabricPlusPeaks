@@ -623,7 +623,7 @@ public final class BedrockTerrainTest {
     @Test
     public void creativeHoverBrakesWithoutCancellingMomentum() {
         final var velocity = new Vec3(0.446D, 0.225D, -0.2D);
-        final var braked = BedrockTerrain.brakeFlight(velocity);
+        final var braked = BedrockTerrain.flightAfterTravel(velocity, false, false);
         assertEquals(0.16725D, braked.x, 1E-6);
         assertEquals(velocity.y, braked.y);
         assertEquals(-0.075D, braked.z, 1E-6);
@@ -631,6 +631,29 @@ public final class BedrockTerrainTest {
         final Input forward = new Input(true, false, false, false, false, false, false);
         assertEquals(velocity.y, BedrockTerrain.flightVerticalMotion(velocity.y, forward));
         assertEquals(-0.33D, BedrockTerrain.flightVerticalMotion(-0.33D, forward));
+    }
+
+    @Test
+    public void creativeFlightDistinguishesWallSlidesFromAFullStop() {
+        // The wall clips X while the player is steering into the ceiling. Only the
+        // horizontal change in direction determines whether sprint continues.
+        final Vec3 diagonal = new Vec3(-0.069296D, 0.15D, 0.78585D);
+        assertTrue(BedrockTerrain.glancingCollision(diagonal, new Vec3(0D, 0D, diagonal.z)));
+        assertFalse(BedrockTerrain.glancingCollision(diagonal, new Vec3(diagonal.x, 0D, 0D)));
+        assertFalse(BedrockTerrain.glancingCollision(diagonal, Vec3.ZERO));
+    }
+
+    @Test
+    public void creativeFlightStopsAtTheCeilingAndCanReverseImmediately() {
+        final Vec3 rising = new Vec3(0.42D, 0.225D, -0.2D);
+        assertEquals(rising, BedrockTerrain.flightAfterTravel(rising, false, true));
+        final Vec3 sliding = BedrockTerrain.flightAfterTravel(rising, true, true);
+        assertEquals(new Vec3(rising.x, 0D, rising.z), sliding);
+        final Input descend = new Input(false, false, false, false, false, true, false);
+        assertEquals(-0.22D, BedrockTerrain.flightVerticalMotion(sliding.y - 0.15D, descend), 1E-6);
+        final Vec3 stopped = BedrockTerrain.flightAfterTravel(new Vec3(0.4D, -0.33D, 0D), true, false);
+        assertEquals(0.15D, stopped.x, 1E-6);
+        assertEquals(0D, stopped.y, 1E-6);
     }
 
     @Test

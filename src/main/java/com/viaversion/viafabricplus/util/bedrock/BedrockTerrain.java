@@ -248,8 +248,12 @@ public final class BedrockTerrain {
             && !player.isInWater() && !player.isInLava();
     }
 
-    public static Vec3 brakeFlight(final Vec3 velocity) {
-        return velocity.multiply(FLIGHT_BRAKING, 1D, FLIGHT_BRAKING);
+    public static Vec3 flightAfterTravel(final Vec3 velocity, final boolean verticalCollision, final boolean steering) {
+        // Player.travel restores the pre-impact Y velocity after collision resolution.
+        // Carrying it into the next tick delays reversing away from a ceiling or floor.
+        if (steering && !verticalCollision) return velocity;
+        final double horizontal = steering ? 1D : FLIGHT_BRAKING;
+        return velocity.multiply(horizontal, verticalCollision ? 0D : 1D, horizontal);
     }
 
     public static double flightVerticalMotion(final double velocity, final Input keys) {
