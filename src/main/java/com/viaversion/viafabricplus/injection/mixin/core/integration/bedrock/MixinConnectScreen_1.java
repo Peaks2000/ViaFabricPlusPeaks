@@ -98,7 +98,9 @@ public abstract class MixinConnectScreen_1 {
                 ViaFabricPlusImpl.impl().logger().info("Using a local self-signed Bedrock identity for the LAN world");
             } else {
                 if (bedrockSession == null) {
-                    ViaFabricPlusImpl.impl().logger().warn("Could not get Bedrock account. Joining online mode servers will not work!");
+                    ViaFabricPlusImpl.impl().logger().warn(
+                        "No Bedrock account is signed in. Online-mode Bedrock servers may reject the connection; offline-mode servers and LAN worlds can still work."
+                    );
                 }
             }
         }
