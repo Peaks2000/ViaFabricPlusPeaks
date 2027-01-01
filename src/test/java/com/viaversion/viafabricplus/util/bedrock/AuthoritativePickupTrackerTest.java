@@ -5,6 +5,7 @@
  */
 package com.viaversion.viafabricplus.util.bedrock;
 
+import com.viaversion.nbt.tag.CompoundTag;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.InventorySourceFlags;
 import net.raphimc.viabedrock.protocol.data.enums.bedrock.generated.InventorySourceType;
 import net.raphimc.viabedrock.protocol.model.BedrockItem;
@@ -20,6 +21,24 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 final class AuthoritativePickupTrackerTest {
+
+    @Test
+    void queuedActionsKeepIndependentSnapshotsOfBundleItems() {
+        final var bundleData = new CompoundTag();
+        bundleData.putInt("bundle_id", 42);
+        final var bundle = new BedrockItem(1, (short) 0, (byte) 1, bundleData);
+        final var action = inventory(bundle, bundle);
+
+        bundle.setAmount(0);
+        bundleData.putInt("bundle_id", 7);
+        assertEquals(1, action.fromItem().amount());
+        assertEquals(1, action.toItem().amount());
+        assertEquals(42, action.fromItem().tag().getInt("bundle_id"));
+        assertEquals(42, action.toItem().tag().getInt("bundle_id"));
+
+        action.toItem().tag().putInt("bundle_id", 8);
+        assertEquals(42, action.fromItem().tag().getInt("bundle_id"));
+    }
 
     @Test
     void theWorldActorUsesTheAcceptedPickupOnceWithoutRepeatingTheInventoryGain() {

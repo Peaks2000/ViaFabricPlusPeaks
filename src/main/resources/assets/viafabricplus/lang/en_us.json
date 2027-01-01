@@ -229,7 +229,7 @@
   "bedrock_worlds.viafabricplus.button_warning": "No Bedrock account is signed in. LAN worlds and offline-mode servers can still work; Xbox friends and online-mode servers require an account.",
   "bedrock_worlds.viafabricplus.error": "Some worlds could not be loaded; see the logs for more information.",
   "bedrock_worlds.viafabricplus.device_ip": "LAN device IP",
-  "bedrock_worlds.viafabricplus.enter_ip": "Enter the device’s local IPv4 address",
+  "bedrock_worlds.viafabricplus.enter_ip": "Enter the device’s local IPv4 address (127.0.0.1 for this computer)",
   "bedrock_worlds.viafabricplus.find": "Find world",
   "bedrock_worlds.viafabricplus.ip_empty": "No Bedrock world replied at this address",
   "bedrock_worlds.viafabricplus.join": "Join world",
