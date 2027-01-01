@@ -47,7 +47,8 @@ public final class BedrockWorldDiscoveryTest {
     @Test
     void lanDeviceRequiresLocalIpv4Literal() {
         assertEquals("192.168.4.48", BedrockWorldDiscovery.parseLanDeviceIp(" 192.168.4.48 ").getHostAddress());
-        for (final String input : new String[]{"", "localhost", "8.8.8.8", "192.168.1.999", "192.168.1", "192.168.4.48:7551", "255.255.255.255"}) {
+        assertEquals("127.0.0.1", BedrockWorldDiscovery.parseLanDeviceIp("127.0.0.1").getHostAddress());
+        for (final String input : new String[]{"", "localhost", "8.8.8.8", "192.168.1.999", "192.168.1", "192.168.4.48:7551", "255.255.255.255", "127.1", "::1"}) {
             assertNull(BedrockWorldDiscovery.parseLanDeviceIp(input));
         }
     }
