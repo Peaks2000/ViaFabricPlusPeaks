@@ -179,9 +179,11 @@ public final class BedrockHttpSignaling implements NetherNetClientSignaling {
                     return;
                 }
                 if (failure != null || response.statusCode() / 100 != 2 || !response.body().startsWith("v=")) {
+                    final int status = response == null ? 0 : response.statusCode();
                     final String reason = failure != null ? "NetherNet HTTP signaling failed: " + failure.getClass().getSimpleName()
-                        : "NetherNet HTTP signaling returned HTTP " + response.statusCode() + " without a usable SDP answer";
-                    this.channel.failHandshake(signalingFailure(this.endpoint, response == null ? 0 : response.statusCode(), reason));
+                        : status == 401 ? "No valid Bedrock account sign-in was accepted (HTTP 401). Sign in to a Bedrock account and try again."
+                        : "NetherNet HTTP signaling returned HTTP " + status + " without a usable SDP answer";
+                    this.channel.failHandshake(signalingFailure(this.endpoint, status, reason));
                 } else if (this.handler != null) {
                     this.handler.onSignal(NetherNetConstants.buildSignalConnectResponse(this.connectionId, response.body()));
                 }
