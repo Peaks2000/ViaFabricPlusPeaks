@@ -146,7 +146,7 @@ public final class BedrockWorldDiscovery {
             if (!address.getHostAddress().equals(input.strip())) {
                 return null;
             }
-            return address.isSiteLocalAddress() || address.isLinkLocalAddress() ? address : null;
+            return address.isSiteLocalAddress() || address.isLinkLocalAddress() || address.isLoopbackAddress() ? address : null;
         } catch (final IllegalArgumentException ignored) {
             return null;
         }
