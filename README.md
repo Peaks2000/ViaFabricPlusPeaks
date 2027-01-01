@@ -134,6 +134,7 @@ AI pull requests are allowed, as long as you are not "vibe coding" and actually 
 16/12/26 - I am really proud of 6.8.2m its great!
 LAN World's anticheats bother me, we are starting to nail them, standard servers are so perfect!
 17/12/26 - 6.9.1 is a lot better for lan world anticheats!
+1/1/27 - First commit of 2027 (of course it is in the readme)
 
 ## Prefer a proxy?
 https://github.com/Peaks2000/ViaProxyPeaks
